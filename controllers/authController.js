@@ -3,6 +3,7 @@
 const AuthService = require("../services/authService");
 const InviteService = require("../services/inviteService");
 const logger = require("../utils/logger");
+const { getGoogleOAuthErrorMessage } = require("../utils/googleOAuthErrors");
 
 const { getPostAuthRedirect } = require("../utils/routeHelper");
 
@@ -91,6 +92,7 @@ exports.getLogin = async (req, res, next) => {
     return res.render("auth/login", {
       layout: "layouts/auth-layout",
       title: loginView.pageTitle,
+      authError: getGoogleOAuthErrorMessage(req.query.error),
       csrfToken: req.csrfToken(),
 
       loginView,

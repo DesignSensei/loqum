@@ -32,6 +32,10 @@
           <div class="text-gray-500 fw-semibold fs-6"><%= loginView.subtitle %></div>
         </div>
 
+        <% if (typeof authError === "string" && authError) { %>
+        <div class="alert alert-danger mb-8" role="alert"><%= authError %></div>
+        <% } %>
+
         <% if (loginView.isInviteLogin) { %> <% if (loginView.hasInviteError) { %>
         <div class="alert bg-light-danger border border-danger d-flex align-items-center p-4 mb-8">
           <i class="ki-duotone ki-information-5 fs-2x text-danger me-4">

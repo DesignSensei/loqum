@@ -26,11 +26,7 @@ module.exports = function (passport) {
           .toLowerCase()
           .trim();
 
-        if (
-          !normalizedEmail ||
-          normalizedEmail.endsWith("@closed.loqum.invalid") ||
-          !password
-        ) {
+        if (!normalizedEmail || normalizedEmail.endsWith("@closed.loqum.invalid") || !password) {
           return done(null, false, { message: "Invalid credentials" });
         }
 
@@ -102,12 +98,14 @@ module.exports = function (passport) {
 
           if (!googleId) {
             return done(null, false, {
+              code: "google_identity_missing",
               message: "Google account identification failed. Please try again.",
             });
           }
 
           if (!email || email.endsWith("@closed.loqum.invalid")) {
             return done(null, false, {
+              code: "google_identity_missing",
               message: "Google account does not have an email address.",
             });
           }
@@ -124,6 +122,7 @@ module.exports = function (passport) {
 
           if (providerEmail && providerEmail !== email) {
             return done(null, false, {
+              code: "google_email_unverified",
               message: "Your Google email address could not be verified.",
             });
           }
@@ -144,6 +143,7 @@ module.exports = function (passport) {
 
           if (!googleEmailVerified) {
             return done(null, false, {
+              code: "google_email_unverified",
               message: "Your Google email address could not be verified.",
             });
           }
@@ -162,6 +162,7 @@ module.exports = function (passport) {
 
             if (inviteEmail !== email) {
               return done(null, false, {
+                code: "invalid_invite",
                 message: "This invite was sent to a different email address.",
               });
             }
@@ -173,18 +174,21 @@ module.exports = function (passport) {
             // A linked Google identity must actually belong to a Google user.
             if (user.authProvider !== "google") {
               return done(null, false, {
+                code: "google_account_mismatch",
                 message: "Google login is not available for this account.",
               });
             }
 
             if (inviteToken && user.role !== "employer") {
               return done(null, false, {
+                code: "invalid_invite",
                 message: "Team invitations can only be accepted by employer accounts.",
               });
             }
 
             if (!isPermittedSignInStatus(user.accountStatus)) {
               return done(null, false, {
+                code: "account_unavailable",
                 message: "This account is not currently permitted to sign in.",
               });
             }
@@ -218,6 +222,7 @@ module.exports = function (passport) {
           if (user) {
             if (user.authProvider !== "google") {
               return done(null, false, {
+                code: "google_account_mismatch",
                 message:
                   "An account with this email already exists. Please log in with email and password.",
               });
@@ -225,12 +230,14 @@ module.exports = function (passport) {
 
             if (inviteToken && user.role !== "employer") {
               return done(null, false, {
+                code: "invalid_invite",
                 message: "Team invitations can only be accepted by employer accounts.",
               });
             }
 
             if (!isPermittedSignInStatus(user.accountStatus)) {
               return done(null, false, {
+                code: "account_unavailable",
                 message: "This account is not currently permitted to sign in.",
               });
             }
@@ -238,6 +245,7 @@ module.exports = function (passport) {
             // A Google email match must not replace a different linked identity.
             if (user.googleId && user.googleId !== googleId) {
               return done(null, false, {
+                code: "google_account_mismatch",
                 message: "This account is already linked to a different Google account.",
               });
             }
@@ -282,6 +290,7 @@ module.exports = function (passport) {
               !["professional", "employer"].includes(requestedRole)
             ) {
               return done(null, false, {
+                code: "google_signup_required",
                 message: "Please select an account type before signing up with Google.",
               });
             }
@@ -297,6 +306,7 @@ module.exports = function (passport) {
            */
           if (accountRole === "employer" && (!googleFirstName || !googleLastName)) {
             return done(null, false, {
+              code: "google_names_missing",
               message:
                 "Google did not provide your first and last names. Please register using email and password instead.",
             });
@@ -329,6 +339,7 @@ module.exports = function (passport) {
         } catch (err) {
           if (err?.code === 11000) {
             return done(null, false, {
+              code: "google_account_mismatch",
               message: "An account with this email already exists. Please log in instead.",
             });
           }

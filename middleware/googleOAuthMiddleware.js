@@ -1,6 +1,8 @@
 // middleware/googleOAuthMiddleware.js
 
 const passport = require("passport");
+const logger = require("../utils/logger");
+const { getGoogleOAuthFailureCode } = require("../utils/googleOAuthErrors");
 
 const { saveSession } = require("../utils/sessionHelper");
 
@@ -36,6 +38,7 @@ async function requireValidGoogleOAuthState(req, res, next) {
     });
 
     if (!validState) {
+      logger.warn("Google OAuth rejected", { code: "google_auth_invalid" });
       clearGoogleOAuthContext(req);
 
       await saveSession(req);
@@ -79,7 +82,7 @@ function authenticateGoogleCallback(req, res, next) {
     {
       session: false,
     },
-    (error, user) => {
+    (error, user, info) => {
       if (error || !user) {
         clearGoogleOAuthContext(req);
 
@@ -92,7 +95,9 @@ function authenticateGoogleCallback(req, res, next) {
             return next(error);
           }
 
-          return res.redirect("/login");
+          const code = getGoogleOAuthFailureCode(info);
+          logger.warn("Google OAuth rejected", { code });
+          return res.redirect(`/login?error=${code}`);
         });
       }
 

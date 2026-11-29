@@ -299,7 +299,9 @@ class AuthService {
    * Email OTP verification is separate from
    * NIN identity and professional licensing.
    *
-   * OTP values must not be written to logs.
+   * OTP values must not be written to application logs.
+   * An explicit development-only terminal preview is available
+   * through DEV_LOG_OTP=true after successful email delivery.
    *
    * Retain the existing 60-second resend
    * restriction and 10-minute OTP validity.
@@ -396,6 +398,15 @@ class AuthService {
     // Send only after the claim succeeds. A delivery failure does not reset
     // the resend window or trigger an automatic second email.
     await EmailService.sendOTP(claimed.email, otp);
+
+    // Use the terminal directly: the application logger also persists to files.
+    // An opt-in flag alone must never enable this outside development.
+    if (process.env.NODE_ENV === "development" && process.env.DEV_LOG_OTP === "true") {
+      console.info(
+        "[DEV ONLY] OTP " + JSON.stringify({ email: claimed.email, purpose: context.purpose, otp })
+      );
+    }
+
     return true;
   }
 

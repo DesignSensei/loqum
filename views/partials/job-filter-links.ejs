@@ -1,0 +1,12 @@
+<!-- views/partials/job-filter-links.ejs -->
+
+<nav class="d-flex flex-wrap gap-2 mb-5" aria-label="<%= label %>">
+  <% filters.forEach((filter) => { %><a data-loqum-filter-link="true"
+      class="btn btn-sm <%= filter.isActive ? 'btn-primary' : 'btn-light' %>"
+      href="<%= filter.url %>"
+      <% if (filter.isActive) { %>aria-current="page"
+      <% } %>
+      ><%= filter.label %><% if (filter.count !== undefined) { %>
+        (<%= filter.count %>)<% } %></a
+    ><% }) %>
+</nav>

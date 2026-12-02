@@ -1,0 +1,85 @@
+<!-- views/employer/job-appointments/new.ejs -->
+
+<div class="card">
+  <div class="card-body">
+    <a class="btn btn-light mb-6" href="<%= invitationView.applicationUrl %>">Back to application</a>
+    <h1>Schedule interview</h1>
+    <p><%= invitationView.candidateName %> · <%= invitationView.jobTitle %></p>
+    <% if (invitationView.canSchedule) { %>
+      <p>
+        This creates a meeting invitation and moves an eligible application to the interview stage.
+        The candidate can confirm or decline.
+      </p>
+      <form
+        method="post"
+        action="<%= invitationView.submitUrl %>"
+        data-recruitment-action
+        data-invite-interview
+        data-confirm="Create this interview invitation?"
+        data-success-url="<%= invitationView.interviewsUrl %>"
+      >
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <label class="form-label" for="interview-title">Interview title</label
+        ><input
+          id="interview-title"
+          class="form-control mb-5"
+          name="title"
+          value="Interview"
+          maxlength="150"
+          required
+        />
+        <%- include('schedule-fields', {scheduleFields:invitationView.scheduleFields}) %>
+        <h2 class="fs-4 mt-6">Interviewers</h2>
+        <p class="text-muted">Include one to ten interviewers.</p>
+        <div data-interviewers>
+          <div class="row g-4 mb-4" data-interviewer-row>
+            <div class="col-md-6">
+              <label class="form-label" for="interviewer-name-1">Name</label
+              ><input
+                class="form-control"
+                id="interviewer-name-1"
+                data-interviewer-name
+                maxlength="150"
+                required
+              />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="interviewer-role-1">Role (optional)</label
+              ><input
+                class="form-control"
+                id="interviewer-role-1"
+                data-interviewer-role
+                maxlength="150"
+              />
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-light mb-6" data-add-interviewer>Add interviewer</button>
+        <label class="form-label d-block" for="interview-private-note"
+          >Private employer note (optional)</label
+        ><textarea
+          class="form-control mb-6"
+          name="employerPrivateNote"
+          id="interview-private-note"
+          rows="3"
+          maxlength="2000"
+        ></textarea>
+        <button class="btn btn-primary" type="submit" disabled>
+          <span class="indicator-label">Send interview invitation</span
+          ><span class="indicator-progress"
+            >Please wait… <span class="spinner-border spinner-border-sm"></span
+          ></span>
+        </button>
+        <p data-recruitment-feedback class="mt-4" role="status" aria-live="polite" tabindex="-1"></p>
+      </form>
+      <noscript
+        ><p class="alert alert-warning">Enable JavaScript to schedule an interview.</p></noscript
+      >
+    <% } else { %>
+      <p class="alert alert-warning">
+        Scheduling is unavailable for this application or your current role. Recruitment must be
+        active and the application must allow the interview stage.
+      </p>
+    <% } %>
+  </div>
+</div>

@@ -219,7 +219,7 @@ exports.postLogin = async (req, res) => {
         statusCode: 403,
       });
     }
-    const redirectUrl = invite.redirectUrl || getPostAuthRedirect(authenticatedUser);
+    const redirectUrl = invite.redirectUrl || getPostAuthRedirect(authenticatedUser, req);
     const message = invite.failed
       ? "You have logged in, but the invitation could not be accepted. Please contact the inviter."
       : invite.accepted
@@ -487,7 +487,7 @@ exports.postVerifyOTP = async (req, res, next) => {
         statusCode: 403,
       });
     }
-    const redirectUrl = invite.redirectUrl || getPostAuthRedirect(user);
+    const redirectUrl = invite.redirectUrl || getPostAuthRedirect(user, req);
     const message = invite.failed
       ? "Verification succeeded, but the invitation could not be accepted. Please contact the inviter."
       : invite.accepted

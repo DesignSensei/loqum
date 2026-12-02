@@ -10,6 +10,7 @@ const {
 } = require("../constants/notification");
 
 const money = require("../utils/money");
+const { normalizeNotificationDestination } = require("../utils/notificationDestination");
 
 const DEFAULT_NOTIFICATION_LIMIT = 20;
 const MAX_NOTIFICATION_LIMIT = 100;
@@ -233,7 +234,7 @@ class NotificationService {
 
       title: cleanTitle,
       message: cleanMessage,
-      actionUrl: NotificationService.cleanString(actionUrl),
+      actionUrl: normalizeNotificationDestination(actionUrl),
 
       relatedWallet,
       relatedTransaction,
@@ -1079,19 +1080,14 @@ class NotificationService {
     options = {}
   ) {
     if (!recipientUser || !employer || !subscription?._id) {
-      throw new Error(
-        "Employer subscription notification identity is required."
-      );
+      throw new Error("Employer subscription notification identity is required.");
     }
 
     if (String(subscription.business) !== String(employer)) {
-      throw new Error(
-        "Subscription notification business mismatch."
-      );
+      throw new Error("Subscription notification business mismatch.");
     }
 
-    const normalizedType =
-      NotificationService.normalizeType(type);
+    const normalizedType = NotificationService.normalizeType(type);
 
     NotificationService.assertTypeMatchesCategory({
       category: "finance",
@@ -1101,9 +1097,7 @@ class NotificationService {
     const boundary = new Date(periodEnd);
 
     if (Number.isNaN(boundary.getTime())) {
-      throw new Error(
-        "Subscription notification billing boundary is invalid."
-      );
+      throw new Error("Subscription notification billing boundary is invalid.");
     }
 
     const planSnapshot = subscription.planSnapshot;
@@ -1114,20 +1108,15 @@ class NotificationService {
       planSnapshot.priceMinor <= 0 ||
       !planSnapshot.currency
     ) {
-      throw new Error(
-        "Subscription notification plan snapshot is invalid."
-      );
+      throw new Error("Subscription notification plan snapshot is invalid.");
     }
 
     const amount = planSnapshot.priceMinor;
     const currency = planSnapshot.currency;
 
-    const amountDisplay =
-      money.formatMoney(amount, currency);
+    const amountDisplay = money.formatMoney(amount, currency);
 
-    const planName =
-      NotificationService.cleanString(planSnapshot.name) ||
-      "Your subscription";
+    const planName = NotificationService.cleanString(planSnapshot.name) || "Your subscription";
 
     let title;
     let message;
@@ -1135,132 +1124,101 @@ class NotificationService {
     const metadata = {
       source: "subscription_lifecycle",
 
-      subscriptionId:
-        String(subscription._id),
+      subscriptionId: String(subscription._id),
 
-      subscriptionPlanId:
-        String(subscription.plan),
+      subscriptionPlanId: String(subscription.plan),
 
-      billingBoundary:
-        boundary,
+      billingBoundary: boundary,
 
       amount,
       currency,
       amountDisplay,
     };
 
-    if (
-      normalizedType ===
-      "subscription_renewal_insufficient_balance"
-    ) {
+    if (normalizedType === "subscription_renewal_insufficient_balance") {
       if (
         !Number.isSafeInteger(availableBalance) ||
         availableBalance < 0 ||
         availableBalance >= amount
       ) {
-        throw new Error(
-          "A valid subscription renewal shortfall is required."
-        );
+        throw new Error("A valid subscription renewal shortfall is required.");
       }
 
-      const shortfall =
-        amount - availableBalance;
+      const shortfall = amount - availableBalance;
 
-      const shortfallDisplay =
-        money.formatMoney(shortfall, currency);
+      const shortfallDisplay = money.formatMoney(shortfall, currency);
 
-      title =
-        "Insufficient wallet balance for renewal";
+      title = "Insufficient wallet balance for renewal";
 
       message =
-        "Your " + planName +
-        " subscription requires " + amountDisplay +
+        "Your " +
+        planName +
+        " subscription requires " +
+        amountDisplay +
         " for automatic renewal. Please add at least " +
         shortfallDisplay +
         " to your wallet before the current subscription expires.";
 
-      metadata.availableBalance =
-        availableBalance;
+      metadata.availableBalance = availableBalance;
 
-      metadata.shortfall =
-        shortfall;
+      metadata.shortfall = shortfall;
 
-      metadata.shortfallDisplay =
-        shortfallDisplay;
-    } else if (
-      normalizedType ===
-      "subscription_automatic_renewal_paid"
-    ) {
+      metadata.shortfallDisplay = shortfallDisplay;
+    } else if (normalizedType === "subscription_automatic_renewal_paid") {
       if (
         !payment?._id ||
         payment.paymentStatus !== "paid" ||
         payment.paymentKind !== "renewal" ||
         payment.paymentMethod !== "wallet" ||
-        String(payment.subscription) !==
-          String(subscription._id) ||
-        String(payment.business) !==
-          String(employer) ||
-        new Date(payment.periodStart).getTime() !==
-          boundary.getTime()
+        String(payment.subscription) !== String(subscription._id) ||
+        String(payment.business) !== String(employer) ||
+        new Date(payment.periodStart).getTime() !== boundary.getTime()
       ) {
-        throw new Error(
-          "A valid paid automatic renewal is required."
-        );
+        throw new Error("A valid paid automatic renewal is required.");
       }
 
-      title =
-        "Automatic renewal payment successful";
+      title = "Automatic renewal payment successful";
 
       message =
         amountDisplay +
         " has been deducted from your LOQUM wallet " +
-        "to renew your " + planName +
+        "to renew your " +
+        planName +
         " subscription. Your next paid billing period " +
         "will begin when your current period ends.";
 
-      metadata.subscriptionPaymentId =
-        String(payment._id);
+      metadata.subscriptionPaymentId = String(payment._id);
 
-      metadata.nextPeriodStart =
-        payment.periodStart;
+      metadata.nextPeriodStart = payment.periodStart;
 
-      metadata.nextPeriodEnd =
-        payment.periodEnd;
-    } else if (
-      normalizedType === "subscription_expired"
-    ) {
+      metadata.nextPeriodEnd = payment.periodEnd;
+    } else if (normalizedType === "subscription_expired") {
       if (
         subscription.status !== "expired" ||
         !subscription.endedAt ||
-        new Date(subscription.endedAt).getTime() !==
-          boundary.getTime()
+        new Date(subscription.endedAt).getTime() !== boundary.getTime()
       ) {
-        throw new Error(
-          "A confirmed subscription expiry is required."
-        );
+        throw new Error("A confirmed subscription expiry is required.");
       }
 
-      title =
-        "Subscription expired";
+      title = "Subscription expired";
 
       message =
-        "Your " + planName +
+        "Your " +
+        planName +
         " subscription has expired. Subscription benefits " +
         "are no longer available. Visit Billing & Wallet " +
         "to purchase a new subscription.";
     } else {
-      throw new Error(
-        "Unsupported subscription notification type."
-      );
+      throw new Error("Unsupported subscription notification type.");
     }
 
-    const notificationKey =
-      NotificationService.buildNotificationKey(
-        "subscription",
-        subscription._id,
-        normalizedType,
-        boundary.toISOString()
-      );
+    const notificationKey = NotificationService.buildNotificationKey(
+      "subscription",
+      subscription._id,
+      normalizedType,
+      boundary.toISOString()
+    );
 
     return NotificationService.createNotificationOnce(
       {
@@ -1274,26 +1232,20 @@ class NotificationService {
         title,
         message,
 
-        actionUrl:
-          "/employer/billing#subscription",
+        actionUrl: "/employer/billing#subscription",
 
-        relatedSubscription:
-          subscription._id,
+        relatedSubscription: subscription._id,
 
-        relatedSubscriptionPayment:
-          payment?._id || null,
+        relatedSubscriptionPayment: payment?._id || null,
 
-        relatedWallet:
-          wallet?._id || null,
+        relatedWallet: wallet?._id || null,
 
-        relatedTransaction:
-          transaction?._id || null,
+        relatedTransaction: transaction?._id || null,
 
         metadata: {
           ...metadata,
 
-          subscriptionNotificationKey:
-            notificationKey,
+          subscriptionNotificationKey: notificationKey,
         },
       },
       options
@@ -1358,11 +1310,20 @@ class NotificationService {
       };
     }
 
-    return Notification.find(query)
+    const notifications = await Notification.find(query)
       .sort({
         createdAt: -1,
+        _id: -1,
       })
       .limit(NotificationService.normalizeLimit(limit));
+
+    for (const notification of notifications) {
+      notification.actionUrl = normalizeNotificationDestination(
+        notification.actionUrl
+      );
+    }
+
+    return notifications;
   }
 
   static async countUnreadNotifications(userId, { createdAfter = null } = {}) {
@@ -1401,16 +1362,23 @@ class NotificationService {
     }
 
     const readAt =
-      currentTime instanceof Date ? new Date(currentTime.getTime()) : new Date(currentTime);
+      currentTime instanceof Date
+        ? new Date(currentTime.getTime())
+        : new Date(currentTime);
 
     if (Number.isNaN(readAt.getTime())) {
       throw new Error("Notification read time is invalid.");
     }
 
-    return Notification.findOneAndUpdate(
+    const identity = {
+      _id: notificationId,
+      recipientUser,
+    };
+
+    const notification = await Notification.findOneAndUpdate(
       {
-        _id: notificationId,
-        recipientUser,
+        ...identity,
+        status: "unread",
       },
       {
         $set: {
@@ -1424,6 +1392,20 @@ class NotificationService {
         session: options.session || null,
       }
     );
+
+    if (notification) return notification;
+
+    const existingQuery = Notification.findOne({
+      ...identity,
+      status: "read",
+    });
+
+    NotificationService.applySession(
+      existingQuery,
+      options.session
+    );
+
+    return existingQuery;
   }
 
   static async markAllUserNotificationsAsRead(

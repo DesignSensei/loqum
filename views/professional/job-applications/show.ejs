@@ -1,0 +1,75 @@
+<!-- views/professional/job-applications/show.ejs -->
+
+<a href="/professional/job-applications" class="btn btn-light mb-6">Back to applications</a>
+<% if (applicationView.application) { %>
+  <section class="card mb-6">
+    <div class="card-body">
+      <h1><%= applicationView.application.publication ? applicationView.application.publication.roleTitle : 'Application details' %></h1>
+      <span class="badge <%= applicationView.application.statusBadgeClass %>"><%= applicationView.application.statusLabel %></span>
+      <p class="mt-4">Submitted <%= applicationView.application.audit.submittedAtDisplay %></p>
+      <h2 class="fs-4">CV submitted</h2>
+      <p><%= applicationView.application.resume ? applicationView.application.resume.fileName : 'CV metadata unavailable' %></p>
+      <p class="text-muted">
+        Your submitted CV snapshot remains attached to this application when saved CVs change.
+      </p>
+      <h2 class="fs-4">Cover note</h2>
+      <p style="white-space: pre-line; overflow-wrap: anywhere"><%= applicationView.application.coverNote || 'No cover note provided.' %></p>
+      <h2 class="fs-4">Status history</h2>
+      <ul>
+        <% applicationView.application.audit.statusHistory.forEach(function(entry) { %>
+          <li><%= entry.statusLabel %> · <%= entry.occurredAtDisplay %></li>
+        <% }); %>
+      </ul>
+      <% if (applicationView.application.rejection.reasonLabel) { %>
+        <p>Rejection: <%= applicationView.application.rejection.reasonLabel %></p>
+        <p><%= applicationView.application.rejection.details %></p>
+      <% } %>
+
+      <% if (applicationView.application.withdrawal.reasonLabel) { %>
+        <p>Withdrawal: <%= applicationView.application.withdrawal.reasonLabel %></p>
+        <p><%= applicationView.application.withdrawal.details %></p>
+      <% } %>
+      <a href="/professional/job-appointments">View interviews</a>
+    </div>
+  </section>
+  <% if (applicationView.application.actions.canWithdraw) { %>
+    <section class="card">
+      <div class="card-body">
+        <h2>Withdraw application</h2>
+        <p>Withdrawal ends this application and cannot be undone through this page.</p>
+        <form
+          data-job-action
+          data-confirm="Withdraw this application?"
+          method="post"
+          action="<%= applicationView.application.actions.items[0].url %>"
+        >
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <label class="form-label" for="withdrawal-reason">Reason</label>
+          <select class="form-select mb-5" required id="withdrawal-reason" name="reason">
+            <option value="">Choose a reason</option>
+            <% withdrawalReasons.forEach(function(reason) { %>
+              <option value="<%= reason.value %>"><%= reason.label %></option>
+            <% }); %>
+          </select>
+          <label class="form-label" for="withdrawal-details">Details (required for Other)</label>
+          <textarea
+            id="withdrawal-details"
+            class="form-control mb-5"
+            name="reasonDetails"
+            maxlength="500"
+          ></textarea>
+          <button class="btn btn-danger" type="submit">
+            <span class="indicator-label">Withdraw application</span>
+            <span class="indicator-progress">
+              Please wait…
+              <span class="spinner-border spinner-border-sm align-middle ms-2"></span>
+            </span>
+          </button>
+          <p data-feedback role="status" aria-live="polite" tabindex="-1" class="mt-4"></p>
+        </form>
+      </div>
+    </section>
+  <% } %>
+
+<% } %>
+<script src="/js/professional/jobs.js" defer></script>

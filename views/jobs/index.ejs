@@ -1,0 +1,102 @@
+<!-- views/jobs/index.ejs -->
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-4 mb-8">
+  <div>
+    <h1>Find your next healthcare role</h1>
+    <p class="text-muted fs-5">Explore permanent opportunities from healthcare employers.</p>
+  </div>
+  <% if (isProfessionalMarketplace) { %>
+    <div class="d-flex flex-wrap gap-3">
+      <a class="btn btn-light-primary" href="/professional/jobs/saved">Saved jobs</a>
+      <a class="btn btn-light-primary" href="/professional/job-applications">My applications</a>
+    </div>
+  <% } %>
+</div>
+<form method="get" action="<%= jobsView.marketplaceUrl %>" class="card card-body mb-8">
+  <div class="row g-5">
+    <div class="col-md-6">
+      <label class="form-label" for="job-search">Search jobs</label>
+      <input
+        class="form-control"
+        id="job-search"
+        name="search"
+        maxlength="150"
+        value="<%= jobsView.filters.search.value %>"
+        placeholder="Role, specialty or employer"
+      />
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="professional-type">Profession</label>
+      <select class="form-select" id="professional-type" name="professionalType">
+        <% jobsView.filters.professionalType.options.forEach(function(option) { %>
+          <option value="<%= option.value %>" <%= option.selected ? 'selected' : '' %>><%= option.label %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="employment-type">Employment</label>
+      <select class="form-select" id="employment-type" name="employmentType">
+        <% jobsView.filters.employmentType.options.forEach(function(option) { %>
+          <option value="<%= option.value %>" <%= option.selected ? 'selected' : '' %>><%= option.label %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="workplace-type">Workplace</label>
+      <select class="form-select" id="workplace-type" name="workplaceType">
+        <% jobsView.filters.workplaceType.options.forEach(function(option) { %>
+          <option value="<%= option.value %>" <%= option.selected ? 'selected' : '' %>><%= option.label %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="job-state">State</label>
+      <input class="form-control" id="job-state" name="state" value="<%= jobsView.filters.state.value %>" />
+    </div>
+    <div class="col-md-3">
+      <label class="form-label" for="job-lga">LGA</label>
+      <input class="form-control" id="job-lga" name="lga" value="<%= jobsView.filters.lga.value %>" />
+    </div>
+  </div>
+  <div class="d-flex gap-3 mt-6">
+    <button class="btn btn-primary" type="submit">Search jobs</button>
+    <a class="btn btn-light" href="<%= jobsView.marketplaceUrl %>">Clear filters</a>
+  </div>
+</form>
+
+<% if (!jobsView.hasJobs) { %>
+  <div class="card card-body text-center py-12">
+    <h2><%= jobsView.emptyState.title %></h2>
+    <p><%= jobsView.emptyState.message %></p>
+  </div>
+<% } %>
+
+<div class="row g-6">
+  <% jobsView.jobs.forEach(function(job) { %>
+    <div class="col-lg-6">
+      <article class="card h-100">
+        <div class="card-body">
+          <p class="text-muted"><%= job.businessName || 'Healthcare employer' %></p>
+          <h2 class="fs-3"><a href="<%= job.detailsUrl %>"><%= job.roleTitle %></a></h2>
+          <p><%= job.locationLabel || 'Location not specified' %></p>
+          <div class="d-flex flex-wrap gap-2 mb-4">
+            <span class="badge badge-light-primary"><%= job.employmentTypeLabel %></span>
+            <span class="badge badge-light"><%= job.workplaceTypeLabel %></span>
+            <% if (job.hasApplied) { %>
+              <span class="badge badge-light-success">Applied</span>
+            <% } %>
+
+            <% if (job.isSaved) { %>
+              <span class="badge badge-light-info">Saved</span>
+            <% } %>
+          </div>
+          <p><%= job.listingSnapshot.summary %></p>
+          <p class="text-muted">Deadline: <%= job.deadline.display %></p>
+          <a class="btn btn-light-primary" href="<%= job.detailsUrl %>">View vacancy</a>
+        </div>
+      </article>
+    </div>
+  <% }); %>
+</div>
+
+<%- include('pagination', {pagination:jobsView.pagination}) %>

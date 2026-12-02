@@ -32,21 +32,15 @@
 
     <div class="d-flex align-items-center gap-4 mb-7">
       <div class="symbol symbol-60px symbol-circle flex-shrink-0">
-        <span class="symbol-label bg-light-primary text-primary fw-bold fs-2">
-          <%= professionalProfileSummary.initials %>
-        </span>
+        <span class="symbol-label bg-light-primary text-primary fw-bold fs-2"> <%= professionalProfileSummary.initials %> </span>
       </div>
 
       <div class="min-w-0">
-        <div class="fw-bold text-gray-900 fs-5 text-break mb-1">
-          <%= professionalProfileSummary.professionalName %>
-        </div>
+        <div class="fw-bold text-gray-900 fs-5 text-break mb-1"><%= professionalProfileSummary.professionalName %></div>
 
         <div class="text-muted fs-7 text-break mb-2"><%= professionalProfileSummary.email %></div>
 
-        <span class="badge <%= accountSettingsView.accountStatusBadgeClass %> fw-bold">
-          <%= accountSettingsView.accountStatusLabel %>
-        </span>
+        <span class="badge <%= accountSettingsView.accountStatusBadgeClass %> fw-bold"> <%= accountSettingsView.accountStatusLabel %> </span>
       </div>
     </div>
 
@@ -59,9 +53,7 @@
         <div class="border border-gray-300 border-dashed rounded p-4 p-lg-5 h-100">
           <div class="fw-semibold text-gray-500 fs-7 mb-3">Full Name</div>
 
-          <div class="fw-bold text-gray-800 fs-6 text-break">
-            <%= professionalProfileSummary.professionalName %>
-          </div>
+          <div class="fw-bold text-gray-800 fs-6 text-break"><%= professionalProfileSummary.professionalName %></div>
         </div>
       </div>
 
@@ -69,9 +61,7 @@
         <div class="border border-gray-300 border-dashed rounded p-4 p-lg-5 h-100">
           <div class="fw-semibold text-gray-500 fs-7 mb-3">Email Address</div>
 
-          <div class="fw-bold text-gray-800 fs-6 text-break">
-            <%= professionalProfileSummary.email %>
-          </div>
+          <div class="fw-bold text-gray-800 fs-6 text-break"><%= professionalProfileSummary.email %></div>
         </div>
       </div>
 
@@ -79,9 +69,7 @@
         <div class="border border-gray-300 border-dashed rounded p-4 p-lg-5 h-100">
           <div class="fw-semibold text-gray-500 fs-7 mb-3">Phone Number</div>
 
-          <div class="fw-bold text-gray-800 fs-6 text-break">
-            <%= professionalProfileSummary.phone %>
-          </div>
+          <div class="fw-bold text-gray-800 fs-6 text-break"><%= professionalProfileSummary.phone %></div>
         </div>
       </div>
 
@@ -96,9 +84,7 @@
             </i>
           </div>
 
-          <span class="badge <%= accountSettingsView.accountStatusBadgeClass %> fw-bold">
-            <%= accountSettingsView.accountStatusLabel %>
-          </span>
+          <span class="badge <%= accountSettingsView.accountStatusBadgeClass %> fw-bold"> <%= accountSettingsView.accountStatusLabel %> </span>
         </div>
       </div>
     </div>
@@ -147,9 +133,7 @@
       <div class="flex-grow-1 min-w-0">
         <div class="fw-bold text-gray-800 fs-6 mb-2">Registered Email</div>
 
-        <div class="text-gray-600 fw-semibold fs-7 text-break mb-2">
-          <%= professionalProfileSummary.email %>
-        </div>
+        <div class="text-gray-600 fw-semibold fs-7 text-break mb-2"><%= professionalProfileSummary.email %></div>
 
         <div class="text-muted fs-7">
           Your email address is associated with your Loqum account. Changes to account access
@@ -226,13 +210,15 @@
         <div class="flex-grow-1 min-w-0">
           <div class="fw-bold text-gray-800 fs-6 mb-2">Account Closure</div>
 
-          <div class="text-gray-600 fw-semibold fs-7 mb-3">
-            <%= accountSettingsView.closureMessage %>
-          </div>
+          <div class="text-gray-600 fw-semibold fs-7 mb-3"><%= accountSettingsView.closureMessage %></div>
 
-          <% if (!accountSettingsView.closureEnabled) { %>
+          <% if (accountSettingsView.closureEnabled) { %>
+            <a class="btn btn-light-primary btn-sm" href="<%= accountSettingsView.closureUrl %>"
+              >Review closure eligibility</a
+            >
+          <% } else { %>
 
-          <span class="badge badge-light-secondary fw-bold"> Not Available Yet </span>
+            <span class="badge badge-light-secondary fw-bold"> Not Available Yet </span>
 
           <% } %>
         </div>

@@ -1,0 +1,10 @@
+<!-- views/partials/job-pagination.ejs -->
+
+<nav class="d-flex flex-wrap align-items-center gap-3 mt-6" aria-label="Results pages">
+  <span class="text-gray-700"><%= pagination.resultsText %></span>
+  <% if (pagination.previous.enabled) { %><a class="btn btn-light btn-sm" href="<%= pagination.previous.url %>">Previous</a
+    ><% } %>
+  <span><%= pagination.pageText %></span>
+  <% if (pagination.next.enabled) { %><a class="btn btn-light btn-sm" href="<%= pagination.next.url %>">Next</a
+    ><% } %>
+</nav>

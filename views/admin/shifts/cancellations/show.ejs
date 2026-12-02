@@ -1,0 +1,70 @@
+<!-- views/admin/shifts/cancellations/show.ejs -->
+
+<section class="card">
+  <div class="card-body">
+    <h1 class="mb-5"><%= cancellationView.pageTitle %></h1>
+    <%- include('../partials/navigation') %>
+    <div class="mb-6">
+      <a class="btn btn-light-primary" href="/admin/shifts/<%= cancellationView.request.shiftId %>">View shift</a>
+    </div>
+    <dl class="row gy-3">
+      <dt class="col-md-3">Request reference</dt>
+      <dd class="col-md-9 text-break"><%= cancellationView.request.id %></dd>
+      <dt class="col-md-3">Scope / status</dt>
+      <dd class="col-md-9"><%= cancellationView.request.scope || 'Not recorded' %> <%- include('../partials/status', {status:cancellationView.request.status}) %></dd>
+      <dt class="col-md-3">Employer / occurrence</dt>
+      <dd class="col-md-9 text-break"><%= cancellationView.request.employerProfileId || 'Not recorded' %> / <%= cancellationView.request.occurrenceId || 'Whole shift' %></dd>
+      <dt class="col-md-3">Requester</dt>
+      <dd class="col-md-9 text-break"><%= cancellationView.request.requestedByUserId || 'Not recorded' %> · <%= cancellationView.request.requestedAt.display %> UTC</dd>
+      <dt class="col-md-3">Recorded by admin</dt>
+      <dd class="col-md-9 text-break"><%= cancellationView.request.recordedByAdminUserId || 'Not recorded' %> · <%= cancellationView.request.recordedAt.display %> UTC</dd>
+      <dt class="col-md-3">Reason</dt>
+      <dd class="col-md-9">
+        <%= cancellationView.request.reasonLabel %>
+        <p class="text-break"><%= cancellationView.request.reason || 'Not recorded' %></p>
+      </dd>
+      <dt class="col-md-3">Written instruction time</dt>
+      <dd class="col-md-9"><%= cancellationView.request.writtenInstructionAt.display %> UTC</dd>
+      <dt class="col-md-3">Evidence review</dt>
+      <dd class="col-md-9">
+        <%= cancellationView.request.review.notes || 'No notes recorded' %>
+        <div class="text-muted text-break"><%= cancellationView.request.review.reviewedByAdminUserId || 'Reviewer unavailable' %> · <%= cancellationView.request.review.reviewedAt.display %> UTC</div>
+      </dd>
+      <% if (cancellationView.request.execution) { %>
+        <dt class="col-md-3">Execution</dt>
+        <dd class="col-md-9">
+          <%= cancellationView.request.execution.executedAt.display %> UTC · <%= cancellationView.request.execution.adminUserId %>
+          <p><%= cancellationView.request.execution.reason || 'Not recorded' %></p>
+          <p>Professional compensation: <%= cancellationView.request.execution.professionalCompensation.display %></p>
+        </dd>
+      <% } %>
+      <% if (cancellationView.request.withdrawal) { %>
+        <dt class="col-md-3">Historical withdrawal</dt>
+        <dd class="col-md-9">
+          <%= cancellationView.request.withdrawal.withdrawnAt.display %> UTC · <%= cancellationView.request.withdrawal.adminUserId %>
+          <p><%= cancellationView.request.withdrawal.reason || 'Not recorded' %></p>
+        </dd>
+      <% } %>
+    </dl>
+    <h2 class="mt-7">Evidence references</h2>
+    <p class="text-muted">
+      References are shown as recorded. Open the original support record through its authorised
+      system.
+    </p>
+    <% cancellationView.request.evidence.forEach(function(evidence) { %>
+      <article class="border rounded p-5 mb-4">
+        <h3>
+          <%= evidence.type %>
+          <% if (evidence.isWrittenInstruction) { %><span class="badge badge-light-primary">Written instruction</span
+            ><% } %>
+        </h3>
+        <p class="text-break"><%= evidence.reference %></p>
+        <p><%= evidence.description || 'No description recorded' %></p>
+        <div class="text-muted">Recorded <%= evidence.recordedAt.display %> UTC · <%= evidence.submittedByRole || 'Role unavailable' %> · <%= evidence.submittedByUserId || 'User unavailable' %></div>
+      </article>
+    <% }) %>
+    <% if (!cancellationView.request.evidence.length) { %>
+      <p class="alert alert-light">No evidence references recorded.</p>
+    <% } %>
+  </div>
+</section>

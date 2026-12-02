@@ -1,0 +1,54 @@
+<!-- views/admin/shifts/attention.ejs -->
+
+<section class="card">
+  <div class="card-body">
+    <h1 class="mb-5"><%= attentionView.pageTitle %></h1>
+    <%- include('partials/navigation') %>
+    <p class="alert alert-info"><%= attentionView.description %></p>
+    <%- include('partials/filters', {pageControls}) %>
+    <% if (attentionView.category === 'overdue_funding') { %>
+      <%- include('partials/shifts-table', {items:attentionView.items}) %>
+    <% } else if (attentionView.category === 'funding_integrity') { %>
+      <div class="table-responsive">
+        <table class="table table-row-dashed align-middle">
+          <thead>
+            <tr>
+              <th>Transaction</th>
+              <th>Shift</th>
+              <th>Amount / status</th>
+              <th>Conflict</th>
+              <th>Detected</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% attentionView.items.forEach(function(item) { %>
+              <tr>
+                <td class="text-break"><%= item.transactionId %></td>
+                <td>
+                  <% if (item.shiftId && !item.missingShiftRecord) { %><a href="/admin/shifts/<%= item.shiftId %>"><%= item.referenceCode || item.shiftId %></a
+                    ><% } else { %><span class="text-warning">Shift record unavailable</span
+                    ><% } %>
+                </td>
+                <td>
+                  <%= item.amount.display %>
+                  <div><%- include('partials/status', {status:item.status}) %></div>
+                </td>
+                <td><%= item.reason %></td>
+                <td><%= item.detectedAt.display %> <%= item.detectedAt.timeZone || '' %></td>
+              </tr>
+            <% }) %><% if (attentionView.isEmpty) { %>
+              <tr>
+                <td colspan="5" class="text-center text-muted py-8">
+                  No funding conflicts match these filters.
+                </td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <%- include('partials/occurrences-table', {items:attentionView.items}) %>
+    <% } %>
+    <%- include('../../partials/job-pagination', {pagination:pageControls.pagination}) %>
+  </div>
+</section>

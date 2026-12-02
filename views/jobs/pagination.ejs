@@ -1,0 +1,17 @@
+<!-- views/jobs/pagination.ejs -->
+
+<nav
+  class="d-flex flex-wrap align-items-center justify-content-between gap-4 mt-6"
+  aria-label="Pagination"
+>
+  <span><%= pagination.resultsText %> · <%= pagination.pageText %></span>
+  <div class="d-flex gap-3">
+    <% if (pagination.previous.enabled) { %>
+      <a class="btn btn-light-primary" rel="prev" href="<%= pagination.previous.url %>">Previous</a>
+    <% } %>
+
+    <% if (pagination.next.enabled) { %>
+      <a class="btn btn-light-primary" rel="next" href="<%= pagination.next.url %>">Next</a>
+    <% } %>
+  </div>
+</nav>

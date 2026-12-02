@@ -1,0 +1,272 @@
+<!-- views/admin/job-applications/show.ejs -->
+
+<!-- ───────────────────── PAGE NAVIGATION ───────────────────── -->
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-6">
+  <a href="/admin/job-applications" class="btn btn-light">
+    All Applications
+  </a>
+
+  <% if (applicationView.actions.jobUrl) { %>
+    <a
+      href="<%= applicationView.actions.jobUrl %>"
+      class="btn btn-light-primary"
+    >
+      Review Job
+    </a>
+  <% } %>
+
+  <% if (applicationView.application?.id) { %>
+    <a
+      href="/admin/job-appointments?application=<%= applicationView.application.id %>"
+      class="btn btn-light-primary"
+    >
+      Review Interviews
+    </a>
+  <% } %>
+</div>
+
+<% if (applicationView.readOnlyNotice.visible) { %>
+  <div class="alert alert-info mb-6">
+    <%= applicationView.readOnlyNotice.message %>
+  </div>
+<% } %>
+
+<% if (applicationView.application) { %>
+
+  <!-- ───────────────────── APPLICATION OVERVIEW ───────────────────── -->
+
+  <div class="card card-flush mb-6 mb-xl-8">
+    <div class="card-header">
+      <div class="card-title">
+        <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+          Application Overview
+        </h3>
+      </div>
+
+      <div class="card-toolbar">
+        <span class="badge <%= applicationView.application.statusBadgeClass %>">
+          <%= applicationView.application.statusLabel %>
+        </span>
+      </div>
+    </div>
+
+    <div class="card-body pt-3">
+      <div class="row g-5">
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-1">Candidate</div>
+
+          <div class="fw-bold text-gray-800">
+            <%= applicationView.application.candidate?.name || "Unavailable" %>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-1">Advertised Job</div>
+
+          <div class="fw-bold text-gray-800">
+            <%= applicationView.application.publication?.roleTitle || "Publication title unavailable" %>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-1">Professional Type</div>
+
+          <div class="fw-semibold text-gray-800">
+            <%= applicationView.application.candidate?.professionalTypeLabel || "Not available" %>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-1">Specialty</div>
+
+          <div class="fw-semibold text-gray-800">
+            <%= applicationView.application.candidate?.specialty || "Not specified" %>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-1">Submitted</div>
+
+          <div class="fw-semibold text-gray-800">
+            <%= applicationView.application.audit.submittedAtDisplay %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────────── COVER NOTE ───────────────────── -->
+
+  <div class="card card-flush mb-6 mb-xl-8">
+    <div class="card-header">
+      <div class="card-title">
+        <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+          Cover Note
+        </h3>
+      </div>
+    </div>
+
+    <div class="card-body pt-3">
+      <div class="text-gray-700 text-break" style="white-space: pre-line">
+        <%= applicationView.application.coverNote || "No cover note supplied." %>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────────── RESUME SNAPSHOT ───────────────────── -->
+
+  <div class="card card-flush mb-6 mb-xl-8">
+    <div class="card-header">
+      <div class="card-title">
+        <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+          Submitted Resume
+        </h3>
+      </div>
+    </div>
+
+    <div class="card-body pt-3">
+      <% if (applicationView.application.resume) { %>
+        <div class="d-flex flex-wrap align-items-center gap-4">
+          <div class="symbol symbol-50px">
+            <span class="symbol-label bg-light-primary">
+              <i class="ki-duotone ki-document fs-2x text-primary">
+                <span class="path1"></span>
+                <span class="path2"></span>
+              </i>
+            </span>
+          </div>
+
+          <div class="flex-grow-1 min-w-0">
+            <div class="fw-bold text-gray-800 text-break mb-2">
+              <%= applicationView.application.resume.fileName %>
+            </div>
+
+            <div class="text-gray-500 fs-7">
+              <%= applicationView.application.resume.sizeDisplay %>
+              ·
+              <%= applicationView.application.resume.capturedAtDisplay %>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-gray-600 fs-7 mt-4">
+          This is the resume metadata recorded with the application.
+          Private document access is not provided through this oversight page.
+        </div>
+      <% } else { %>
+        <div class="text-gray-600">
+          No resume metadata is available.
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- ───────────────────── SCREENING ANSWERS ───────────────────── -->
+
+  <div class="card card-flush mb-6 mb-xl-8">
+    <div class="card-header">
+      <div class="card-title">
+        <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+          Screening Answers
+        </h3>
+      </div>
+    </div>
+
+    <div class="card-body pt-3">
+      <% if (applicationView.application.screeningAnswers.length) { %>
+        <div class="d-flex flex-column gap-4">
+          <% applicationView.application.screeningAnswers.forEach(function (answer) { %>
+            <article class="border border-gray-300 rounded p-5">
+              <h4 class="fw-bold text-gray-800 fs-6 mb-3 text-break">
+                <%= answer.prompt %>
+              </h4>
+
+              <% if (answer.booleanAnswer === true || answer.booleanAnswer === false) { %>
+                <div class="fw-semibold text-gray-700 mb-2">
+                  <%= answer.booleanAnswer ? "Yes" : "No" %>
+                </div>
+              <% } %>
+
+              <% if (answer.numberAnswer !== null && answer.numberAnswer !== undefined) { %>
+                <div class="fw-semibold text-gray-700 mb-2">
+                  <%= answer.numberAnswer %>
+                </div>
+              <% } %>
+
+              <% if (answer.textAnswer) { %>
+                <div class="text-gray-700 text-break mb-2" style="white-space: pre-line">
+                  <%= answer.textAnswer %>
+                </div>
+              <% } %>
+
+              <% if (answer.selectedOptions?.length) { %>
+                <div class="d-flex flex-wrap gap-2">
+                  <% answer.selectedOptions.forEach(function (option) { %>
+                    <span class="badge badge-light-primary">
+                      <%= option %>
+                    </span>
+                  <% }); %>
+                </div>
+              <% } %>
+
+              <% if (
+                answer.booleanAnswer == null &&
+                answer.numberAnswer == null &&
+                !answer.textAnswer &&
+                !answer.selectedOptions?.length
+              ) { %>
+                <div class="text-gray-500">
+                  No answer recorded.
+                </div>
+              <% } %>
+            </article>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <div class="text-gray-600 text-center py-8">
+          No screening answers have been recorded.
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- ───────────────────── APPLICATION STATUS HISTORY ───────────────────── -->
+
+  <div class="card card-flush mb-6 mb-xl-8">
+    <div class="card-header">
+      <div class="card-title">
+        <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+          Application Status History
+        </h3>
+      </div>
+    </div>
+
+    <div class="card-body pt-3">
+      <% if (applicationView.application.audit.statusHistory.length) { %>
+        <div class="d-flex flex-column">
+          <% applicationView.application.audit.statusHistory.forEach(function (entry) { %>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 border-bottom py-4">
+              <span class="fw-bold text-gray-800">
+                <%= entry.statusLabel %>
+              </span>
+
+              <span class="text-gray-500 fs-7">
+                <%= entry.occurredAtDisplay %>
+              </span>
+            </div>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <div class="text-gray-600">
+          No status history has been recorded.
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+<% } else { %>
+  <div class="alert alert-warning">
+    This application is unavailable.
+  </div>
+<% } %>

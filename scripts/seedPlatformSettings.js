@@ -288,6 +288,10 @@ const backfillNigeriaCountrySetting = ({
   );
 
   if (!nigeriaSetting) {
+    if (settings.countrySettings.length > 0) {
+      return null;
+    }
+
     settings.countrySettings.push({
       ...nigeriaDefaults,
 
@@ -305,7 +309,7 @@ const backfillNigeriaCountrySetting = ({
 
   nigeriaSetting.set({
     countryCode: "NG",
-    currency: "NGN",
+    currency: nigeriaSetting.currency ?? nigeriaDefaults.currency,
 
     platformFeeRate: nigeriaSetting.platformFeeRate ?? nigeriaDefaults.platformFeeRate,
 
@@ -324,7 +328,7 @@ const backfillNigeriaCountrySetting = ({
 
     protectedShiftLimits: mergeProtectedShiftLimits(nigeriaSetting.protectedShiftLimits),
 
-    isActive: true,
+    isActive: nigeriaSetting.isActive,
   });
 
   return nigeriaSetting;
@@ -442,7 +446,7 @@ const backfillGeneralPlatformRules = ({
 
   setWhenMissing(settings, "boostApplicationCreditCost", 3);
 
-  settings.isActive = true;
+  // Preserve the stored global configuration activation state.
 };
 
 /* ---------- Rebuild active code and currency lists ---------- */
@@ -474,14 +478,6 @@ const synchroniseDefaultCountry = (settings) => {
     (countrySetting) =>
       countrySetting.countryCode === defaultCountryCode && countrySetting.isActive === true
   );
-
-  if (!defaultCountrySetting) {
-    defaultCountryCode = "NG";
-
-    defaultCountrySetting = settings.countrySettings.find(
-      (countrySetting) => countrySetting.countryCode === "NG" && countrySetting.isActive === true
-    );
-  }
 
   if (!defaultCountrySetting) {
     throw new Error("An active default country setting could not be resolved.");

@@ -121,7 +121,7 @@
               <%= opportunity.application.statusView.label %>
             </span>
             <% } else if (opportunity.canApply) { %>
-            <span class="badge badge-light-success"> Eligible to Apply </span>
+            <span class="badge badge-light-success"> Application Available </span>
             <% } else { %>
             <span class="badge badge-light-secondary"> Unavailable </span>
             <% } %>
@@ -1577,3 +1577,7 @@
     </div>
   </div>
 </div>
+
+<% if (shiftDetailsView.selectedOccurrence?.caseSubmission) { %> <%-
+include("../../partials/cases/occurrence-submission", {submissionView:
+shiftDetailsView.selectedOccurrence.caseSubmission}) %> <% } %>

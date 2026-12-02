@@ -1,122 +1,102 @@
-<%# views/admin/users/show.ejs %>
+<!-- views/admin/users/show.ejs -->
 
-<div
-  id="adminUserDetails"
-  class="container-fluid py-5"
-  data-user-id="<%= userView.id %>"
-  data-role="<%= userView.role %>"
-  data-profile-id="<%= userView.profileId || '' %>"
-  data-details-url="<%= userView.detailsDataUrl %>"
-  data-employer-verification-url="<%= userView.employerVerificationDataUrl || '' %>"
-  data-csrf-token="<%= csrfToken %>"
->
-  <!-- Page Header -->
+<div id="adminUserDetails" class="container-fluid py-5">
   <div class="d-flex flex-wrap align-items-start justify-content-between gap-4 mb-8">
     <div>
       <a
         href="<%= userView.backUrl %>"
         class="text-gray-600 text-hover-primary fw-semibold fs-7 d-inline-flex align-items-center mb-4"
       >
-        <i class="ki-duotone ki-arrow-left fs-4 me-2">
-          <span class="path1"></span>
-          <span class="path2"></span>
-        </i>
-
+        <i class="ki-outline ki-arrow-left fs-4 me-2"></i>
         <%= userView.backLabel %>
       </a>
 
-      <h1 class="fs-2x fw-bold text-gray-900 mb-2"><%= userView.heading %></h1>
+      <h1 class="fs-2x fw-bold text-gray-900 mb-2">
+        <%= userView.heading %>
+      </h1>
 
-      <div class="text-gray-600 fs-6 mb-4 text-break"><%= userView.subtitle %></div>
+      <div class="text-gray-600 fs-6 mb-4 text-break">
+        <%= userView.subtitle %>
+      </div>
 
       <div class="d-flex flex-wrap align-items-center gap-2">
         <% userView.headerBadges.forEach(function (badge) { %>
-
-        <span class="<%= badge.className %>"> <%= badge.label %> </span>
-
+          <span class="<%= badge.className %>">
+            <%= badge.label %>
+          </span>
         <% }); %>
       </div>
     </div>
 
-    <a href="<%= userView.refreshUrl %>" class="btn btn-light-primary" id="adminUserDetailsRefresh">
-      <i class="ki-duotone ki-arrows-circle fs-2 me-1">
-        <span class="path1"></span>
-        <span class="path2"></span>
-      </i>
-
+    <a
+      href="<%= userView.refreshUrl %>"
+      class="btn btn-light-primary"
+    >
+      <i class="ki-outline ki-arrows-circle fs-3 me-1"></i>
       Refresh
     </a>
   </div>
 
-  <!-- Feedback -->
-  <div
-    id="adminUserDetailsFeedback"
-    class="alert d-none mb-6"
-    role="alert"
-    aria-live="polite"
-  ></div>
-
-  <!-- Summary Cards -->
   <div class="row g-5 mb-8">
     <% userView.summaryCards.forEach(function (card) { %>
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card card-flush h-100">
+          <div class="card-body">
+            <div class="text-gray-600 fw-semibold fs-7 mb-3">
+              <%= card.label %>
+            </div>
 
-    <div class="col-12 col-sm-6 col-xl-3">
-      <div class="card card-flush h-100">
-        <div class="card-body">
-          <div class="text-gray-600 fw-semibold fs-7 mb-3"><%= card.label %></div>
-
-          <span class="<%= card.badge.className %>" data-summary-key="<%= card.key %>">
-            <%= card.badge.label %>
-          </span>
+            <span class="<%= card.badge.className %>">
+              <%= card.badge.label %>
+            </span>
+          </div>
         </div>
       </div>
-    </div>
-
     <% }); %>
   </div>
 
-  <!-- User Details Card -->
+  <% if (userView.emptyProfileNotice) { %>
+    <div class="alert alert-light-<%= userView.emptyProfileNotice.color %> mb-8">
+      <%= userView.emptyProfileNotice.text %>
+    </div>
+  <% } %>
+
   <div class="card card-flush">
-    <!-- Tabs -->
     <div class="card-header border-0 pt-5">
       <ul
         class="nav nav-stretch nav-line-tabs nav-line-tabs-2x border-transparent fs-5 fw-bold"
         role="tablist"
       >
         <% userView.tabs.forEach(function (tab) { %>
-
-        <li class="nav-item" role="presentation">
-          <button
-            type="button"
-            class="nav-link text-active-primary me-8 <%= tab.active ? 'active' : '' %>"
-            id="adminUserTab-<%= tab.key %>"
-            data-bs-toggle="tab"
-            data-bs-target="#adminUserPanel-<%= tab.key %>"
-            role="tab"
-            aria-controls="adminUserPanel-<%= tab.key %>"
-            aria-selected="<%= tab.active ? 'true' : 'false' %>"
-          >
-            <%= tab.label %> <% if (tab.requiresAttention) { %>
-
-            <span
-              class="badge badge-circle badge-warning ms-2"
-              title="Verification requires attention"
+          <li class="nav-item" role="presentation">
+            <button
+              type="button"
+              class="nav-link text-active-primary me-8 <%= tab.active ? 'active' : '' %>"
+              id="adminUserTab-<%= tab.key %>"
+              data-bs-toggle="tab"
+              data-bs-target="#adminUserPanel-<%= tab.key %>"
+              role="tab"
+              aria-controls="adminUserPanel-<%= tab.key %>"
+              aria-selected="<%= tab.active ? 'true' : 'false' %>"
             >
-              !
-            </span>
+              <%= tab.label %>
 
-            <% } %>
-          </button>
-        </li>
-
+              <% if (tab.requiresAttention) { %>
+                <span
+                  class="badge badge-circle badge-warning ms-2"
+                  title="Verification requires attention"
+                >
+                  !
+                </span>
+              <% } %>
+            </button>
+          </li>
         <% }); %>
       </ul>
     </div>
 
-    <!-- Card Body -->
     <div class="card-body pt-6">
       <div class="tab-content">
-        <!-- Overview Tab -->
         <div
           class="tab-pane fade show active"
           id="adminUserPanel-overview"
@@ -124,102 +104,83 @@
           aria-labelledby="adminUserTab-overview"
           tabindex="0"
         >
-          <% if (userView.emptyProfileNotice) { %>
-
-          <div class="alert alert-light-<%= userView.emptyProfileNotice.color %> mb-8">
-            <%= userView.emptyProfileNotice.text %>
-          </div>
-
-          <% } %>
-
-          <!-- Overview Sections -->
           <% userView.overviewSections.forEach(function (section) { %>
+            <section class="mb-8">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-6">
+                <div>
+                  <h3 class="fw-bold fs-5 mb-1">
+                    <%= section.title %>
+                  </h3>
 
-          <section class="mb-10" data-section="<%= section.key || '' %>">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-6">
-              <div>
-                <h3 class="fw-bold text-gray-900 mb-1"><%= section.title %></h3>
+                  <% if (section.description) { %>
+                    <div class="text-muted fs-7">
+                      <%= section.description %>
+                    </div>
+                  <% } %>
+                </div>
 
-                <% if (section.description) { %>
-
-                <p class="text-gray-500 fs-7 mb-0"><%= section.description %></p>
-
+                <% if (section.badge) { %>
+                  <span class="<%= section.badge.className %>">
+                    <%= section.badge.label %>
+                  </span>
                 <% } %>
               </div>
 
-              <% if (section.badge) { %>
+              <div class="row g-6">
+                <% section.fields.forEach(function (field) { %>
+                  <div class="col-12 col-md-6">
+                    <div class="text-muted fs-7 mb-1">
+                      <%= field.label %>
+                    </div>
 
-              <span class="<%= section.badge.className %>"> <%= section.badge.label %> </span>
-
-              <% } %>
-            </div>
-
-            <div class="row g-6">
-              <% section.fields.forEach(function (field) { %>
-
-              <div class="col-12 col-md-6">
-                <div class="text-gray-500 fs-7 mb-1"><%= field.label %></div>
-
-                <% if (field.badge) { %>
-
-                <span class="<%= field.badge.className %>"> <%= field.badge.label %> </span>
-
-                <% } else { %>
-
-                <div class="text-gray-900 fw-semibold text-break"><%= field.value %></div>
-
-                <% } %>
+                    <% if (field.badge) { %>
+                      <span class="<%= field.badge.className %>">
+                        <%= field.badge.label %>
+                      </span>
+                    <% } else { %>
+                      <div class="fw-semibold text-gray-900 text-break">
+                        <%= field.value %>
+                      </div>
+                    <% } %>
+                  </div>
+                <% }); %>
               </div>
 
-              <% }); %>
-            </div>
-
-            <% if (section.notes && section.notes.length) { %>
-
-            <div class="mt-7">
               <% section.notes.forEach(function (note) { %>
+                <div class="bg-light rounded p-4 mt-5">
+                  <div class="fw-semibold mb-2">
+                    <%= note.label %>
+                  </div>
 
-              <div class="bg-light rounded p-4 mb-3">
-                <div class="fw-semibold text-gray-800 mb-2"><%= note.label %></div>
-
-                <div class="text-gray-600 fs-7 text-break"><%= note.text %></div>
-              </div>
-
+                  <div class="text-gray-600 fs-7 text-break">
+                    <%= note.text %>
+                  </div>
+                </div>
               <% }); %>
-            </div>
 
-            <% } %> <% if (section.notice) { %>
+              <% if (section.notice) { %>
+                <div class="alert alert-light-<%= section.notice.color %> mt-6 mb-0">
+                  <%= section.notice.text %>
+                </div>
+              <% } %>
+            </section>
 
-            <div class="alert alert-light-<%= section.notice.color %> mt-6 mb-0">
-              <%= section.notice.text %>
-            </div>
-
-            <% } %>
-          </section>
-
-          <div class="separator separator-dashed mb-10"></div>
-
+            <div class="separator separator-dashed mb-8"></div>
           <% }); %>
 
-          <!-- Profile Account Notes -->
-          <% if (userView.overviewNotes && userView.overviewNotes.length) { %>
-
-          <div class="mb-8">
-            <% userView.overviewNotes.forEach(function (note) { %>
-
+          <% userView.overviewNotes.forEach(function (note) { %>
             <div class="alert alert-light-warning mb-4">
-              <div class="fw-bold mb-2"><%= note.label %></div>
+              <div class="fw-bold mb-2">
+                <%= note.label %>
+              </div>
 
-              <div class="text-gray-700"><%= note.text %></div>
+              <div class="text-gray-700 text-break">
+                <%= note.text %>
+              </div>
             </div>
-
-            <% }); %>
-          </div>
-
-          <% } %>
+          <% }); %>
         </div>
 
-        <!-- Verification Tab -->
         <div
           class="tab-pane fade"
           id="adminUserPanel-verification"
@@ -227,170 +188,104 @@
           aria-labelledby="adminUserTab-verification"
           tabindex="0"
         >
-          <div class="mb-8">
-            <h3 class="fw-bold text-gray-900 mb-2">
-              <%= userView.role === "professional" ? "Verification & Approval" : "Business
-              Verification" %>
-            </h3>
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-4 mb-8">
+            <div>
+              <h3 class="fw-bold fs-5 mb-2">
+                Verification Summary
+              </h3>
 
-            <p class="text-gray-600 fs-6 mb-0"><%= userView.verificationGuidance %></p>
+              <div class="text-muted fs-7">
+                <%= userView.verificationGuidance %>
+              </div>
+            </div>
+
+            <% if (userView.verificationManagementUrl) { %>
+              <a
+                href="<%= userView.verificationManagementUrl %>"
+                class="btn btn-light-primary"
+              >
+                Open Verification Workspace
+                <i class="ki-outline ki-arrow-right fs-4 ms-2"></i>
+              </a>
+            <% } %>
           </div>
 
-          <div
-            id="adminUserVerificationFeedback"
-            class="alert d-none mb-6"
-            role="alert"
-            aria-live="polite"
-          ></div>
-
-          <% if (userView.emptyProfileNotice) { %>
-
-          <div class="alert alert-light-<%= userView.emptyProfileNotice.color %> mb-8">
-            <%= userView.emptyProfileNotice.text %>
-          </div>
-
+          <% if (!userView.hasProfile) { %>
+            <div class="text-muted py-6">
+              Verification information is unavailable until the required profile has been created.
+            </div>
           <% } %>
 
-          <!-- Verification Sections -->
           <% userView.verificationSections.forEach(function (section) { %>
-
-          <div class="card card-bordered mb-8" data-verification-section="<%= section.key || '' %>">
-            <!-- Section Header -->
-            <div class="card-header align-items-center">
-              <div class="card-title">
-                <h4 class="fw-bold text-gray-900 mb-0"><%= section.title %></h4>
-              </div>
-
-              <% if (section.badge) { %>
-
-              <div class="card-toolbar">
-                <span
-                  class="<%= section.badge.className %>"
-                  data-verification-badge="<%= section.key || '' %>"
-                >
-                  <%= section.badge.label %>
-                </span>
-              </div>
-
-              <% } %>
-            </div>
-
-            <!-- Section Body -->
-            <div class="card-body">
-              <% if (section.description) { %>
-
-              <p class="text-gray-600 fs-7 mb-6"><%= section.description %></p>
-
-              <% } %>
-
-              <!-- Verification Fields -->
-              <div class="row g-6">
-                <% section.fields.forEach(function (field) { %>
-
-                <div class="col-12 col-md-6">
-                  <div class="text-gray-500 fs-7 mb-1"><%= field.label %></div>
-
-                  <% if (field.badge) { %>
-
-                  <span class="<%= field.badge.className %>"> <%= field.badge.label %> </span>
-
-                  <% } else { %>
-
-                  <div class="text-gray-900 fw-semibold text-break"><%= field.value %></div>
-
-                  <% } %>
+            <section class="card card-bordered mb-6">
+              <div class="card-header align-items-center">
+                <div class="card-title">
+                  <h4 class="fw-bold fs-5 mb-0">
+                    <%= section.title %>
+                  </h4>
                 </div>
 
-                <% }); %>
+                <% if (section.badge) { %>
+                  <div class="card-toolbar">
+                    <span class="<%= section.badge.className %>">
+                      <%= section.badge.label %>
+                    </span>
+                  </div>
+                <% } %>
               </div>
 
-              <!-- Verification Notes -->
-              <% if (section.notes && section.notes.length) { %>
+              <div class="card-body">
+                <% if (section.description) { %>
+                  <div class="text-muted fs-7 mb-6">
+                    <%= section.description %>
+                  </div>
+                <% } %>
 
-              <div class="mt-7">
+                <div class="row g-6">
+                  <% section.fields.forEach(function (field) { %>
+                    <div class="col-12 col-md-6">
+                      <div class="text-muted fs-7 mb-1">
+                        <%= field.label %>
+                      </div>
+
+                      <% if (field.badge) { %>
+                        <span class="<%= field.badge.className %>">
+                          <%= field.badge.label %>
+                        </span>
+                      <% } else { %>
+                        <div class="fw-semibold text-gray-900 text-break">
+                          <%= field.value %>
+                        </div>
+                      <% } %>
+                    </div>
+                  <% }); %>
+                </div>
+
                 <% section.notes.forEach(function (note) { %>
+                  <div class="bg-light rounded p-4 mt-5">
+                    <div class="fw-semibold mb-2">
+                      <%= note.label %>
+                    </div>
 
-                <div class="bg-light rounded p-4 mb-3">
-                  <div class="fw-semibold text-gray-800 mb-2"><%= note.label %></div>
-
-                  <div class="text-gray-600 fs-7 text-break"><%= note.text %></div>
-                </div>
-
+                    <div class="text-gray-600 fs-7 text-break">
+                      <%= note.text %>
+                    </div>
+                  </div>
                 <% }); %>
+
+                <% if (section.notice) { %>
+                  <div class="alert alert-light-<%= section.notice.color %> mt-6 mb-0">
+                    <%= section.notice.text %>
+                  </div>
+                <% } %>
               </div>
+            </section>
+          <% }); %>
 
-              <% } %>
-
-              <!-- External Verification Link -->
-              <% if (section.externalLink) { %>
-
-              <div class="mt-7">
-                <a
-                  href="<%= section.externalLink.url %>"
-                  target="<%= section.externalLink.target %>"
-                  rel="<%= section.externalLink.rel %>"
-                  class="btn btn-light-primary btn-sm"
-                >
-                  <%= section.externalLink.label %>
-
-                  <i class="ki-duotone ki-arrow-up-right fs-4 ms-1">
-                    <span class="path1"></span>
-                    <span class="path2"></span>
-                  </i>
-                </a>
-              </div>
-
-              <% } %>
-
-              <!-- Verification Notice -->
-              <% if (section.notice) { %>
-
-              <div class="alert alert-light-<%= section.notice.color %> mt-7 mb-0">
-                <%= section.notice.text %>
-              </div>
-
-              <% } %>
-
-              <!-- CAC Action -->
-              <% if (section.action) { %>
-
-              <div class="separator separator-dashed my-7"></div>
-
-              <button
-                type="button"
-                id="<%= section.action.id %>"
-                class="btn btn-light-primary"
-                data-action-url="<%= section.action.url %>"
-                data-action-method="<%= section.action.method %>"
-                data-confirm-title="<%= section.action.confirmationTitle %>"
-                data-confirm-text="<%= section.action.confirmationText %>"
-                disabled
-              >
-                <span class="indicator-label">
-                  <i class="ki-duotone ki-arrows-circle fs-2 me-1">
-                    <span class="path1"></span>
-                    <span class="path2"></span>
-                  </i>
-
-                  <%= section.action.label %>
-                </span>
-
-                <span class="indicator-progress">
-                  Checking...
-                  <span class="spinner-border spinner-border-sm ms-2"></span>
-                </span>
-              </button>
-
-              <% } %>
+          <% if (userView.professionalReadOnlyNotice) { %>
+            <div class="alert alert-light-<%= userView.professionalReadOnlyNotice.color %>">
+              <%= userView.professionalReadOnlyNotice.text %>
             </div>
-          </div>
-
-          <% }); %> <% if (userView.professionalReadOnlyNotice) { %>
-
-          <div class="alert alert-light-<%= userView.professionalReadOnlyNotice.color %>">
-            <%= userView.professionalReadOnlyNotice.text %>
-          </div>
-
           <% } %>
         </div>
       </div>

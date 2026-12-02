@@ -4,6 +4,8 @@ const ShiftOccurrenceClaimService = require("../services/shiftOccurrenceClaimSer
 const ShiftOccurrenceDisputeService = require("../services/shiftOccurrenceDisputeService");
 const ShiftCasePageService = require("../services/shiftCasePageService");
 
+const { createServiceError } = require("../services/helpers/serviceErrorHelper");
+
 const logger = require("../utils/logger");
 
 /* ─────────────────────────────── HELPERS ─────────────────────────────── */
@@ -13,6 +15,19 @@ function setNoStoreHeaders(res) {
     "Cache-Control": "no-store, no-cache, must-revalidate, private",
     Pragma: "no-cache",
     Expires: "0",
+  });
+}
+
+function createControllerError({
+  message,
+  code,
+  statusCode = 400,
+}) {
+  return createServiceError({
+    name: "ProfessionalShiftClaimControllerError",
+    message,
+    code,
+    statusCode,
   });
 }
 
@@ -28,36 +43,40 @@ function isOperationalServiceError(error) {
   ].includes(error?.name);
 }
 
-function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
+function handleJsonError({
+  res,
+  error,
+  logContext,
+  fallbackMessage,
+  fallbackCode,
+}) {
   const operationalError = isOperationalServiceError(error);
 
   const requestedStatusCode = Number(error?.statusCode);
 
-  const statusCode = operationalError
-    ? Number.isInteger(requestedStatusCode) &&
-      requestedStatusCode >= 400 &&
-      requestedStatusCode <= 599
+  const statusCode =
+    operationalError &&
+    Number.isInteger(requestedStatusCode) &&
+    requestedStatusCode >= 400 &&
+    requestedStatusCode <= 599
       ? requestedStatusCode
-      : 400
-    : 500;
+      : 500;
+
+  const expose = operationalError && statusCode < 500;
 
   if (statusCode >= 500) {
     logger.error(`${logContext}:`, error);
   } else {
-    logger.warn(`${logContext} rejected: ` + `${error.code || "UNKNOWN"} - ` + `${error.message}`);
+    logger.warn(
+      `${logContext} rejected: ${error.code || "UNKNOWN"}`
+    );
   }
 
   const response = {
     success: false,
-
-    message: operationalError ? error.message : fallbackMessage,
-
-    code: operationalError ? error.code || fallbackCode : fallbackCode,
+    message: expose ? error.message : fallbackMessage,
+    code: expose ? error.code || fallbackCode : fallbackCode,
   };
-
-  if (operationalError && error.details && typeof error.details === "object") {
-    response.details = error.details;
-  }
 
   setNoStoreHeaders(res);
 
@@ -76,15 +95,11 @@ function getProfessionalProfileId(req) {
   const professionalProfileId = req.professionalProfile?._id;
 
   if (!professionalProfileId) {
-    const error = new Error("Professional profile context is unavailable.");
-
-    error.name = "ProfessionalShiftClaimControllerError";
-
-    error.code = "PROFESSIONAL_PROFILE_CONTEXT_REQUIRED";
-
-    error.statusCode = 500;
-
-    throw error;
+    throw createControllerError({
+      message: "Professional profile context is unavailable.",
+      code: "PROFESSIONAL_PROFILE_CONTEXT_REQUIRED",
+      statusCode: 500,
+    });
   }
 
   return professionalProfileId;
@@ -94,22 +109,46 @@ function getProfessionalUserId(req) {
   const professionalUserId = req.user?._id;
 
   if (!professionalUserId) {
-    const error = new Error("Professional user context is unavailable.");
-
-    error.name = "ProfessionalShiftClaimControllerError";
-
-    error.code = "PROFESSIONAL_USER_CONTEXT_REQUIRED";
-
-    error.statusCode = 500;
-
-    throw error;
+    throw createControllerError({
+      message: "Professional user context is unavailable.",
+      code: "PROFESSIONAL_USER_CONTEXT_REQUIRED",
+      statusCode: 500,
+    });
   }
 
   return professionalUserId;
 }
 
 function getIdempotencyKey(req) {
-  return String(req.get("Idempotency-Key") || req.body?.idempotencyKey || "").trim();
+  const headerValue = req.get("Idempotency-Key");
+  const bodyValue = req.body?.idempotencyKey;
+
+  const normalizeKey = (value) => {
+    if (value == null || value === "") {
+      return "";
+    }
+
+    if (typeof value !== "string") {
+      throw createControllerError({
+        message: "The claim submission reference is invalid.",
+        code: "INVALID_CLAIM_IDEMPOTENCY_KEY",
+      });
+    }
+
+    return value.trim();
+  };
+
+  const headerKey = normalizeKey(headerValue);
+  const bodyKey = normalizeKey(bodyValue);
+
+  if (headerKey && bodyKey && headerKey !== bodyKey) {
+    throw createControllerError({
+      message: "Conflicting claim submission references were supplied.",
+      code: "CONFLICTING_CLAIM_IDEMPOTENCY_KEY",
+    });
+  }
+
+  return headerKey || bodyKey;
 }
 
 /* ─────────────────────────────── EVIDENCE RESPONSE ─────────────────────────────── */
@@ -506,11 +545,11 @@ exports.respondToDispute = async (req, res) => {
 
       submittedByUserId: getProfessionalUserId(req),
 
-      statement: req.body.statement,
+      statement: req.body?.statement,
 
-      counterPosition: req.body.counterPosition === undefined ? null : req.body.counterPosition,
+      counterPosition: req.body?.counterPosition ?? null,
 
-      evidence: req.body.evidence === undefined ? [] : req.body.evidence,
+      evidence: req.body?.evidence === undefined ? [] : req.body.evidence,
 
       currentTime: new Date(),
     });
@@ -589,7 +628,7 @@ exports.submitClaim = async (req, res) => {
 
       submittedByUserId: getProfessionalUserId(req),
 
-      issues: req.body.issues,
+      issues: req.body?.issues,
 
       idempotencyKey: getIdempotencyKey(req),
 
@@ -671,7 +710,7 @@ exports.withdrawClaim = async (req, res) => {
 
       withdrawnByUserId: getProfessionalUserId(req),
 
-      reason: req.body.reason,
+      reason: req.body?.reason,
 
       currentTime: new Date(),
     });

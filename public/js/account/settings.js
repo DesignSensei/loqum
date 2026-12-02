@@ -571,7 +571,6 @@ var AccountSettings = (function () {
     });
   }
 
-
   /* ---------- CLOSURE ---------- */
 
   function bindClosurePanel() {
@@ -603,9 +602,11 @@ var AccountSettings = (function () {
       blockers.replaceChildren();
       blockers.hidden = true;
 
-      if (!eligibility ||
-          !Array.isArray(eligibility.blockers) ||
-          !Array.isArray(eligibility.pendingChecks)) {
+      if (
+        !eligibility ||
+        !Array.isArray(eligibility.blockers) ||
+        !Array.isArray(eligibility.pendingChecks)
+      ) {
         status.textContent = "Eligibility could not be confirmed.";
         return;
       }
@@ -613,15 +614,15 @@ var AccountSettings = (function () {
       for (const blocker of eligibility.blockers) {
         const item = document.createElement("li");
 
-        item.textContent = blocker?.message ||
-          "An outstanding commitment requires review.";
+        item.textContent = blocker?.message || "An outstanding commitment requires review.";
 
         blockers.appendChild(item);
       }
 
       blockers.hidden = blockers.children.length === 0;
 
-      ready = eligibility.canClose === true &&
+      ready =
+        eligibility.canClose === true &&
         eligibility.blockers.length === 0 &&
         eligibility.pendingChecks.length === 0;
 
@@ -654,8 +655,8 @@ var AccountSettings = (function () {
 
         displayEligibility(response.data.eligibility);
       } catch (error) {
-        status.textContent = error?.response?.data?.message ||
-          "Unable to check eligibility. Please try again.";
+        status.textContent =
+          error?.response?.data?.message || "Unable to check eligibility. Please try again.";
       } finally {
         busy = false;
         updateButtons();
@@ -701,24 +702,26 @@ var AccountSettings = (function () {
 
         ready = false;
 
-        const response = await axios.post(url, {
-          confirmation: confirmation,
-          _csrf: csrf,
-        }, {
-          headers: {
-            "X-CSRF-Token": csrf,
+        const response = await axios.post(
+          url,
+          {
+            confirmation: confirmation,
+            _csrf: csrf,
           },
-        });
+          {
+            headers: {
+              "X-CSRF-Token": csrf,
+            },
+          }
+        );
 
-        if (response.data?.success !== true ||
-            response.data?.closed !== true) {
+        if (response.data?.success !== true || response.data?.closed !== true) {
           throw new Error("Closure was not confirmed.");
         }
 
         await Swal.fire({
           icon: "success",
-          text: response.data.message ||
-            "Closure completed successfully.",
+          text: response.data.message || "Closure completed successfully.",
         });
 
         window.location.assign(panel.dataset.redirect);
@@ -735,8 +738,8 @@ var AccountSettings = (function () {
 
         await Swal.fire({
           icon: "error",
-          text: data?.message ||
-            "Closure could not be confirmed. Check eligibility before retrying.",
+          text:
+            data?.message || "Closure could not be confirmed. Check eligibility before retrying.",
         });
       } finally {
         busy = false;

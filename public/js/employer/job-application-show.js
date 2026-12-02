@@ -1,6 +1,6 @@
-"use strict";
-
 // public/js/employer/job-application-show.js
+
+"use strict";
 
 var EmployerJobApplicationShow = (function () {
   var ACTION_ROUTES = {

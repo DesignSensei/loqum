@@ -4,6 +4,26 @@ const AdminPlatformSettingsService = require("../services/adminPlatformSettingsS
 
 const logger = require("../utils/logger");
 
+const AdminPlatformSettingsViewService = require(
+  "../services/adminPlatformSettingsViewService"
+);
+
+function getExpectedVersion(req) {
+  const version = req.body?.expectedVersion;
+
+  if (version === undefined) return undefined;
+
+  if (!Number.isSafeInteger(version) || version < 0) {
+    throw createControllerError({
+      message: "Refresh the platform settings before saving.",
+      code: "PLATFORM_SETTINGS_VERSION_INVALID",
+      statusCode: 400,
+    });
+  }
+
+  return version;
+}
+
 /* ─────────────────────────────── HELPERS ─────────────────────────────── */
 
 function setNoStoreHeaders(res) {
@@ -23,69 +43,54 @@ function createControllerError({ message, code, statusCode = 400, details = null
   return error;
 }
 
-function normalizeServiceError(error) {
-  if (!error || error.name !== "Error" || error.statusCode) {
-    return error;
+function handleJsonError({
+  res,
+  error,
+  logContext,
+  fallbackMessage,
+  fallbackCode,
+}) {
+  const operational = [
+    "AdminPlatformSettingsControllerError",
+    "AdminPlatformSettingsError",
+  ].includes(error?.name);
+
+  let statusCode = 500;
+  let message = fallbackMessage;
+  let code = fallbackCode;
+
+  if (
+    operational &&
+    Number.isInteger(error.statusCode) &&
+    error.statusCode >= 400 &&
+    error.statusCode <= 499
+  ) {
+    statusCode = error.statusCode;
+    message = error.message;
+    code = error.code || fallbackCode;
+  } else if (error?.name === "VersionError") {
+    statusCode = 409;
+    message = "Platform settings changed. Refresh before saving.";
+    code = "PLATFORM_SETTINGS_STALE";
+  } else if (error?.name === "ValidationError") {
+    statusCode = 400;
+    message = "The submitted settings do not satisfy the configuration requirements.";
+    code = "PLATFORM_SETTINGS_VALIDATION_FAILED";
+  } else if (operational && error.statusCode === 503) {
+    statusCode = 503;
   }
-
-  if (error.message === "Active platform settings could not be found.") {
-    return createControllerError({
-      message: error.message,
-      code: "PLATFORM_SETTINGS_UNAVAILABLE",
-      statusCode: 500,
-    });
-  }
-
-  return createControllerError({
-    message: error.message || "Platform settings request could not be completed.",
-    code: "ADMIN_PLATFORM_SETTINGS_REQUEST_INVALID",
-    statusCode: 400,
-  });
-}
-
-function isOperationalError(error) {
-  return error?.name === "AdminPlatformSettingsControllerError";
-}
-
-function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
-  const normalizedError = normalizeServiceError(error);
-  const operationalError = isOperationalError(normalizedError);
-
-  const candidateStatusCode = Number(normalizedError?.statusCode);
-
-  const statusCode =
-    operationalError &&
-    Number.isInteger(candidateStatusCode) &&
-    candidateStatusCode >= 400 &&
-    candidateStatusCode <= 599
-      ? candidateStatusCode
-      : operationalError
-        ? 400
-        : 500;
 
   if (statusCode >= 500) {
-    logger.error(`${logContext}:`, normalizedError);
-  } else {
-    logger.warn(
-      `${logContext} rejected: ` +
-        `${normalizedError.code || "UNKNOWN"} - ` +
-        `${normalizedError.message}`
-    );
-  }
-
-  const response = {
-    success: false,
-    message: operationalError ? normalizedError.message : fallbackMessage,
-    code: operationalError ? normalizedError.code || fallbackCode : fallbackCode,
-  };
-
-  if (operationalError && normalizedError.details && typeof normalizedError.details === "object") {
-    response.details = normalizedError.details;
+    logger.error(logContext + ": " + fallbackCode);
   }
 
   setNoStoreHeaders(res);
 
-  return res.status(statusCode).json(response);
+  return res.status(statusCode).json({
+    success: false,
+    message,
+    code,
+  });
 }
 
 function getAdminUserId(req) {
@@ -139,6 +144,7 @@ exports.updateCountryPlatformFee = async (req, res) => {
       countryCode: req.params.countryCode,
       platformFeeRate: req.body?.platformFeeRate,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -161,6 +167,7 @@ exports.updateCountryCurrency = async (req, res) => {
       countryCode: req.params.countryCode,
       currency: req.body?.currency,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -186,6 +193,7 @@ exports.updateCountryFinancialLimits = async (req, res) => {
       minimumEmployerWithdrawalAmount: req.body?.minimumEmployerWithdrawalAmount,
       minimumProfessionalWithdrawalAmount: req.body?.minimumProfessionalWithdrawalAmount,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -209,6 +217,7 @@ exports.updateCountryProtectedShiftLimits = async (req, res) => {
       facilityType: req.params.facilityType,
       policyInput: req.body,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -232,6 +241,7 @@ exports.addCountrySetting = async (req, res) => {
     const result = await AdminPlatformSettingsService.addCountrySetting({
       countrySettingInput: req.body,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(
@@ -257,6 +267,7 @@ exports.activateCountrySetting = async (req, res) => {
     const result = await AdminPlatformSettingsService.activateCountrySetting({
       countryCode: req.params.countryCode,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -278,6 +289,7 @@ exports.deactivateCountrySetting = async (req, res) => {
     const result = await AdminPlatformSettingsService.deactivateCountrySetting({
       countryCode: req.params.countryCode,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -299,6 +311,7 @@ exports.setDefaultCountry = async (req, res) => {
     const result = await AdminPlatformSettingsService.setDefaultCountry({
       countryCode: req.params.countryCode,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -326,6 +339,7 @@ exports.updateShiftCancellationPolicy = async (req, res) => {
       lateCancellationProfessionalPayRate: req.body?.lateCancellationProfessionalPayRate,
       activeWorkCancellationMinimumPayRate: req.body?.activeWorkCancellationMinimumPayRate,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -350,6 +364,7 @@ exports.updateAttendancePolicy = async (req, res) => {
       unfilledFinalizationGraceMinutes: req.body?.unfilledFinalizationGraceMinutes,
       singleOccurrenceReleaseNoticeHours: req.body?.singleOccurrenceReleaseNoticeHours,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -373,6 +388,7 @@ exports.updateOccurrenceChallengePolicy = async (req, res) => {
       employerClaimResponseHours: req.body?.employerClaimResponseHours,
       professionalDisputeResponseHours: req.body?.professionalDisputeResponseHours,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -396,6 +412,7 @@ exports.updateOvertimePolicy = async (req, res) => {
       overtimeTopUpDeadlineHours: req.body?.overtimeTopUpDeadlineHours,
       overtimeTopUpRestrictionGraceHours: req.body?.overtimeTopUpRestrictionGraceHours,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -420,6 +437,7 @@ exports.updateProfessionalSettlementSchedule = async (req, res) => {
       professionalSettlementPayoutMinute: req.body?.professionalSettlementPayoutMinute,
       professionalSettlementPayoutTimeZone: req.body?.professionalSettlementPayoutTimeZone,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -444,6 +462,7 @@ exports.updateLocationPolicy = async (req, res) => {
       maximumGeofenceRadiusMeters: req.body?.maximumGeofenceRadiusMeters,
       maximumLocationAccuracyMeters: req.body?.maximumLocationAccuracyMeters,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -471,6 +490,7 @@ exports.updateJobBoardPolicy = async (req, res) => {
       freeJobPostsPerMonth: req.body?.freeJobPostsPerMonth,
       freeJobPostRolloverEnabled: req.body?.freeJobPostRolloverEnabled,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -498,6 +518,7 @@ exports.updateCreditsPolicy = async (req, res) => {
       urgentApplicationCreditCost: req.body?.urgentApplicationCreditCost,
       boostApplicationCreditCost: req.body?.boostApplicationCreditCost,
       updatedBy: getAdminUserId(req),
+      expectedVersion: getExpectedVersion(req),
     });
 
     return sendJsonSuccess(res, {
@@ -511,5 +532,32 @@ exports.updateCreditsPolicy = async (req, res) => {
       fallbackMessage: "Credits policy could not be updated.",
       fallbackCode: "ADMIN_CREDITS_POLICY_UPDATE_FAILED",
     });
+  }
+};
+
+
+exports.getPlatformSettingsPage = async (req, res, next) => {
+  setNoStoreHeaders(res);
+
+  try {
+    const settings =
+      await AdminPlatformSettingsService.getActivePlatformSettings();
+
+    const page =
+      AdminPlatformSettingsViewService.buildPage(settings, req.query);
+
+    return res.render("admin/platform-settings/index", {
+      layout: "layouts/app-layout",
+      title: "Platform Settings",
+      breadcrumbs: [
+        { label: "Home", url: "/admin/dashboard" },
+        { label: "Platform Settings", url: null },
+      ],
+      page,
+      csrfToken: req.csrfToken(),
+      scripts: '<script src="/js/admin/platform-settings.js"></script>',
+    });
+  } catch (error) {
+    return next(error);
   }
 };

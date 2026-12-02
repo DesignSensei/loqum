@@ -31,7 +31,15 @@ class PlatformSettingsService {
       return null;
     }
 
-    const normalizedCountryCode = String(countryCode).trim().toUpperCase();
+    if (typeof countryCode !== "string") {
+      throw this.createSettingsError({
+        message: "A valid two-letter country code is required.",
+        code: "INVALID_COUNTRY_CODE",
+        statusCode: 400,
+      });
+    }
+
+    const normalizedCountryCode = countryCode.trim().toUpperCase();
 
     if (!/^[A-Z]{2}$/.test(normalizedCountryCode)) {
       throw this.createSettingsError({
@@ -255,36 +263,12 @@ class PlatformSettingsService {
       };
     }
 
-    if (countryCode !== defaultCountryCode) {
-      throw this.createSettingsError({
-        message: `Active country settings have not been configured for ${countryCode}.`,
-        code: "COUNTRY_SETTINGS_NOT_FOUND",
-      });
-    }
-
-    return {
-      countryCode,
-
-      currency: this.assertCurrency(settings.defaultCurrency),
-
-      platformFeeRate: this.assertPlatformFeeRate(settings.platformFeeRate),
-
-      maximumEmployerWalletExternalTopupBalance: this.assertPositiveMinorUnitAmount(
-        settings.maximumEmployerWalletExternalTopupBalance,
-        "maximumEmployerWalletExternalTopupBalance"
-      ),
-
-      minimumEmployerWithdrawalAmount: this.assertPositiveMinorUnitAmount(
-        settings.minimumEmployerWithdrawalAmount,
-        "minimumEmployerWithdrawalAmount"
-      ),
-
-      minimumProfessionalWithdrawalAmount: this.assertPositiveMinorUnitAmount(
-        settings.minimumProfessionalWithdrawalAmount,
-        "minimumProfessionalWithdrawalAmount"
-      ),
-    };
+    throw this.createSettingsError({
+      message: "Active country settings have not been configured for " + countryCode + ".",
+      code: "COUNTRY_SETTINGS_NOT_FOUND",
+    });
   }
+
 
   /* ─────────────────────────────── ATTENDANCE SETTINGS ─────────────────────────────── */
 

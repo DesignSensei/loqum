@@ -16,11 +16,14 @@ const {
   requireAdminEmployerContext,
 } = require("../middleware/adminMiddleware");
 
+const employerRefundRecoveryController = require("../controllers/employerRefundRecoveryController");
 const adminController = require("../controllers/adminController");
 const adminShiftClaimController = require("../controllers/adminShiftClaimController");
 
 const adminPlatformSettingsController = require("../controllers/adminPlatformSettingsController");
+const adminSubscriptionController = require("../controllers/adminSubscriptionController");
 const adminSubscriptionPlanController = require("../controllers/adminSubscriptionPlanController");
+const adminFinancialObligationController = require("../controllers/adminFinancialObligationController");
 
 const adminShiftController = require("../controllers/adminShiftController");
 const adminShiftApplicationController = require("../controllers/adminShiftApplicationController");
@@ -40,6 +43,13 @@ router.use(isAuthenticated, isAccountAllowed, isVerified, hasRole("admin"), requ
 // Admin pages
 router.get("/dashboard", adminController.getDashboard);
 router.get("/cases", adminShiftClaimController.getCases);
+
+// Refund recovery uses persisted provider identities and employer bank consent.
+router.get("/refund-recovery", employerRefundRecoveryController.getRecoveryPage);
+router.post(
+  "/refund-recovery/:batchId/lines/:lineId/retry",
+  employerRefundRecoveryController.retryRefund
+);
 
 // User management
 router.get("/users", adminUserController.getUsersPage);
@@ -185,49 +195,32 @@ router.post(
 
 // Employer subscription oversight
 
-const adminSubscriptionController = require("../controllers/adminSubscriptionController");
 
 router.get("/subscriptions", adminSubscriptionController.getSubscriptions);
 router.get("/subscriptions/:subscriptionId", adminSubscriptionController.getSubscription);
 
 // Subscription plan administration
 
-router.get(
-  "/subscription-plans",
-  adminSubscriptionPlanController.getPlansPage
-);
+router.get("/subscription-plans", adminSubscriptionPlanController.getPlansPage);
 
-router.get(
-  "/subscription-plans/data",
-  adminSubscriptionPlanController.listPlans
-);
+router.get("/subscription-plans/data", adminSubscriptionPlanController.listPlans);
 
-router.get(
-  "/subscription-plans/:planId/data",
-  adminSubscriptionPlanController.getPlan
-);
+router.get("/subscription-plans/:planId/data", adminSubscriptionPlanController.getPlan);
 
-router.post(
-  "/subscription-plans",
-  adminSubscriptionPlanController.createDraft
-);
+router.post("/subscription-plans", adminSubscriptionPlanController.createDraft);
 
-router.post(
-  "/subscription-plans/:planId/update",
-  adminSubscriptionPlanController.updateDraft
-);
+router.post("/subscription-plans/:planId/update", adminSubscriptionPlanController.updateDraft);
 
-router.post(
-  "/subscription-plans/:planId/activate",
-  adminSubscriptionPlanController.activatePlan
-);
+router.post("/subscription-plans/:planId/activate", adminSubscriptionPlanController.activatePlan);
 
-router.post(
-  "/subscription-plans/:planId/retire",
-  adminSubscriptionPlanController.retirePlan
-);
+router.post("/subscription-plans/:planId/retire", adminSubscriptionPlanController.retirePlan);
 
 // Platform settings
+router.get(
+  "/platform-settings/manage",
+  adminPlatformSettingsController.getPlatformSettingsPage
+);
+
 router.get("/platform-settings", adminPlatformSettingsController.getPlatformSettings);
 
 // Country settings
@@ -297,7 +290,7 @@ router.patch("/platform-settings/job-board", adminPlatformSettingsController.upd
 
 router.patch("/platform-settings/credits", adminPlatformSettingsController.updateCreditsPolicy);
 
-// Permanent Job oversight
+// Permanent Job oversight — read-only platform access
 router.get("/jobs", adminJobController.getJobs);
 router.get("/jobs/:jobId", adminJobController.getJob);
 
@@ -311,7 +304,7 @@ router.get("/job-appointments", adminJobAppointmentController.getAppointments);
 
 router.get("/job-appointments/:appointmentId", adminJobAppointmentController.getAppointment);
 
-// Employer-targeted Job support
+// Employer-targeted Job support — trusted admin-employer context required
 router.post(
   "/employers/:employerProfileId/jobs",
   attachAdminEmployerContext,
@@ -389,10 +382,15 @@ router.post(
 );
 
 // Historical financial obligation reconciliation.
-const adminFinancialObligationController = require("../controllers/adminFinancialObligationController");
 router.get("/financial-obligations/data", adminFinancialObligationController.list);
-router.post("/financial-obligations/:obligationId/refund", adminFinancialObligationController.refund);
-router.post("/financial-obligations/:obligationId/reconcile", adminFinancialObligationController.reconcile);
+router.post(
+  "/financial-obligations/:obligationId/refund",
+  adminFinancialObligationController.refund
+);
+router.post(
+  "/financial-obligations/:obligationId/reconcile",
+  adminFinancialObligationController.reconcile
+);
 
 router.post(
   "/financial-obligations/:obligationId/payout",
@@ -404,15 +402,20 @@ router.post(
   adminFinancialObligationController.reconcilePayout
 );
 
-router.post("/financial-obligations/:obligationId/recover-refund", adminFinancialObligationController.recoverRefund);
-router.post("/financial-obligations/:obligationId/retry-payout", adminFinancialObligationController.retryPayout);
-router.post("/financial-obligations/:obligationId/payout-otp", adminFinancialObligationController.payoutOtp);
-
-
-router.get(
-  "/financial-obligations",
-  adminFinancialObligationController.getDashboardPage
+router.post(
+  "/financial-obligations/:obligationId/recover-refund",
+  adminFinancialObligationController.recoverRefund
 );
+router.post(
+  "/financial-obligations/:obligationId/retry-payout",
+  adminFinancialObligationController.retryPayout
+);
+router.post(
+  "/financial-obligations/:obligationId/payout-otp",
+  adminFinancialObligationController.payoutOtp
+);
+
+router.get("/financial-obligations", adminFinancialObligationController.getDashboardPage);
 
 router.get(
   "/financial-obligations/:obligationId",

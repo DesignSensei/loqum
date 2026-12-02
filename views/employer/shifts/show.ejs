@@ -1,16 +1,12 @@
-
 <!-- views/employer/shifts/show.ejs -->
 
-<div
-  id="shiftDetailsPage"
-  data-shift-id="<%= shiftDetailsView.shift.id %>"
-  data-csrf-token="<%= csrfToken %>"
->
-
+<div id="shiftDetailsPage" data-shift-id="<%= shiftDetailsView.shift.id %>" data-csrf-token="<%= csrfToken %>">
   <!-- STATUS NOTICES -->
 
   <% if (shiftDetailsView.shift.isExpired) { %>
-    <div class="notice d-flex align-items-center bg-light-danger rounded border border-danger border-dashed p-6 mb-8">
+    <div
+      class="notice d-flex align-items-center bg-light-danger rounded border border-danger border-dashed p-6 mb-8"
+    >
       <div class="symbol symbol-50px me-4">
         <span class="symbol-label bg-light-danger">
           <i class="ki-duotone ki-information fs-2tx text-danger">
@@ -22,18 +18,16 @@
       </div>
 
       <div class="fw-semibold">
-        <div class="fs-6 fw-bold text-danger">
-          This Shift expired.
-        </div>
-        <div class="fs-7 text-gray-700 mt-1">
-          It was not funded before its scheduled start time.
-        </div>
+        <div class="fs-6 fw-bold text-danger">This Shift expired.</div>
+        <div class="fs-7 text-gray-700 mt-1">It was not funded before its scheduled start time.</div>
       </div>
     </div>
   <% } %>
 
   <% if (shiftDetailsView.shift.needsPayment) { %>
-    <div class="notice d-flex align-items-center bg-light-warning rounded border border-warning border-dashed p-6 mb-8">
+    <div
+      class="notice d-flex align-items-center bg-light-warning rounded border border-warning border-dashed p-6 mb-8"
+    >
       <div class="symbol symbol-50px me-4">
         <span class="symbol-label bg-light-warning">
           <i class="ki-duotone ki-wallet fs-2tx text-warning">
@@ -47,9 +41,7 @@
 
       <div class="d-flex flex-wrap flex-stack flex-grow-1 gap-4">
         <div class="fw-semibold">
-          <div class="fs-6 fw-bold text-warning">
-            Funding is required.
-          </div>
+          <div class="fs-6 fw-bold text-warning">Funding is required.</div>
           <div class="fs-7 text-gray-700 mt-1">
             This Shift will not be published until the full employer charge has been protected.
           </div>
@@ -77,7 +69,6 @@
 
   <div class="row g-6 g-xl-8">
     <div class="col-xl-8">
-
       <!-- SCHEDULE OVERVIEW -->
 
       <div class="card card-flush mb-6">
@@ -92,54 +83,42 @@
             <div class="col-sm-6 col-lg-4">
               <div class="border border-dashed rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">Schedule type</div>
-                <div class="fs-6 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.scheduleModeLabel %>
-                </div>
+                <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.scheduleModeLabel %></div>
               </div>
             </div>
 
             <div class="col-sm-6 col-lg-4">
               <div class="border border-dashed rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">Number of shifts</div>
-                <div class="fs-6 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.occurrenceCountLabel %>
-                </div>
+                <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.occurrenceCountLabel %></div>
               </div>
             </div>
 
             <div class="col-sm-6 col-lg-4">
               <div class="border border-dashed rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">Total scheduled time</div>
-                <div class="fs-6 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.totalScheduledHoursDisplay %>
-                </div>
+                <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.totalScheduledHoursDisplay %></div>
               </div>
             </div>
 
             <div class="col-sm-6 col-lg-4">
               <div class="border border-dashed rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">First work date</div>
-                <div class="fs-6 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.firstOccurrenceDateDisplay %>
-                </div>
+                <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.firstOccurrenceDateDisplay %></div>
               </div>
             </div>
 
             <div class="col-sm-6 col-lg-4">
               <div class="border border-dashed rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">Last work date</div>
-                <div class="fs-6 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.lastOccurrenceDateDisplay %>
-                </div>
+                <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.lastOccurrenceDateDisplay %></div>
               </div>
             </div>
 
             <div class="col-sm-6 col-lg-4">
               <div class="border border-dashed rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">Break</div>
-                <div class="fs-6 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.breakDurationDisplay %>
-                </div>
+                <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.breakDurationDisplay %></div>
               </div>
             </div>
           </div>
@@ -150,16 +129,12 @@
             <div class="row g-5">
               <div class="col-md-4">
                 <div class="fs-7 text-muted mb-1">Repeat days</div>
-                <div class="fs-6 fw-semibold text-gray-900">
-                  <%= shiftDetailsView.shift.repeatDaysLabel || "Not specified" %>
-                </div>
+                <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.repeatDaysLabel || "Not specified" %></div>
               </div>
 
               <div class="col-md-4">
                 <div class="fs-7 text-muted mb-1">Daily start time</div>
-                <div class="fs-6 fw-semibold text-gray-900">
-                  <%= shiftDetailsView.shift.dailyStartTimeDisplay %>
-                </div>
+                <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.dailyStartTimeDisplay %></div>
               </div>
 
               <div class="col-md-4">
@@ -168,9 +143,7 @@
                   <%= shiftDetailsView.shift.dailyEndTimeDisplay %>
 
                   <% if (shiftDetailsView.shift.endsNextDay) { %>
-                    <span class="badge badge-light-info ms-2">
-                      Next day
-                    </span>
+                    <span class="badge badge-light-info ms-2"> Next day </span>
                   <% } %>
                 </div>
               </div>
@@ -185,16 +158,12 @@
         <div class="card card-flush mb-6">
           <div class="card-header">
             <div class="card-title">
-              <h2 class="fw-bold mb-0">
-                <%= shiftDetailsView.shift.isMultipleShift ? "Work Dates" : "Work Date" %>
-              </h2>
+              <h2 class="fw-bold mb-0"><%= shiftDetailsView.shift.isMultipleShift ? "Work Dates" : "Work Date" %></h2>
             </div>
 
             <% if (shiftDetailsView.shift.selectedOccurrence) { %>
               <div class="card-toolbar">
-                <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.statusBadgeClass %>">
-                  <%= shiftDetailsView.shift.selectedOccurrence.statusLabel %>
-                </span>
+                <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.statusBadgeClass %>"> <%= shiftDetailsView.shift.selectedOccurrence.statusLabel %> </span>
               </div>
             <% } %>
           </div>
@@ -219,57 +188,36 @@
                       <tr class="<%= occurrence.isSelectedOccurrence ? 'bg-light-primary' : '' %>">
                         <td>
                           <div class="d-flex align-items-center gap-2">
-                            <span class="fw-bold text-gray-900">
-                              <%= occurrence.sequenceLabel %>
-                            </span>
+                            <span class="fw-bold text-gray-900"> <%= occurrence.sequenceLabel %> </span>
 
                             <% if (occurrence.highlight.label) { %>
-                              <span class="badge badge-light-primary">
-                                <%= occurrence.highlight.label %>
-                              </span>
+                              <span class="badge badge-light-primary"> <%= occurrence.highlight.label %> </span>
                             <% } %>
                           </div>
 
-                          <div class="fs-8 text-muted mt-1">
-                            <%= occurrence.referenceCode %>
-                          </div>
+                          <div class="fs-8 text-muted mt-1"><%= occurrence.referenceCode %></div>
                         </td>
 
-                        <td>
-                          <%= occurrence.occurrenceDateDisplay %>
-                        </td>
+                        <td><%= occurrence.occurrenceDateDisplay %></td>
 
                         <td>
-                          <%= occurrence.startTimeDisplay %>
-                          –
-                          <%= occurrence.endTimeDisplay %>
+                          <%= occurrence.startTimeDisplay %> – <%= occurrence.endTimeDisplay %>
 
                           <% if (occurrence.crossesMidnight) { %>
-                            <div class="fs-8 text-muted mt-1">
-                              Ends the next day
-                            </div>
+                            <div class="fs-8 text-muted mt-1">Ends the next day</div>
                           <% } %>
                         </td>
 
                         <td>
-                          <span class="badge <%= occurrence.assignmentStatusBadgeClass %>">
-                            <%= occurrence.assignmentStatusLabel %>
-                          </span>
+                          <span class="badge <%= occurrence.assignmentStatusBadgeClass %>"> <%= occurrence.assignmentStatusLabel %> </span>
                         </td>
 
                         <td>
-                          <span class="badge <%= occurrence.attendanceStatusBadgeClass %>">
-                            <%= occurrence.attendanceStatusLabel %>
-                          </span>
+                          <span class="badge <%= occurrence.attendanceStatusBadgeClass %>"> <%= occurrence.attendanceStatusLabel %> </span>
                         </td>
 
                         <td class="text-end">
-                          <a
-                            href="<%= occurrence.detailsUrl %>"
-                            class="btn btn-sm <%= occurrence.isSelectedOccurrence ? 'btn-primary' : 'btn-light-primary' %>"
-                          >
-                            <%= occurrence.isSelectedOccurrence ? "Selected" : "View" %>
-                          </a>
+                          <a href="<%= occurrence.detailsUrl %>" class="btn btn-sm <%= occurrence.isSelectedOccurrence ? 'btn-primary' : 'btn-light-primary' %>"> <%= occurrence.isSelectedOccurrence ? "Selected" : "View" %> </a>
                         </td>
                       </tr>
                     <% }) %>
@@ -287,53 +235,37 @@
                 <div class="col-md-6">
                   <div class="border border-dashed rounded p-4 h-100">
                     <div class="fs-7 text-muted mb-1">Selected work date</div>
-                    <div class="fs-5 fw-bold text-gray-900">
-                      <%= shiftDetailsView.shift.selectedOccurrence.occurrenceDateDisplay %>
-                    </div>
-                    <div class="fs-7 text-muted mt-2">
-                      <%= shiftDetailsView.shift.selectedOccurrence.startTimeDisplay %>
-                      –
-                      <%= shiftDetailsView.shift.selectedOccurrence.endTimeDisplay %>
-                    </div>
+                    <div class="fs-5 fw-bold text-gray-900"><%= shiftDetailsView.shift.selectedOccurrence.occurrenceDateDisplay %></div>
+                    <div class="fs-7 text-muted mt-2"><%= shiftDetailsView.shift.selectedOccurrence.startTimeDisplay %> – <%= shiftDetailsView.shift.selectedOccurrence.endTimeDisplay %></div>
                   </div>
                 </div>
 
                 <div class="col-md-6">
                   <div class="border border-dashed rounded p-4 h-100">
                     <div class="fs-7 text-muted mb-1">Scheduled duration</div>
-                    <div class="fs-5 fw-bold text-gray-900">
-                      <%= shiftDetailsView.shift.selectedOccurrence.scheduledHoursDisplay %>
-                    </div>
-                    <div class="fs-7 text-muted mt-2">
-                      <%= shiftDetailsView.shift.selectedOccurrence.breakDurationDisplay %>
-                    </div>
+                    <div class="fs-5 fw-bold text-gray-900"><%= shiftDetailsView.shift.selectedOccurrence.scheduledHoursDisplay %></div>
+                    <div class="fs-7 text-muted mt-2"><%= shiftDetailsView.shift.selectedOccurrence.breakDurationDisplay %></div>
                   </div>
                 </div>
 
                 <div class="col-md-4">
                   <div class="border border-dashed rounded p-4 h-100">
                     <div class="fs-7 text-muted mb-1">Assignment</div>
-                    <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.assignmentStatusBadgeClass %>">
-                      <%= shiftDetailsView.shift.selectedOccurrence.assignmentStatusLabel %>
-                    </span>
+                    <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.assignmentStatusBadgeClass %>"> <%= shiftDetailsView.shift.selectedOccurrence.assignmentStatusLabel %> </span>
                   </div>
                 </div>
 
                 <div class="col-md-4">
                   <div class="border border-dashed rounded p-4 h-100">
                     <div class="fs-7 text-muted mb-1">Attendance</div>
-                    <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.attendanceStatusBadgeClass %>">
-                      <%= shiftDetailsView.shift.selectedOccurrence.attendanceStatusLabel %>
-                    </span>
+                    <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.attendanceStatusBadgeClass %>"> <%= shiftDetailsView.shift.selectedOccurrence.attendanceStatusLabel %> </span>
                   </div>
                 </div>
 
                 <div class="col-md-4">
                   <div class="border border-dashed rounded p-4 h-100">
                     <div class="fs-7 text-muted mb-1">Settlement</div>
-                    <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.settlementStatusBadgeClass %>">
-                      <%= shiftDetailsView.shift.selectedOccurrence.settlementStatusLabel %>
-                    </span>
+                    <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.settlementStatusBadgeClass %>"> <%= shiftDetailsView.shift.selectedOccurrence.settlementStatusLabel %> </span>
                   </div>
                 </div>
 
@@ -341,9 +273,7 @@
                   <div class="col-md-6">
                     <div class="border border-dashed rounded p-4 h-100">
                       <div class="fs-7 text-muted mb-1">Checked in</div>
-                      <div class="fs-6 fw-semibold text-gray-900">
-                        <%= shiftDetailsView.shift.selectedOccurrence.checkedInAtDisplay %>
-                      </div>
+                      <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.selectedOccurrence.checkedInAtDisplay %></div>
                     </div>
                   </div>
                 <% } %>
@@ -352,9 +282,7 @@
                   <div class="col-md-6">
                     <div class="border border-dashed rounded p-4 h-100">
                       <div class="fs-7 text-muted mb-1">Checked out</div>
-                      <div class="fs-6 fw-semibold text-gray-900">
-                        <%= shiftDetailsView.shift.selectedOccurrence.checkedOutAtDisplay %>
-                      </div>
+                      <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.selectedOccurrence.checkedOutAtDisplay %></div>
                     </div>
                   </div>
                 <% } %>
@@ -376,59 +304,38 @@
           <div class="card-header">
             <div class="card-title">
               <div>
-                <h2 class="fw-bold mb-1">
-                  Overtime Request
-                </h2>
-                <div class="fs-7 text-muted">
-                  <%= shiftDetailsView.shift.selectedOccurrence.sequenceLabel %>
-                  ·
-                  <%= shiftDetailsView.shift.selectedOccurrence.occurrenceDateDisplay %>
-                </div>
+                <h2 class="fw-bold mb-1">Overtime Request</h2>
+                <div class="fs-7 text-muted"><%= shiftDetailsView.shift.selectedOccurrence.sequenceLabel %> · <%= shiftDetailsView.shift.selectedOccurrence.occurrenceDateDisplay %></div>
               </div>
             </div>
 
             <div class="card-toolbar">
-              <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusBadgeClass %>">
-                <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusLabel %>
-              </span>
+              <span class="badge <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusBadgeClass %>"> <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusLabel %> </span>
             </div>
           </div>
 
           <div class="card-body pt-0">
-
             <!-- OVERTIME REQUEST SUMMARY -->
 
             <div class="row g-4 mb-6">
               <div class="col-md-4">
                 <div class="border border-dashed rounded p-4 h-100">
-                  <div class="fs-7 text-muted mb-1">
-                    Requested overtime
-                  </div>
-                  <div class="fs-5 fw-bold text-gray-900">
-                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestedMinutesDisplay %>
-                  </div>
+                  <div class="fs-7 text-muted mb-1">Requested overtime</div>
+                  <div class="fs-5 fw-bold text-gray-900"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestedMinutesDisplay %></div>
                 </div>
               </div>
 
               <div class="col-md-4">
                 <div class="border border-dashed rounded p-4 h-100">
-                  <div class="fs-7 text-muted mb-1">
-                    Submitted
-                  </div>
-                  <div class="fs-6 fw-semibold text-gray-900">
-                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestedAtDisplay || "Not recorded" %>
-                  </div>
+                  <div class="fs-7 text-muted mb-1">Submitted</div>
+                  <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestedAtDisplay || "Not recorded" %></div>
                 </div>
               </div>
 
               <div class="col-md-4">
                 <div class="border border-dashed rounded p-4 h-100">
-                  <div class="fs-7 text-muted mb-1">
-                    Employer response deadline
-                  </div>
-                  <div class="fs-6 fw-semibold text-gray-900">
-                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.employerResponseDeadlineAtDisplay || "Not available" %>
-                  </div>
+                  <div class="fs-7 text-muted mb-1">Employer response deadline</div>
+                  <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.employerResponseDeadlineAtDisplay || "Not available" %></div>
                 </div>
               </div>
             </div>
@@ -439,14 +346,14 @@
 
               <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.hasRequestStatement) { %>
                 <div class="mb-6">
-                  <h3 class="fs-6 fw-bold text-gray-900 mb-3">
-                    Professional's Statement
-                  </h3>
+                  <h3 class="fs-6 fw-bold text-gray-900 mb-3">Professional's Statement</h3>
 
                   <div
                     class="rounded bg-light p-5 text-gray-800"
                     style="white-space: pre-wrap; overflow-wrap: anywhere;"
-                  ><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestStatement %></div>
+                  >
+                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestStatement %>
+                  </div>
                 </div>
               <% } %>
 
@@ -454,13 +361,9 @@
 
               <div class="mb-6">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-                  <h3 class="fs-6 fw-bold text-gray-900 mb-0">
-                    Supporting Evidence
-                  </h3>
+                  <h3 class="fs-6 fw-bold text-gray-900 mb-0">Supporting Evidence</h3>
 
-                  <span class="badge badge-light-primary">
-                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestEvidenceCountLabel %>
-                  </span>
+                  <span class="badge badge-light-primary"> <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestEvidenceCountLabel %> </span>
                 </div>
 
                 <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.hasRequestEvidence) { %>
@@ -468,7 +371,6 @@
                     <% shiftDetailsView.shift.selectedOccurrence.overtimeReview.requestEvidence.forEach((evidence) => { %>
                       <div class="border border-dashed rounded p-4">
                         <div class="d-flex flex-wrap align-items-start justify-content-between gap-4">
-
                           <div class="d-flex align-items-start gap-3 flex-grow-1">
                             <span class="symbol symbol-45px flex-shrink-0">
                               <span class="symbol-label bg-light-primary">
@@ -480,25 +382,21 @@
                             </span>
 
                             <div class="flex-grow-1" style="min-width: 0;">
-                              <div class="fw-bold text-gray-900">
-                                <%= evidence.label %>
-                              </div>
+                              <div class="fw-bold text-gray-900"><%= evidence.label %></div>
 
-                              <div class="fs-7 text-muted mt-1">
-                                <%= evidence.typeLabel %>
-                              </div>
+                              <div class="fs-7 text-muted mt-1"><%= evidence.typeLabel %></div>
 
                               <% if (evidence.description) { %>
                                 <div
                                   class="fs-7 text-gray-700 mt-2"
                                   style="white-space: pre-wrap; overflow-wrap: anywhere;"
-                                ><%= evidence.description %></div>
+                                >
+                                  <%= evidence.description %>
+                                </div>
                               <% } %>
 
                               <% if (!evidence.canView && evidence.unavailableMessage) { %>
-                                <div class="fs-8 text-warning mt-2">
-                                  <%= evidence.unavailableMessage %>
-                                </div>
+                                <div class="fs-8 text-warning mt-2"><%= evidence.unavailableMessage %></div>
                               <% } %>
                             </div>
                           </div>
@@ -520,7 +418,6 @@
                               View File
                             </a>
                           <% } %>
-
                         </div>
                       </div>
                     <% }) %>
@@ -531,24 +428,16 @@
                   </div>
                 <% } else { %>
                   <div class="rounded bg-light p-5 text-center">
-                    <div class="fs-6 fw-semibold text-gray-800">
-                      <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.evidenceEmptyTitle %>
-                    </div>
-                    <div class="fs-7 text-muted mt-2">
-                      <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.evidenceEmptyMessage %>
-                    </div>
+                    <div class="fs-6 fw-semibold text-gray-800"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.evidenceEmptyTitle %></div>
+                    <div class="fs-7 text-muted mt-2"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.evidenceEmptyMessage %></div>
                   </div>
                 <% } %>
               </div>
 
             <% } else { %>
               <div class="notice bg-light-secondary border border-dashed rounded p-5 mb-6">
-                <div class="fs-6 fw-semibold text-gray-900">
-                  Overtime Evidence Restricted
-                </div>
-                <div class="fs-7 text-muted mt-2">
-                  <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.evidenceRestrictedMessage %>
-                </div>
+                <div class="fs-6 fw-semibold text-gray-900">Overtime Evidence Restricted</div>
+                <div class="fs-7 text-muted mt-2"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.evidenceRestrictedMessage %></div>
               </div>
             <% } %>
 
@@ -556,13 +445,9 @@
 
             <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusNotice) { %>
               <div class="notice border border-dashed rounded p-5 mb-6 <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusNotice.className %>">
-                <div class="fs-6 fw-bold <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusNotice.titleClassName %>">
-                  <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusNotice.title %>
-                </div>
+                <div class="fs-6 fw-bold <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusNotice.titleClassName %>"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusNotice.title %></div>
 
-                <div class="fs-7 text-gray-700 mt-2">
-                  <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusNotice.message %>
-                </div>
+                <div class="fs-7 text-gray-700 mt-2"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.statusNotice.message %></div>
               </div>
             <% } %>
 
@@ -571,19 +456,12 @@
             <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.status === "approved") { %>
               <div class="border border-dashed rounded p-4 mb-6">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-                  <div class="fs-7 text-muted">
-                    Approved overtime duration
-                  </div>
-                  <div class="fs-5 fw-bold text-success">
-                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.approvedMinutesDisplay %>
-                  </div>
+                  <div class="fs-7 text-muted">Approved overtime duration</div>
+                  <div class="fs-5 fw-bold text-success"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.approvedMinutesDisplay %></div>
                 </div>
 
                 <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.approvedAt) { %>
-                  <div class="fs-8 text-muted mt-2">
-                    Approved at:
-                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.approvedAtDisplay %>
-                  </div>
+                  <div class="fs-8 text-muted mt-2">Approved at: <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.approvedAtDisplay %></div>
                 <% } %>
               </div>
             <% } %>
@@ -593,30 +471,21 @@
             <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.status === "rejected") { %>
               <div class="border border-dashed rounded p-4 mb-6">
                 <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.rejectionBasisLabel) { %>
-                  <div class="fs-7 text-muted mb-2">
-                    Rejection basis
-                  </div>
-                  <div class="fs-6 fw-semibold text-gray-900">
-                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.rejectionBasisLabel %>
-                  </div>
+                  <div class="fs-7 text-muted mb-2">Rejection basis</div>
+                  <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.rejectionBasisLabel %></div>
                 <% } %>
 
                 <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.rejectionReason) { %>
-                  <div class="fs-7 text-muted mt-4 mb-2">
-                    Rejection explanation
+                  <div class="fs-7 text-muted mt-4 mb-2">Rejection explanation</div>
+                  <div class="fs-7 text-gray-800" style="white-space: pre-wrap; overflow-wrap: anywhere;">
+                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.rejectionReason %>
                   </div>
-                  <div
-                    class="fs-7 text-gray-800"
-                    style="white-space: pre-wrap; overflow-wrap: anywhere;"
-                  ><%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.rejectionReason %></div>
                 <% } %>
 
                 <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.employerProposedMinutesDisplay) { %>
                   <div class="fs-7 text-muted mt-4">
                     Employer's proposed duration:
-                    <strong>
-                      <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.employerProposedMinutesDisplay %>
-                    </strong>
+                    <strong> <%= shiftDetailsView.shift.selectedOccurrence.overtimeReview.employerProposedMinutesDisplay %> </strong>
                   </div>
                 <% } %>
               </div>
@@ -626,13 +495,11 @@
 
             <% if (shiftDetailsView.shift.selectedOccurrence.overtimeReview.employerCanRespond) { %>
               <div class="border-top border-dashed pt-6 mb-6">
-                <div class="fs-6 fw-bold text-gray-900 mb-2">
-                  Review This Overtime Request
-                </div>
+                <div class="fs-6 fw-bold text-gray-900 mb-2">Review This Overtime Request</div>
 
                 <div class="fs-7 text-muted mb-4">
-                  Review the request, attendance details and supporting evidence before making a decision.
-                  Approval confirms the full requested duration.
+                  Review the request, attendance details and supporting evidence before making a
+                  decision. Approval confirms the full requested duration.
                 </div>
 
                 <div class="d-flex flex-wrap gap-3">
@@ -676,58 +543,42 @@
               <div class="border border-warning border-dashed rounded p-5">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-4 mb-5">
                   <div>
-                    <div class="fs-6 fw-bold text-gray-900">
-                      Overtime Funding Outstanding
-                    </div>
+                    <div class="fs-6 fw-bold text-gray-900">Overtime Funding Outstanding</div>
                     <div class="fs-7 text-muted mt-1">
                       Additional funding is required for the approved overtime.
                     </div>
                   </div>
 
-                  <div class="fs-4 fw-bold text-warning">
-                    <%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.topUpRequiredDisplay %>
-                  </div>
+                  <div class="fs-4 fw-bold text-warning"><%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.topUpRequiredDisplay %></div>
                 </div>
 
                 <% if (shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.topUpDeadlineAt) { %>
                   <div class="fs-7 text-muted mb-4">
                     Payment deadline:
-                    <strong>
-                      <%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.topUpDeadlineAtDisplay %>
-                    </strong>
+                    <strong> <%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.topUpDeadlineAtDisplay %> </strong>
                   </div>
                 <% } %>
 
                 <% if (shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.overdue) { %>
-                  <div class="alert alert-warning py-3 mb-4">
-                    This overtime top-up is overdue.
-                  </div>
+                  <div class="alert alert-warning py-3 mb-4">This overtime top-up is overdue.</div>
                 <% } %>
 
                 <% if (shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.action.available) { %>
                   <div class="d-flex flex-column gap-3">
-
                     <!-- EMPLOYER WALLET TOP-UP -->
 
                     <% if (shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.wallet.available) { %>
                       <div class="border border-dashed rounded p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                           <div>
-                            <div class="fs-6 fw-semibold text-gray-900">
-                              Employer Wallet
-                            </div>
+                            <div class="fs-6 fw-semibold text-gray-900">Employer Wallet</div>
 
                             <% if (shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.wallet.availableBalanceDisplay) { %>
-                              <div class="fs-7 text-muted mt-1">
-                                Available balance:
-                                <%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.wallet.availableBalanceDisplay %>
-                              </div>
+                              <div class="fs-7 text-muted mt-1">Available balance: <%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.wallet.availableBalanceDisplay %></div>
                             <% } %>
 
                             <% if (shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.wallet.unavailableMessage) { %>
-                              <div class="fs-8 text-danger mt-2">
-                                <%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.wallet.unavailableMessage %>
-                              </div>
+                              <div class="fs-8 text-danger mt-2"><%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.wallet.unavailableMessage %></div>
                             <% } %>
                           </div>
 
@@ -756,12 +607,8 @@
                       <div class="border border-dashed rounded p-4">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                           <div>
-                            <div class="fs-6 fw-semibold text-gray-900">
-                              Paystack Checkout
-                            </div>
-                            <div class="fs-7 text-muted mt-1">
-                              <%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.paystackCheckout.description %>
-                            </div>
+                            <div class="fs-6 fw-semibold text-gray-900">Paystack Checkout</div>
+                            <div class="fs-7 text-muted mt-1"><%= shiftDetailsView.shift.selectedOccurrence.overtimeTopUpPayment.paymentOptions.paystackCheckout.description %></div>
                           </div>
 
                           <button
@@ -780,7 +627,6 @@
                         </div>
                       </div>
                     <% } %>
-
                   </div>
                 <% } else { %>
                   <div class="fs-7 text-muted">
@@ -789,7 +635,6 @@
                 <% } %>
               </div>
             <% } %>
-
           </div>
         </div>
       <% } %>
@@ -807,35 +652,25 @@
           <div class="row g-5">
             <div class="col-md-6">
               <div class="fs-7 text-muted mb-1">Role</div>
-              <div class="fs-6 fw-bold text-gray-900">
-                <%= shiftDetailsView.shift.roleTitle %>
-              </div>
+              <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.roleTitle %></div>
             </div>
 
             <div class="col-md-6">
-              <div class="fs-7 text-muted mb-1">
-                Professional type
-              </div>
-              <div class="fs-6 fw-bold text-gray-900">
-                <%= shiftDetailsView.shift.professionalTypeLabel %>
-              </div>
+              <div class="fs-7 text-muted mb-1">Professional type</div>
+              <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.professionalTypeLabel %></div>
             </div>
 
             <% if (shiftDetailsView.shift.department) { %>
               <div class="col-md-6">
                 <div class="fs-7 text-muted mb-1">Department</div>
-                <div class="fs-6 fw-semibold text-gray-900">
-                  <%= shiftDetailsView.shift.department %>
-                </div>
+                <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.department %></div>
               </div>
             <% } %>
 
             <% if (shiftDetailsView.shift.dressCode) { %>
               <div class="col-md-6">
                 <div class="fs-7 text-muted mb-1">Dress code</div>
-                <div class="fs-6 fw-semibold text-gray-900">
-                  <%= shiftDetailsView.shift.dressCode %>
-                </div>
+                <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.dressCode %></div>
               </div>
             <% } %>
 
@@ -844,9 +679,7 @@
                 <div class="fs-7 text-muted mb-3">Required skills</div>
                 <div class="d-flex flex-wrap gap-2">
                   <% shiftDetailsView.shift.requiredSkills.forEach((skill) => { %>
-                    <span class="badge badge-light-primary">
-                      <%= skill %>
-                    </span>
+                    <span class="badge badge-light-primary"> <%= skill %> </span>
                   <% }) %>
                 </div>
               </div>
@@ -855,9 +688,7 @@
             <% if (shiftDetailsView.shift.description) { %>
               <div class="col-12">
                 <div class="fs-7 text-muted mb-1">Description</div>
-                <div class="fs-6 text-gray-800">
-                  <%= shiftDetailsView.shift.description %>
-                </div>
+                <div class="fs-6 text-gray-800"><%= shiftDetailsView.shift.description %></div>
               </div>
             <% } %>
           </div>
@@ -873,9 +704,7 @@
           </div>
 
           <div class="card-toolbar">
-            <span class="badge badge-light-success">
-              Pricing locked
-            </span>
+            <span class="badge badge-light-success"> Pricing locked </span>
           </div>
         </div>
 
@@ -884,41 +713,29 @@
             <div class="col-sm-6 col-lg-3">
               <div class="border border-dashed rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">Hourly rate</div>
-                <div class="fs-5 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.hourlyRateDisplay %>
-                </div>
+                <div class="fs-5 fw-bold text-gray-900"><%= shiftDetailsView.shift.hourlyRateDisplay %></div>
               </div>
             </div>
 
             <div class="col-sm-6 col-lg-3">
               <div class="border border-dashed rounded p-4 h-100">
-                <div class="fs-7 text-muted mb-1">
-                  Professional pay
-                </div>
-                <div class="fs-5 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.estimatedProfessionalPayDisplay %>
-                </div>
+                <div class="fs-7 text-muted mb-1">Professional pay</div>
+                <div class="fs-5 fw-bold text-gray-900"><%= shiftDetailsView.shift.estimatedProfessionalPayDisplay %></div>
               </div>
             </div>
 
             <div class="col-sm-6 col-lg-3">
               <div class="border border-dashed rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">Platform fee</div>
-                <div class="fs-5 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.estimatedPlatformFeeDisplay %>
-                </div>
-                <div class="fs-8 text-muted mt-1">
-                  <%= shiftDetailsView.shift.platformFeePercent %>%
-                </div>
+                <div class="fs-5 fw-bold text-gray-900"><%= shiftDetailsView.shift.estimatedPlatformFeeDisplay %></div>
+                <div class="fs-8 text-muted mt-1"><%= shiftDetailsView.shift.platformFeePercent %>%</div>
               </div>
             </div>
 
             <div class="col-sm-6 col-lg-3">
               <div class="border border-primary border-dashed bg-light-primary rounded p-4 h-100">
                 <div class="fs-7 text-muted mb-1">Employer charge</div>
-                <div class="fs-5 fw-bold text-primary">
-                  <%= shiftDetailsView.shift.estimatedEmployerChargeDisplay %>
-                </div>
+                <div class="fs-5 fw-bold text-primary"><%= shiftDetailsView.shift.estimatedEmployerChargeDisplay %></div>
               </div>
             </div>
           </div>
@@ -928,30 +745,18 @@
 
             <div class="row g-5">
               <div class="col-md-4">
-                <div class="fs-7 text-muted mb-1">
-                  Professional pay per shift
-                </div>
-                <div class="fs-6 fw-semibold text-gray-900">
-                  <%= shiftDetailsView.shift.estimatedProfessionalPayPerOccurrenceDisplay %>
-                </div>
+                <div class="fs-7 text-muted mb-1">Professional pay per shift</div>
+                <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.estimatedProfessionalPayPerOccurrenceDisplay %></div>
               </div>
 
               <div class="col-md-4">
-                <div class="fs-7 text-muted mb-1">
-                  Platform fee per shift
-                </div>
-                <div class="fs-6 fw-semibold text-gray-900">
-                  <%= shiftDetailsView.shift.estimatedPlatformFeePerOccurrenceDisplay %>
-                </div>
+                <div class="fs-7 text-muted mb-1">Platform fee per shift</div>
+                <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.estimatedPlatformFeePerOccurrenceDisplay %></div>
               </div>
 
               <div class="col-md-4">
-                <div class="fs-7 text-muted mb-1">
-                  Employer charge per shift
-                </div>
-                <div class="fs-6 fw-semibold text-gray-900">
-                  <%= shiftDetailsView.shift.estimatedEmployerChargePerOccurrenceDisplay %>
-                </div>
+                <div class="fs-7 text-muted mb-1">Employer charge per shift</div>
+                <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.estimatedEmployerChargePerOccurrenceDisplay %></div>
               </div>
             </div>
           <% } %>
@@ -960,19 +765,13 @@
 
           <div class="row g-5">
             <div class="col-md-6">
-              <div class="fs-7 text-muted mb-1">
-                Pricing locked at
-              </div>
-              <div class="fs-6 fw-semibold text-gray-900">
-                <%= shiftDetailsView.shift.pricingLockedAtDisplay %>
-              </div>
+              <div class="fs-7 text-muted mb-1">Pricing locked at</div>
+              <div class="fs-6 fw-semibold text-gray-900"><%= shiftDetailsView.shift.pricingLockedAtDisplay %></div>
             </div>
 
             <div class="col-md-6">
               <div class="fs-7 text-muted mb-1">Payment status</div>
-              <span class="badge <%= shiftDetailsView.shift.paymentStatusBadgeClass %>">
-                <%= shiftDetailsView.shift.paymentStatusLabel %>
-              </span>
+              <span class="badge <%= shiftDetailsView.shift.paymentStatusBadgeClass %>"> <%= shiftDetailsView.shift.paymentStatusLabel %> </span>
             </div>
           </div>
         </div>
@@ -982,7 +781,6 @@
     <!-- RIGHT COLUMN -->
 
     <div class="col-xl-4">
-
       <!-- ATTENDANCE PINS -->
 
       <div
@@ -997,16 +795,10 @@
         <div class="card-header">
           <div class="card-title">
             <div>
-              <h2 class="fw-bold mb-1">
-                Attendance PINs
-              </h2>
+              <h2 class="fw-bold mb-1">Attendance PINs</h2>
 
               <% if (shiftDetailsView.shift.selectedOccurrence) { %>
-                <div class="fs-7 text-muted">
-                  <%= shiftDetailsView.shift.selectedOccurrence.sequenceLabel %>
-                  ·
-                  <%= shiftDetailsView.shift.selectedOccurrence.occurrenceDateDisplay %>
-                </div>
+                <div class="fs-7 text-muted"><%= shiftDetailsView.shift.selectedOccurrence.sequenceLabel %> · <%= shiftDetailsView.shift.selectedOccurrence.occurrenceDateDisplay %></div>
               <% } %>
             </div>
           </div>
@@ -1014,29 +806,26 @@
 
         <div class="card-body pt-2">
           <% if (shiftDetailsView.shift.pinPanel.canViewAttendancePins) { %>
-            <div class="notice d-flex bg-light-primary rounded border-primary border border-dashed p-4 mb-5">
+            <div
+              class="notice d-flex bg-light-primary rounded border-primary border border-dashed p-4 mb-5"
+            >
               <i class="ki-duotone ki-shield-tick fs-2x text-primary me-3">
                 <span class="path1"></span>
                 <span class="path2"></span>
               </i>
 
               <div class="fs-7 text-gray-700">
-                Both PINs are available for this occurrence. The professional must still pass
-                the attendance-state and location checks.
+                Both PINs are available for this occurrence. The professional must still pass the
+                attendance-state and location checks.
               </div>
             </div>
 
             <div class="row g-4">
               <div class="col-12">
-                <div
-                  class="rounded p-5"
-                  style="background-color: <%= shiftDetailsView.shift.pinPanel.brandColor %>;"
-                >
+                <div class="rounded p-5" style="background-color: <%= shiftDetailsView.shift.pinPanel.brandColor %>;">
                   <div class="d-flex flex-stack gap-3">
                     <div>
-                      <div class="fs-7 fw-semibold text-white opacity-75">
-                        Check-in PIN
-                      </div>
+                      <div class="fs-7 fw-semibold text-white opacity-75">Check-in PIN</div>
 
                       <div
                         class="fs-2x fw-bolder text-white ls-2 mt-1"
@@ -1046,10 +835,7 @@
                         ••••
                       </div>
 
-                      <div
-                        class="fs-8 text-white opacity-75 mt-1"
-                        data-pin-status="check_in"
-                      >
+                      <div class="fs-8 text-white opacity-75 mt-1" data-pin-status="check_in">
                         Loading PIN...
                       </div>
                     </div>
@@ -1071,15 +857,10 @@
               </div>
 
               <div class="col-12">
-                <div
-                  class="rounded p-5"
-                  style="background-color: <%= shiftDetailsView.shift.pinPanel.brandColor %>;"
-                >
+                <div class="rounded p-5" style="background-color: <%= shiftDetailsView.shift.pinPanel.brandColor %>;">
                   <div class="d-flex flex-stack gap-3">
                     <div>
-                      <div class="fs-7 fw-semibold text-white opacity-75">
-                        Check-out PIN
-                      </div>
+                      <div class="fs-7 fw-semibold text-white opacity-75">Check-out PIN</div>
 
                       <div
                         class="fs-2x fw-bolder text-white ls-2 mt-1"
@@ -1089,10 +870,7 @@
                         ••••
                       </div>
 
-                      <div
-                        class="fs-8 text-white opacity-75 mt-1"
-                        data-pin-status="check_out"
-                      >
+                      <div class="fs-8 text-white opacity-75 mt-1" data-pin-status="check_out">
                         Loading PIN...
                       </div>
                     </div>
@@ -1114,11 +892,7 @@
               </div>
             </div>
 
-            <div
-              class="alert alert-danger d-none mt-5 mb-0"
-              role="alert"
-              data-pin-error
-            ></div>
+            <div class="alert alert-danger d-none mt-5 mb-0" role="alert" data-pin-error></div>
           <% } else { %>
             <div class="text-center py-8">
               <div class="symbol symbol-70px mb-5">
@@ -1133,13 +907,9 @@
                 </span>
               </div>
 
-              <div class="fs-6 fw-bold text-gray-900">
-                Attendance PINs unavailable
-              </div>
+              <div class="fs-6 fw-bold text-gray-900">Attendance PINs unavailable</div>
 
-              <div class="fs-7 text-muted mt-2">
-                <%= shiftDetailsView.shift.pinPanel.unavailableMessage %>
-              </div>
+              <div class="fs-7 text-muted mt-2"><%= shiftDetailsView.shift.pinPanel.unavailableMessage %></div>
             </div>
           <% } %>
         </div>
@@ -1167,20 +937,12 @@
               </div>
 
               <div>
-                <div class="fs-6 fw-bold text-gray-900">
-                  <%= shiftDetailsView.shift.branch.name %>
-                </div>
+                <div class="fs-6 fw-bold text-gray-900"><%= shiftDetailsView.shift.branch.name %></div>
 
-                <div class="fs-7 text-muted mt-1">
-                  <%= shiftDetailsView.shift.branch.locationLabel || "No address available" %>
-                </div>
+                <div class="fs-7 text-muted mt-1"><%= shiftDetailsView.shift.branch.locationLabel || "No address available" %></div>
 
                 <% if (shiftDetailsView.shift.branch.geofenceRadiusMeters) { %>
-                  <div class="fs-8 text-muted mt-3">
-                    Attendance radius:
-                    <%= shiftDetailsView.shift.branch.geofenceRadiusMeters %>
-                    meters
-                  </div>
+                  <div class="fs-8 text-muted mt-3">Attendance radius: <%= shiftDetailsView.shift.branch.geofenceRadiusMeters %> meters</div>
                 <% } %>
               </div>
             </div>
@@ -1200,30 +962,22 @@
         <div class="card-body pt-0">
           <div class="d-flex flex-stack mb-4">
             <span class="fs-7 text-muted">Employer charge</span>
-            <span class="fs-6 fw-bold text-gray-900">
-              <%= shiftDetailsView.shift.estimatedEmployerChargeDisplay %>
-            </span>
+            <span class="fs-6 fw-bold text-gray-900"> <%= shiftDetailsView.shift.estimatedEmployerChargeDisplay %> </span>
           </div>
 
           <div class="d-flex flex-stack mb-4">
             <span class="fs-7 text-muted">Funded amount</span>
-            <span class="fs-6 fw-bold text-gray-900">
-              <%= shiftDetailsView.shift.fundedAmountDisplay %>
-            </span>
+            <span class="fs-6 fw-bold text-gray-900"> <%= shiftDetailsView.shift.fundedAmountDisplay %> </span>
           </div>
 
           <div class="d-flex flex-stack mb-4">
             <span class="fs-7 text-muted">Funding method</span>
-            <span class="fs-6 fw-semibold text-gray-900">
-              <%= shiftDetailsView.shift.fundingMethodLabel %>
-            </span>
+            <span class="fs-6 fw-semibold text-gray-900"> <%= shiftDetailsView.shift.fundingMethodLabel %> </span>
           </div>
 
           <div class="d-flex flex-stack">
             <span class="fs-7 text-muted">Payment status</span>
-            <span class="badge <%= shiftDetailsView.shift.paymentStatusBadgeClass %>">
-              <%= shiftDetailsView.shift.paymentStatusLabel %>
-            </span>
+            <span class="badge <%= shiftDetailsView.shift.paymentStatusBadgeClass %>"> <%= shiftDetailsView.shift.paymentStatusLabel %> </span>
           </div>
 
           <% if (shiftDetailsView.shift.needsPayment) { %>
@@ -1291,18 +1045,11 @@
 
   <!-- FUND SHIFT MODAL -->
 
-  <div
-    class="modal fade"
-    id="<%= shiftDetailsView.actions.fundShiftModalId %>"
-    tabindex="-1"
-    aria-hidden="true"
-  >
+  <div class="modal fade" id="<%= shiftDetailsView.actions.fundShiftModalId %>" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered mw-650px">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="fw-bold">
-            <%= shiftDetailsView.shift.paymentReview.actionLabel %>
-          </h2>
+          <h2 class="fw-bold"><%= shiftDetailsView.shift.paymentReview.actionLabel %></h2>
 
           <button
             type="button"
@@ -1321,43 +1068,27 @@
           <div class="rounded border border-dashed border-primary bg-light-primary p-5 mb-7">
             <div class="d-flex flex-stack mb-3">
               <span class="fs-7 text-muted">Shift</span>
-              <span class="fs-6 fw-bold text-gray-900">
-                <%= shiftDetailsView.shift.referenceCode %>
-              </span>
+              <span class="fs-6 fw-bold text-gray-900"> <%= shiftDetailsView.shift.referenceCode %> </span>
             </div>
 
             <div class="d-flex flex-stack mb-3">
               <span class="fs-7 text-muted">Schedule</span>
-              <span class="fs-6 fw-semibold text-gray-900">
-                <%= shiftDetailsView.shift.occurrenceCountLabel %>
-              </span>
+              <span class="fs-6 fw-semibold text-gray-900"> <%= shiftDetailsView.shift.occurrenceCountLabel %> </span>
             </div>
 
             <div class="d-flex flex-stack">
               <span class="fs-7 text-muted">Amount due</span>
-              <span class="fs-4 fw-bold text-primary">
-                <%= shiftDetailsView.shift.paymentReview.employerChargeDisplay %>
-              </span>
+              <span class="fs-4 fw-bold text-primary"> <%= shiftDetailsView.shift.paymentReview.employerChargeDisplay %> </span>
             </div>
           </div>
 
           <form id="shiftFundingForm" novalidate>
-            <input
-              type="hidden"
-              name="_csrf"
-              value="<%= csrfToken %>"
-            />
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
 
-            <input
-              type="hidden"
-              name="shiftId"
-              value="<%= shiftDetailsView.shift.id %>"
-            />
+            <input type="hidden" name="shiftId" value="<%= shiftDetailsView.shift.id %>" />
 
             <div class="mb-7">
-              <label class="form-label fw-bold">
-                Select payment method
-              </label>
+              <label class="form-label fw-bold"> Select payment method </label>
 
               <div class="d-flex flex-column gap-4">
                 <label class="d-flex flex-stack cursor-pointer rounded border border-dashed p-5">
@@ -1374,19 +1105,12 @@
                     </span>
 
                     <div>
-                      <div class="fs-6 fw-bold text-gray-900">
-                        Employer Wallet
-                      </div>
+                      <div class="fs-6 fw-bold text-gray-900">Employer Wallet</div>
 
-                      <div class="fs-7 text-muted mt-1">
-                        Available balance:
-                        <%= shiftDetailsView.shift.paymentReview.paymentOptions.wallet.availableBalanceDisplay %>
-                      </div>
+                      <div class="fs-7 text-muted mt-1">Available balance: <%= shiftDetailsView.shift.paymentReview.paymentOptions.wallet.availableBalanceDisplay %></div>
 
                       <% if (shiftDetailsView.shift.paymentReview.paymentOptions.wallet.unavailableMessage) { %>
-                        <div class="fs-8 text-danger mt-1">
-                          <%= shiftDetailsView.shift.paymentReview.paymentOptions.wallet.unavailableMessage %>
-                        </div>
+                        <div class="fs-8 text-danger mt-1"><%= shiftDetailsView.shift.paymentReview.paymentOptions.wallet.unavailableMessage %></div>
                       <% } %>
                     </div>
                   </div>
@@ -1412,13 +1136,9 @@
                     </span>
 
                     <div>
-                      <div class="fs-6 fw-bold text-gray-900">
-                        Paystack Checkout
-                      </div>
+                      <div class="fs-6 fw-bold text-gray-900">Paystack Checkout</div>
 
-                      <div class="fs-7 text-muted mt-1">
-                        <%= shiftDetailsView.shift.paymentReview.paymentOptions.paystackCheckout.description %>
-                      </div>
+                      <div class="fs-7 text-muted mt-1"><%= shiftDetailsView.shift.paymentReview.paymentOptions.paystackCheckout.description %></div>
                     </div>
                   </div>
 
@@ -1433,20 +1153,10 @@
               </div>
             </div>
 
-            <div
-              class="alert alert-danger d-none"
-              role="alert"
-              data-funding-error
-            ></div>
+            <div class="alert alert-danger d-none" role="alert" data-funding-error></div>
 
             <div class="d-flex justify-content-end gap-3">
-              <button
-                type="button"
-                class="btn btn-light"
-                data-bs-dismiss="modal"
-              >
-                Cancel
-              </button>
+              <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
 
               <button
                 type="submit"
@@ -1455,9 +1165,7 @@
                 data-wallet-url="<%= shiftDetailsView.shift.paymentReview.actions.fundFromWalletUrl %>"
                 data-checkout-url="<%= shiftDetailsView.shift.paymentReview.actions.initializeCheckoutUrl %>"
               >
-                <span class="indicator-label">
-                  Continue
-                </span>
+                <span class="indicator-label"> Continue </span>
 
                 <span class="indicator-progress">
                   Processing...
@@ -1471,3 +1179,7 @@
     </div>
   </div>
 </div>
+
+<% if (shiftDetailsView.shift.selectedOccurrence?.caseSubmission) { %>
+  <%- include("../../partials/cases/occurrence-submission", {submissionView: shiftDetailsView.shift.selectedOccurrence.caseSubmission}) %>
+<% } %>

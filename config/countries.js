@@ -222,12 +222,27 @@ exports.COUNTRIES = {
 exports.DEFAULT_COUNTRY_CODE = "NG";
 exports.DEFAULT_CURRENCY = "NGN";
 
+exports.OPERATIONAL_COUNTRY_CODES = Object.freeze(["NG"]);
+
+exports.isOperationalCountry = function isOperationalCountry(countryCode) {
+  return typeof countryCode === "string" &&
+    exports.OPERATIONAL_COUNTRY_CODES.includes(
+      countryCode.trim().toUpperCase()
+    );
+};
+
 /* ---------- Helpers ---------- */
 
 exports.getCountryByCode = (countryCode) => {
-  if (!countryCode) return null;
+  if (typeof countryCode !== "string") return null;
 
-  return exports.COUNTRIES[String(countryCode).toUpperCase()] || null;
+  const code = countryCode.trim().toUpperCase();
+
+  if (!/^[A-Z]{2}$/.test(code)) return null;
+
+  return Object.prototype.hasOwnProperty.call(exports.COUNTRIES, code)
+    ? exports.COUNTRIES[code]
+    : null;
 };
 
 exports.getCurrencyForCountry = (countryCode) => {

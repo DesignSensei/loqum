@@ -1,0 +1,408 @@
+LOQUM — TRACK 4 IMPLEMENTATION TRACKER
+Date: 29 November 2026
+Branch: track4-professional-frontend
+Starting commit: b534995f4a094e986c35f78eb2b0593e5f5d6cc6
+
+Scope: development implementation only. No deployment, merge or push.
+Source implementation/validation is distinct from user acceptance and launch authorization.
+Definitive checklist: 91 checkpoints (the supplied header incorrectly stated 96).
+Status: 87 source-reviewed checkpoints; 1 not applicable; 1 requires browser review; 1 commit
+paused by user; 1 push delegated to user.
+Legend: X = implemented/existing and source-reviewed; N/A = unsupported capability; R = review
+outstanding; D = delegated/deferred.
+No live database, payment, storage or OAuth-provider acceptance is asserted.
+The six follow-up gaps below supersede the earlier incomplete literal-view audit.
+
+[X] 4A.01 - Inventory existing professional routes.
+    Evidence/scope: Source inventory, existing controllers/services/views and routes reconciled;
+    no duplicate domain implementation.
+[X] 4A.02 - Review existing professional controllers and services.
+    Evidence/scope: Source inventory, existing controllers/services/views and routes reconciled;
+    no duplicate domain implementation.
+[X] 4A.03 - Inventory existing professional EJS views.
+    Evidence/scope: Source inventory, existing controllers/services/views and routes reconciled;
+    no duplicate domain implementation.
+[X] 4A.04 - Identify missing frontend pages.
+    Evidence/scope: Source inventory, existing controllers/services/views and routes reconciled;
+    no duplicate domain implementation.
+[X] 4A.05 - Identify existing backend functionality without frontend integration.
+    Evidence/scope: Source inventory, existing controllers/services/views and routes reconciled;
+    no duplicate domain implementation.
+[X] 4A.06 - Identify incomplete or disconnected frontend workflows.
+    Evidence/scope: Source inventory, existing controllers/services/views and routes reconciled;
+    no duplicate domain implementation.
+[X] 4A.07 - Review shared components and middleware.
+    Evidence/scope: Source inventory, existing controllers/services/views and routes reconciled;
+    no duplicate domain implementation.
+[X] 4A.08 - Establish the final implementation inventory and reconcile the Track 4 tracker.
+    Evidence/scope: Source inventory, existing controllers/services/views and routes reconciled;
+    no duplicate domain implementation.
+[X] 4B.01 - Professional earnings overview.
+    Evidence/scope: ProfessionalFinanceService/controller/view reuse wallet, bank provider and
+    transfer services; offline ownership, ledger, recovery and rendering checks.
+[X] 4B.02 - Wallet balance presentation.
+    Evidence/scope: ProfessionalFinanceService/controller/view reuse wallet, bank provider and
+    transfer services; offline ownership, ledger, recovery and rendering checks.
+[X] 4B.03 - Available and pending earnings.
+    Evidence/scope: ProfessionalFinanceService/controller/view reuse wallet, bank provider and
+    transfer services; offline ownership, ledger, recovery and rendering checks.
+[X] 4B.04 - Transaction history.
+    Evidence/scope: ProfessionalFinanceService/controller/view reuse wallet, bank provider and
+    transfer services; offline ownership, ledger, recovery and rendering checks.
+[X] 4B.05 - Withdrawal request interface.
+    Evidence/scope: ProfessionalFinanceService/controller/view reuse wallet, bank provider and
+    transfer services; offline ownership, ledger, recovery and rendering checks.
+[X] 4B.06 - Bank account and payout details.
+    Evidence/scope: ProfessionalFinanceService/controller/view reuse wallet, bank provider and
+    transfer services; offline ownership, ledger, recovery and rendering checks.
+[X] 4B.07 - Withdrawal status and history.
+    Evidence/scope: ProfessionalFinanceService/controller/view reuse wallet, bank provider and
+    transfer services; offline ownership, ledger, recovery and rendering checks.
+[X] 4B.08 - Financial error and empty states.
+    Evidence/scope: ProfessionalFinanceService/controller/view reuse wallet, bank provider and
+    transfer services; offline ownership, ledger, recovery and rendering checks.
+[X] 4C.01 - Public job marketplace.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.02 - Public job details page.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.03 - Authenticated professional job marketplace.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.04 - Authenticated professional job details page.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.05 - Job search and filtering.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.06 - Job pagination.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.07 - Job availability and eligibility presentation.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.08 - Login and registration redirection.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.09 - Preserve selected vacancy throughout authentication and onboarding.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4C.10 - Return professionals to their intended vacancy after authentication and onboarding.
+    Evidence/scope: Shared JobQueryService/JobViewService; public and authenticated templates;
+    strict publication intent across authentication/onboarding; offline fixture checks.
+[X] 4D.01 - Save and unsave jobs.
+    Evidence/scope: Existing SavedJobService/JobApplicationService mutations connected to forms
+    and history; private upload and stored resume selection retained.
+[X] 4D.02 - Saved jobs page.
+    Evidence/scope: Existing SavedJobService/JobApplicationService mutations connected to forms
+    and history; private upload and stored resume selection retained.
+[X] 4D.03 - Job application interface.
+    Evidence/scope: Existing SavedJobService/JobApplicationService mutations connected to forms
+    and history; private upload and stored resume selection retained.
+[X] 4D.04 - Application submission confirmation.
+    Evidence/scope: Existing SavedJobService/JobApplicationService mutations connected to forms
+    and history; private upload and stored resume selection retained.
+[X] 4D.05 - My applications page.
+    Evidence/scope: Existing SavedJobService/JobApplicationService mutations connected to forms
+    and history; private upload and stored resume selection retained.
+[X] 4D.06 - Application details and status tracking.
+    Evidence/scope: Existing SavedJobService/JobApplicationService mutations connected to forms
+    and history; private upload and stored resume selection retained.
+[X] 4D.07 - Application withdrawal where permitted.
+    Evidence/scope: Existing SavedJobService/JobApplicationService mutations connected to forms
+    and history; private upload and stored resume selection retained.
+[X] 4D.08 - Application validation and eligibility feedback.
+    Evidence/scope: Existing SavedJobService/JobApplicationService mutations connected to forms
+    and history; private upload and stored resume selection retained.
+[X] 4E.01 - Interview listing page.
+    Evidence/scope: Existing appointment query/view/mutation services and guards reused; offline
+    populated/empty/stale-action render checks.
+[X] 4E.02 - Interview details page.
+    Evidence/scope: Existing appointment query/view/mutation services and guards reused; offline
+    populated/empty/stale-action render checks.
+[X] 4E.03 - Interview invitations.
+    Evidence/scope: Existing appointment query/view/mutation services and guards reused; offline
+    populated/empty/stale-action render checks.
+[X] 4E.04 - Interview acceptance and rejection where supported.
+    Evidence/scope: Existing appointment query/view/mutation services and guards reused; offline
+    populated/empty/stale-action render checks.
+[X] 4E.05 - Interview scheduling information.
+    Evidence/scope: Existing appointment query/view/mutation services and guards reused; offline
+    populated/empty/stale-action render checks.
+[X] 4E.06 - Appointment status and history.
+    Evidence/scope: Existing appointment query/view/mutation services and guards reused; offline
+    populated/empty/stale-action render checks.
+[N/A] 4E.07 - Cancellation or rescheduling where supported.
+    Evidence/scope: Professional rescheduling/cancellation is not supported; employer-owned
+    scheduling rules retained.
+[X] 4E.08 - Interview-related notification integration.
+    Evidence/scope: Existing appointment query/view/mutation services and guards reused; offline
+    populated/empty/stale-action render checks.
+[X] 4F.01 - Review existing resume backend capabilities.
+    Evidence/scope: Existing resume model, private storage, normalization, owner lookup and
+    default-selection rules reused; offline ownership/render checks.
+[X] 4F.02 - Professional resume management interface.
+    Evidence/scope: Existing resume model, private storage, normalization, owner lookup and
+    default-selection rules reused; offline ownership/render checks.
+[X] 4F.03 - Resume creation or upload where supported.
+    Evidence/scope: Existing resume model, private storage, normalization, owner lookup and
+    default-selection rules reused; offline ownership/render checks.
+[X] 4F.04 - Resume preview.
+    Evidence/scope: Existing resume model, private storage, normalization, owner lookup and
+    default-selection rules reused; offline ownership/render checks.
+[X] 4F.05 - Resume update and replacement.
+    Evidence/scope: Existing resume model, private storage, normalization, owner lookup and
+    default-selection rules reused; offline ownership/render checks.
+[X] 4F.06 - Resume selection during job applications.
+    Evidence/scope: Existing resume model, private storage, normalization, owner lookup and
+    default-selection rules reused; offline ownership/render checks.
+[X] 4F.07 - Resume availability and validation feedback.
+    Evidence/scope: Existing resume model, private storage, normalization, owner lookup and
+    default-selection rules reused; offline ownership/render checks.
+[X] 4G.01 - Review existing professional dashboard.
+    Evidence/scope: Existing dashboard retained and augmented with owner-scoped financial, job,
+    shift, interview and notification records; offline checks.
+[X] 4G.02 - Upcoming shifts summary.
+    Evidence/scope: Existing dashboard retained and augmented with owner-scoped financial, job,
+    shift, interview and notification records; offline checks.
+[X] 4G.03 - Earnings summary.
+    Evidence/scope: Existing dashboard retained and augmented with owner-scoped financial, job,
+    shift, interview and notification records; offline checks.
+[X] 4G.04 - Job application summary.
+    Evidence/scope: Existing dashboard retained and augmented with owner-scoped financial, job,
+    shift, interview and notification records; offline checks.
+[X] 4G.05 - Upcoming interviews.
+    Evidence/scope: Existing dashboard retained and augmented with owner-scoped financial, job,
+    shift, interview and notification records; offline checks.
+[X] 4G.06 - Verification and licence status.
+    Evidence/scope: Existing dashboard retained and augmented with owner-scoped financial, job,
+    shift, interview and notification records; offline checks.
+[X] 4G.07 - Relevant notifications and required actions.
+    Evidence/scope: Existing dashboard retained and augmented with owner-scoped financial, job,
+    shift, interview and notification records; offline checks.
+[X] 4G.08 - Dashboard quick links.
+    Evidence/scope: Existing dashboard retained and augmented with owner-scoped financial, job,
+    shift, interview and notification records; offline checks.
+[X] 4H.01 - Professional profile review.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4H.02 - Personal and professional details.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4H.03 - Identity and licence verification presentation.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4H.04 - Licence expiry and renewal workflow.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4H.05 - Availability management.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4H.06 - Shift discovery and application.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4H.07 - Shift attendance and checkout.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4H.08 - Existing case management workflows.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4H.09 - Account settings and account closure integration.
+    Evidence/scope: Existing professional workflows retained; case creation now connects
+    supported occurrence issues to authoritative claim/dispute services and the existing
+    deadline scheduler is registered. Clinical check-in reuses transactional verified-readiness.
+    Offline case, deadline, clinical-readiness and rendering checks pass; no live workflow
+    acceptance asserted.
+[X] 4I.01 - Professional sidebar navigation.
+    Evidence/scope: Existing app-sidebar and header preserved; new links and active states
+    added; browser scripts follow existing module/initialization conventions.
+[X] 4I.02 - Header and profile menu.
+    Evidence/scope: Existing app-sidebar and header preserved; new links and active states
+    added; browser scripts follow existing module/initialization conventions.
+[X] 4I.03 - Active navigation states.
+    Evidence/scope: Existing app-sidebar and header preserved; new links and active states
+    added; browser scripts follow existing module/initialization conventions.
+[X] 4I.04 - Metronic component consistency.
+    Evidence/scope: Existing app-sidebar and header preserved; new links and active states
+    added; browser scripts follow existing module/initialization conventions.
+[R] 4I.05 - Mobile and tablet responsiveness.
+    Evidence/scope: Responsive markup supplied; device/browser visual checks remain unverified
+    because the browser could not reach the local fixture server.
+[X] 4I.06 - Form validation presentation.
+    Evidence/scope: Existing app-sidebar and header preserved; new links and active states
+    added; browser scripts follow existing module/initialization conventions.
+[X] 4I.07 - Loading, empty, error and success states.
+    Evidence/scope: Existing app-sidebar and header preserved; new links and active states
+    added; browser scripts follow existing module/initialization conventions.
+[X] 4I.08 - Public and authenticated UI separation.
+    Evidence/scope: Existing app-sidebar and header preserved; new links and active states
+    added; browser scripts follow existing module/initialization conventions.
+[X] 4I.09 - Broken link and navigation review.
+    Evidence/scope: Existing app-sidebar and header preserved; new links and active states
+    added; browser scripts follow existing module/initialization conventions.
+[X] 4J.01 - Reconcile admin routes with existing views.
+    Evidence/scope: Baseline admin views retained; six job/application/interview views and seven
+    shift/application/cancellation/attention views supplied. Existing cancellation
+    preview/confirm is connected without policy expansion. Refund recovery follows existing
+    permissions and owner-only consent. Offline render/action checks pass.
+[X] 4J.02 - Identify missing admin interfaces.
+    Evidence/scope: Baseline admin views retained; six job/application/interview views and seven
+    shift/application/cancellation/attention views supplied. Existing cancellation
+    preview/confirm is connected without policy expansion. Refund recovery follows existing
+    permissions and owner-only consent. Offline render/action checks pass.
+[X] 4J.03 - Review professional verification interfaces.
+    Evidence/scope: Baseline admin views retained; six job/application/interview views and seven
+    shift/application/cancellation/attention views supplied. Existing cancellation
+    preview/confirm is connected without policy expansion. Refund recovery follows existing
+    permissions and owner-only consent. Offline render/action checks pass.
+[X] 4J.04 - Review job and application administration.
+    Evidence/scope: Baseline admin views retained; six job/application/interview views and seven
+    shift/application/cancellation/attention views supplied. Existing cancellation
+    preview/confirm is connected without policy expansion. Refund recovery follows existing
+    permissions and owner-only consent. Offline render/action checks pass.
+[X] 4J.05 - Review interview administration where applicable.
+    Evidence/scope: Baseline admin views retained; six job/application/interview views and seven
+    shift/application/cancellation/attention views supplied. Existing cancellation
+    preview/confirm is connected without policy expansion. Refund recovery follows existing
+    permissions and owner-only consent. Offline render/action checks pass.
+[X] 4J.06 - Review financial and withdrawal administration.
+    Evidence/scope: Baseline admin views retained; six job/application/interview views and seven
+    shift/application/cancellation/attention views supplied. Existing cancellation
+    preview/confirm is connected without policy expansion. Refund recovery follows existing
+    permissions and owner-only consent. Offline render/action checks pass.
+[X] 4J.07 - Complete confirmed outstanding admin frontend integrations.
+    Evidence/scope: Baseline admin views retained; six job/application/interview views and seven
+    shift/application/cancellation/attention views supplied. Existing cancellation
+    preview/confirm is connected without policy expansion. Refund recovery follows existing
+    permissions and owner-only consent. Offline render/action checks pass.
+[X] 4K.01 - Review frontend-to-backend integration.
+    Evidence/scope: Offline source compilation, route exports, EJS fixtures, authentication
+    regression and financial safety checks; changes remain uncommitted at the user's request. No
+    live integration or launch acceptance.
+[X] 4K.02 - Validate route and controller references.
+    Evidence/scope: Offline source compilation, route exports, EJS fixtures, authentication
+    regression and financial safety checks; changes remain uncommitted at the user's request. No
+    live integration or launch acceptance.
+[X] 4K.03 - Validate EJS rendering and syntax.
+    Evidence/scope: Offline source compilation, route exports, EJS fixtures, authentication
+    regression and financial safety checks; changes remain uncommitted at the user's request. No
+    live integration or launch acceptance.
+[X] 4K.04 - Review authentication and authorisation boundaries.
+    Evidence/scope: Offline source compilation, route exports, EJS fixtures, authentication
+    regression and financial safety checks; changes remain uncommitted at the user's request. No
+    live integration or launch acceptance.
+[X] 4K.05 - Review consistency with previous tracks.
+    Evidence/scope: Offline source compilation, route exports, EJS fixtures, authentication
+    regression and financial safety checks; changes remain uncommitted at the user's request. No
+    live integration or launch acceptance.
+[X] 4K.06 - Check for regressions and unintended changes.
+    Evidence/scope: Offline source compilation, route exports, EJS fixtures, authentication
+    regression and financial safety checks; changes remain uncommitted at the user's request. No
+    live integration or launch acceptance.
+[X] 4K.07 - Review outstanding issues and deferred items.
+    Evidence/scope: Offline source compilation, route exports, EJS fixtures, authentication
+    regression and financial safety checks; changes remain uncommitted at the user's request. No
+    live integration or launch acceptance.
+[D] 4K.08 - Commit completed implementation.
+    Evidence/scope: Offline source compilation, route exports, EJS fixtures, authentication
+    regression and financial safety checks; changes remain uncommitted at the user's request. No
+    live integration or launch acceptance.
+[D] 4K.09 - Push Track 4 branch to GitHub.
+    Evidence/scope: User explicitly elected to push the branch personally. No push performed;
+    external deployment triggers not certified.
+
+SOURCE INVENTORY
+Baseline EJS counts (partials included): professional 13; admin 35; employer 34.
+Existing: professional profile/verification/availability, shift
+discovery/applications/attendance/cases, shared account settings/closure, admin verification and
+historical finance.
+Missing at baseline: professional finance, marketplace/application/interview/resume
+presentation; six admin job oversight templates; two employer interview views; seven admin
+shift-related templates; reachable CV, case creation and refund-recovery interfaces.
+Necessary backend adapters: professional finance/resume presentation; authentication vacancy
+intent; private employer CV streaming; payout-bank concurrency guards; refund recovery
+permissions; transactional recruitment notifications; safe case creation presentation and
+existing deadline-scheduler registration; uncertainty-safe application-file cleanup;
+clinical-readiness enforcement at check-in.
+Unchanged: schemas, package dependencies, infrastructure, hosting, DNS, deployment pipelines and
+domain eligibility policies. Existing case-deadline scheduler is now registered; no application
+or scheduler was started.
+
+DEFERRED / UNSUPPORTED
+Professional interview rescheduling/cancellation remains employer-owned.
+Resume creation is document upload; no new resume authoring product added.
+Exceptional admin job support mutation forms are not exposed by the existing read-only
+presentation contract; no scope expansion assumed.
+Mobile/tablet visual acceptance and real provider/database flows require a separately authorized
+development verification context.
+Track 4 acceptance: NOT GRANTED. Production launch: NOT AUTHORIZED.
+
+CHANGE LOG
+29 November 2026: reconciled source inventory; implemented confirmed presentation gaps; restored
+vacancy intent; connected finance/resume workflows; fixed shared denial rendering and closure
+navigation.
+29 November 2026: reused existing helpers, aligned script conventions, added path comments,
+formatted changed files, completed offline validation. The local commit was undone at the user's
+request; all changes are uncommitted and push is reserved for the user.
+
+SIX FOLLOW-UP GAPS - IMPLEMENTED AND VALIDATED OFFLINE
+[X] Employer recruitment actions: correct script layout contract; existing ATS and publication
+    lifecycle actions reachable.
+[X] Employer CV review: authorized private snapshot streaming with owner/category/metadata
+    checks.
+[X] Employer interviews: list/detail/invitation and supported reschedule/cancel/complete/no-show
+    forms.
+[X] Admin shifts: seven missing pages and existing cancellation preview/confirmation; 24
+    full-layout fixtures.
+[X] Claims/disputes: supported occurrence submission forms, evidence, service-owned
+    authority/deadlines; case scheduler registered and tested without timers.
+[X] Financial recovery: owner bank consent; authorized owner/business-admin/platform-admin
+    retry; branch-manager refund privacy; shared account locking.
+[X] Associated recruitment notifications: existing events persist within the domain transaction;
+    recipients, replay and rollback checked offline.
+[X] Readability: all application frontend JS audited/formatted, backend/template changes
+    formatted, relative filename headers present, clearer service names.
+
+FINAL VALIDATION
+347 JavaScript files; 158 EJS templates; 300 controller references; 123 view references; 52
+script references; zero source-check errors.
+77 passing Node tests, including 24 admin and 16 interview/resume full-layout fixtures inside
+two suites.
+Additional validators: 13 marketplace renders/auth-intent checks; 8 upload-controller checks; 23
+recruitment renders and related controller/browser checks.
+44 application browser scripts pass formatting checks. Formatting-only logic preserved for 37
+pre-existing scripts; cases.js deliberately adds submission handling.
+Reusable tests/check scripts retained. Temporary previews/formatter/scratch files are outside
+the repository and deliverables.
+Changes are unstaged and uncommitted; no push, merge or deployment. Browser/mobile and
+real-integration acceptance remain outstanding.
+
+29 November 2026 follow-up: implemented the six approved gaps, corrected refund role permissions
+during review, connected recruitment notifications, expanded source validation to
+constants/helper view paths and assets, and completed frontend/backend formatting plus
+regression validation.

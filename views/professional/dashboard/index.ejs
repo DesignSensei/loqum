@@ -1,10 +1,18 @@
 <!-- views/professional/dashboard/index.ejs -->
 
+<!-- Licence status -->
+<section class="row mb-4" aria-label="Licence status">
+<div class="col-12">
+    <div class="alert <%= activity.licenceAttention ? 'alert-warning' : 'alert-info' %>">
+      <%= activity.licenceMessage %>
+      <a href="/professional/profile?tab=verification">Review Verification and Renewal</a>
+    </div>
+  </div>
+</section>
+
 <div class="row mb-4">
   <div class="col-12">
-    <div
-      class="alert <%= dashboardView.profileAlertClass %> border d-flex align-items-center p-4 mb-0"
-    >
+    <div class="alert <%= dashboardView.profileAlertClass %> border d-flex align-items-center p-4 mb-0">
       <i class="ki-duotone <%= dashboardView.profileIconClass %> fs-2x me-4">
         <span class="path1"></span>
         <span class="path2"></span>
@@ -36,9 +44,7 @@
           </div>
         </div>
 
-        <span class="badge <%= dashboardView.profileBadgeClass %>">
-          <%= dashboardView.profileBadgeLabel %>
-        </span>
+        <span class="badge <%= dashboardView.profileBadgeClass %>"> <%= dashboardView.profileBadgeLabel %> </span>
       </div>
     </div>
   </div>
@@ -58,9 +64,7 @@
           </div>
         </div>
 
-        <span class="badge <%= dashboardView.approvalBadgeClass %>">
-          <%= dashboardView.approvalBadgeLabel %>
-        </span>
+        <span class="badge <%= dashboardView.approvalBadgeClass %>"> <%= dashboardView.approvalBadgeLabel %> </span>
       </div>
     </div>
   </div>
@@ -81,9 +85,7 @@
           </div>
         </div>
 
-        <span class="badge <%= dashboardView.marketplaceBadgeClass %>">
-          <%= dashboardView.marketplaceBadgeLabel %>
-        </span>
+        <span class="badge <%= dashboardView.marketplaceBadgeClass %>"> <%= dashboardView.marketplaceBadgeLabel %> </span>
       </div>
     </div>
   </div>
@@ -105,31 +107,29 @@
           </div>
         </div>
 
-        <span class="badge <%= dashboardView.payoutBadgeClass %>">
-          <%= dashboardView.payoutBadgeLabel %>
-        </span>
+        <span class="badge <%= dashboardView.payoutBadgeClass %>"> <%= dashboardView.payoutBadgeLabel %> </span>
       </div>
     </div>
   </div>
 </div>
 
 <% if (dashboardView.showPayoutNotice) { %>
-<div class="row mb-5">
-  <div class="col-12">
-    <div class="alert bg-light-warning border border-warning d-flex align-items-center p-4 mb-0">
-      <i class="ki-duotone ki-information-5 fs-2x text-warning me-4">
-        <span class="path1"></span>
-        <span class="path2"></span>
-        <span class="path3"></span>
-      </i>
+  <div class="row mb-5">
+    <div class="col-12">
+      <div class="alert bg-light-warning border border-warning d-flex align-items-center p-4 mb-0">
+        <i class="ki-duotone ki-information-5 fs-2x text-warning me-4">
+          <span class="path1"></span>
+          <span class="path2"></span>
+          <span class="path3"></span>
+        </i>
 
-      <div class="d-flex flex-column">
-        <span class="fw-bold text-gray-900 fs-6"><%= dashboardView.payoutTitle %></span>
-        <span class="text-gray-600 fs-7"><%= dashboardView.payoutMessage %></span>
+        <div class="d-flex flex-column">
+          <span class="fw-bold text-gray-900 fs-6"><%= dashboardView.payoutTitle %></span>
+          <span class="text-gray-600 fs-7"><%= dashboardView.payoutMessage %></span>
+        </div>
       </div>
     </div>
   </div>
-</div>
 <% } %>
 
 <div class="row gx-3 gx-xl-4 mb-5">
@@ -137,10 +137,8 @@
     <div class="card card-flush h-100">
       <div class="card-header pt-5 pb-0">
         <div class="card-title d-flex flex-column">
-          <span class="fs-2hx fw-bold text-gray-900 me-2 lh-1 ls-n2">
-            <%= stats.applicationsSubmitted %>
-          </span>
-          <span class="text-gray-500 pt-1 fw-semibold fs-6"> Applications Submitted </span>
+          <span class="fs-2hx fw-bold text-gray-900 me-2 lh-1 ls-n2"> <%= stats.applicationsSubmitted %> </span>
+          <span class="text-gray-500 pt-1 fw-semibold fs-6"> Shift Applications Submitted </span>
         </div>
       </div>
 
@@ -150,7 +148,7 @@
             <span class="path1"></span>
             <span class="path2"></span>
           </i>
-          <span class="text-gray-500 fw-semibold fs-7">All-time applications</span>
+          <span class="text-gray-500 fw-semibold fs-7">All-time shift applications</span>
         </div>
       </div>
     </div>
@@ -160,10 +158,8 @@
     <div class="card card-flush h-100">
       <div class="card-header pt-5 pb-0">
         <div class="card-title d-flex flex-column">
-          <span class="fs-2hx fw-bold text-gray-900 me-2 lh-1 ls-n2">
-            <%= stats.pendingApplications %>
-          </span>
-          <span class="text-gray-500 pt-1 fw-semibold fs-6"> Pending Applications </span>
+          <span class="fs-2hx fw-bold text-gray-900 me-2 lh-1 ls-n2"> <%= stats.pendingApplications %> </span>
+          <span class="text-gray-500 pt-1 fw-semibold fs-6"> Pending Shift Applications </span>
         </div>
       </div>
 
@@ -183,9 +179,7 @@
     <div class="card card-flush h-100">
       <div class="card-header pt-5 pb-0">
         <div class="card-title d-flex flex-column">
-          <span class="fs-2hx fw-bold text-gray-900 me-2 lh-1 ls-n2">
-            <%= stats.upcomingShifts %>
-          </span>
+          <span class="fs-2hx fw-bold text-gray-900 me-2 lh-1 ls-n2"> <%= stats.upcomingShifts %> </span>
           <span class="text-gray-500 pt-1 fw-semibold fs-6"> Upcoming Shifts </span>
         </div>
       </div>
@@ -208,101 +202,195 @@
       <div class="card-header pt-5 pb-0">
         <div class="card-title d-flex flex-column">
           <div class="d-flex align-items-center">
-            <span class="fs-4 fw-semibold text-gray-500 me-1 align-self-start">₦</span>
-            <span class="fs-2hx fw-bold text-gray-900 me-2 lh-1 ls-n2">
-              <%= dashboardView.walletBalanceFormatted %>
-            </span>
+            <span class="fs-2hx fw-bold text-gray-900 me-2 lh-1 ls-n2"><%= activity.applicationCount %></span>
           </div>
-          <span class="text-gray-500 pt-1 fw-semibold fs-6">Wallet Balance</span>
+          <span class="text-gray-500 pt-1 fw-semibold fs-6">Job Applications</span>
         </div>
       </div>
 
       <div class="card-body d-flex align-items-end pt-6 pb-5">
         <a
-          href="/professional/wallet"
-          class="badge <%= dashboardView.walletCtaBadgeClass %> fs-7 fw-bold text-decoration-none"
+          href="/professional/job-applications"
+          class="badge badge-light-primary fs-7 fw-bold text-decoration-none"
         >
-          <%= dashboardView.walletCtaLabel %>
+          My Job Applications
         </a>
       </div>
     </div>
   </div>
 </div>
 
+<!-- Professional activity -->
+<section class="row g-5 mb-6" aria-label="Professional activity">
+<div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title">Earnings overview</h2></div>
+      <div class="card-body">
+        <dl class="row">
+          <dt class="col-7">Available in wallet</dt>
+          <dd class="col-5"><%= activity.earnings.available %></dd>
+          <dt class="col-7">Approved, awaiting release</dt>
+          <dd class="col-5"><%= activity.earnings.pendingEarnings %></dd>
+          <dt class="col-7">Held wallet funds</dt>
+          <dd class="col-5"><%= activity.earnings.held %></dd>
+        </dl>
+        <a href="/professional/billing" class="btn btn-light-primary">View Billing</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title">Job Application Progress</h2></div>
+      <div class="card-body">
+        <% if (activity.applicationStatuses.length) { %>
+          <div class="d-flex flex-wrap gap-3 mb-4">
+            <% activity.applicationStatuses.forEach(function(item) { %><span class="badge badge-light-primary"
+                ><%= item.label %>: <%= item.count %></span
+              ><% }) %>
+          </div>
+        <% } else { %>
+          <p>You have not submitted a job application yet.</p>
+        <% } %><a href="/professional/job-applications" class="btn btn-light-primary"
+          >My applications</a
+        >
+        <a href="/professional/jobs" class="btn btn-light">Browse jobs</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title">Current and Upcoming Shifts</h2></div>
+      <div class="card-body">
+        <% if (activity.shifts.length) { %>
+          <ul class="list-unstyled">
+            <% activity.shifts.forEach(function(item) { %>
+              <li class="mb-4">
+                <a class="fw-bold" href="<%= item.url %>"><%= item.title %></a>
+                <div><%= item.date %> WAT</div>
+              </li>
+            <% }) %>
+          </ul>
+        <% } else { %>
+          <p>No current or upcoming assigned shifts.</p>
+        <% } %><a href="/professional/shifts/my-shifts">View my shifts</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title">Upcoming interviews</h2></div>
+      <div class="card-body">
+        <% if (activity.interviews.length) { %>
+          <ul class="list-unstyled">
+            <% activity.interviews.forEach(function(item) { %>
+              <li class="mb-4">
+                <a class="fw-bold" href="<%= item.url %>"><%= item.title %></a>
+                <div><%= item.date %> (<%= item.timeZone %>)</div>
+              </li>
+            <% }) %>
+          </ul>
+        <% } else { %>
+          <p>No upcoming interviews.</p>
+        <% } %><a href="/professional/job-appointments"
+          >View interview invitations and history</a
+        >
+      </div>
+    </div>
+  </div>
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Unread notifications and actions</h2></div>
+      <div class="card-body">
+        <% if (activity.notifications.length) { %>
+          <ul class="list-unstyled mb-0">
+            <% activity.notifications.forEach(function(item) { %>
+              <li class="mb-4">
+                <h3 class="fs-6"><%= item.title %></h3>
+                <p><%= item.message %></p>
+                <% if (item.url) { %><a href="<%= item.url %>">View details</a><% } %>
+              </li>
+            <% }) %>
+          </ul>
+        <% } else { %>
+          <p class="mb-0">No unread notifications.</p>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Recent shift applications and quick actions -->
+
 <div class="row gy-4 g-xl-5">
   <div class="col-xl-8 mb-4">
     <div class="card card-flush h-xl-100">
       <div class="card-header pt-5">
         <h3 class="card-title align-items-start flex-column">
-          <span class="card-label fw-bold text-gray-900"> Recent Applications </span>
+          <span class="card-label fw-bold text-gray-900"> Recent Shift Applications </span>
           <span class="text-gray-500 mt-1 fw-semibold fs-6"> Your latest shift applications </span>
         </h3>
 
         <div class="card-toolbar">
-          <a href="/professional/applications" class="btn btn-sm btn-light"> View All </a>
+          <a href="/professional/shifts/my-shifts?tab=pending" class="btn btn-sm btn-light">
+            View All
+          </a>
         </div>
       </div>
 
       <div class="card-body pt-4">
         <% if (recentApplications.length > 0) { %>
-        <div class="table-responsive">
-          <table class="table align-middle table-row-dashed fs-6 gy-2">
-            <thead>
-              <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
-                <th class="min-w-100px">Reference</th>
-                <th class="min-w-125px">Role</th>
-                <th class="min-w-100px">Branch</th>
-                <th class="min-w-100px">Date</th>
-                <th class="min-w-75px">Rate</th>
-                <th class="min-w-100px">Application</th>
-                <th class="min-w-75px">Shift</th>
-              </tr>
-            </thead>
+          <div class="table-responsive">
+            <table class="table align-middle table-row-dashed fs-6 gy-2">
+              <thead>
+                <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
+                  <th class="min-w-100px">Reference</th>
+                  <th class="min-w-125px">Role</th>
+                  <th class="min-w-100px">Branch</th>
+                  <th class="min-w-100px">Date</th>
+                  <th class="min-w-75px">Rate</th>
+                  <th class="min-w-100px">Application</th>
+                  <th class="min-w-75px">Shift</th>
+                </tr>
+              </thead>
 
-            <tbody class="fw-bold text-gray-600">
-              <% recentApplications.forEach(function (application) { %>
-              <tr>
-                <td><%= application.referenceCode %></td>
-                <td><%= application.roleTitle %></td>
-                <td><%= application.branchName %></td>
-                <td><%= application.startDateLabel %></td>
-                <td>₦<%= application.hourlyRateFormatted %>/hr</td>
+              <tbody class="fw-bold text-gray-600">
+                <% recentApplications.forEach(function (application) { %>
+                  <tr>
+                    <td><%= application.referenceCode %></td>
+                    <td><%= application.roleTitle %></td>
+                    <td><%= application.branchName %></td>
+                    <td><%= application.startDateLabel %></td>
+                    <td><%= application.hourlyRateLabel %></td>
 
-                <td>
-                  <span class="badge <%= application.applicationStatusBadgeClass %>">
-                    <%= application.applicationStatusLabel %>
-                  </span>
-                </td>
+                    <td>
+                      <span class="badge <%= application.applicationStatusBadgeClass %>"> <%= application.applicationStatusLabel %> </span>
+                    </td>
 
-                <td>
-                  <span class="badge <%= application.shiftStatusBadgeClass %>">
-                    <%= application.shiftStatusLabel %>
-                  </span>
-                </td>
-              </tr>
-              <% }) %>
-            </tbody>
-          </table>
-        </div>
+                    <td>
+                      <span class="badge <%= application.shiftStatusBadgeClass %>"> <%= application.shiftStatusLabel %> </span>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
         <% } else { %>
-        <div class="d-flex flex-column flex-center py-10">
-          <i class="ki-duotone ki-calendar fs-4x text-gray-300 mb-4">
-            <span class="path1"></span>
-            <span class="path2"></span>
-          </i>
+          <div class="d-flex flex-column flex-center py-10">
+            <i class="ki-duotone ki-calendar fs-4x text-gray-300 mb-4">
+              <span class="path1"></span>
+              <span class="path2"></span>
+            </i>
 
-          <span class="text-gray-500 fw-semibold fs-6 mb-4"> No applications submitted yet </span>
+            <span class="text-gray-500 fw-semibold fs-6 mb-4"> No shift applications submitted yet </span>
 
-          <% if (dashboardView.canApplyForShifts) { %>
-          <a href="/professional/shifts" class="btn btn-sm btn-primary">
-            Browse Available Shifts
-          </a>
-          <% } else { %>
-          <span class="badge badge-light-warning fs-7 fw-bold">
-            <%= dashboardView.applyShiftLockedMessage %>
-          </span>
-          <% } %>
-        </div>
+            <% if (dashboardView.canApplyForShifts) { %>
+              <a href="/professional/shifts" class="btn btn-sm btn-primary">
+                Browse Available Shifts
+              </a>
+            <% } else { %>
+              <span class="badge badge-light-warning fs-7 fw-bold"> <%= dashboardView.applyShiftLockedMessage %> </span>
+            <% } %>
+          </div>
         <% } %>
       </div>
     </div>
@@ -320,38 +408,38 @@
       <div class="card-body pt-4">
         <div class="d-flex flex-column gap-3">
           <% if (dashboardView.canApplyForShifts) { %>
-          <a
-            href="/professional/shifts"
-            class="d-flex align-items-center bg-light-primary rounded p-3 text-decoration-none"
-          >
-            <i class="ki-duotone ki-calendar-search fs-2x text-primary me-4">
-              <span class="path1"></span>
-              <span class="path2"></span>
-              <span class="path3"></span>
-            </i>
+            <a
+              href="/professional/shifts"
+              class="d-flex align-items-center bg-light-primary rounded p-3 text-decoration-none"
+            >
+              <i class="ki-duotone ki-calendar-search fs-2x text-primary me-4">
+                <span class="path1"></span>
+                <span class="path2"></span>
+                <span class="path3"></span>
+              </i>
 
-            <div>
-              <div class="fw-bold text-gray-900 fs-6">Browse Shifts</div>
-              <div class="text-gray-500 fs-7">Find available locum shifts</div>
-            </div>
-          </a>
+              <div>
+                <div class="fw-bold text-gray-900 fs-6">Browse Shifts</div>
+                <div class="text-gray-500 fs-7">Find available locum shifts</div>
+              </div>
+            </a>
           <% } else { %>
-          <div class="d-flex align-items-center bg-light rounded p-3 opacity-75">
-            <i class="ki-duotone ki-lock fs-2x text-gray-500 me-4">
-              <span class="path1"></span>
-              <span class="path2"></span>
-              <span class="path3"></span>
-            </i>
+            <div class="d-flex align-items-center bg-light rounded p-3 opacity-75">
+              <i class="ki-duotone ki-lock fs-2x text-gray-500 me-4">
+                <span class="path1"></span>
+                <span class="path2"></span>
+                <span class="path3"></span>
+              </i>
 
-            <div>
-              <div class="fw-bold text-gray-700 fs-6">Browse Shifts</div>
-              <div class="text-gray-500 fs-7">Locked until profile verification</div>
+              <div>
+                <div class="fw-bold text-gray-700 fs-6">Browse Shifts</div>
+                <div class="text-gray-500 fs-7"><%= dashboardView.applyShiftLockedMessage %></div>
+              </div>
             </div>
-          </div>
           <% } %>
 
           <a
-            href="/professional/applications"
+            href="/professional/shifts/my-shifts?tab=pending"
             class="d-flex align-items-center bg-light-warning rounded p-3 text-decoration-none"
           >
             <i class="ki-duotone ki-send fs-2x text-warning me-4">
@@ -360,7 +448,7 @@
             </i>
 
             <div>
-              <div class="fw-bold text-gray-900 fs-6">My Applications</div>
+              <div class="fw-bold text-gray-900 fs-6">My Shift Applications</div>
               <div class="text-gray-500 fs-7">Track submitted applications</div>
             </div>
           </a>
@@ -381,7 +469,7 @@
           </a>
 
           <a
-            href="/professional/wallet"
+            href="/professional/billing"
             class="d-flex align-items-center bg-light-success rounded p-3 text-decoration-none"
           >
             <i class="ki-duotone ki-wallet fs-2x text-success me-4">
@@ -392,7 +480,7 @@
             </i>
 
             <div>
-              <div class="fw-bold text-gray-900 fs-6">Wallet</div>
+              <div class="fw-bold text-gray-900 fs-6">Billing</div>
               <div class="text-gray-500 fs-7">View earnings and withdrawals</div>
             </div>
           </a>

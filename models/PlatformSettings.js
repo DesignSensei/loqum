@@ -924,6 +924,7 @@ const platformSettingsSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    optimisticConcurrency: true,
   }
 );
 

@@ -1,0 +1,239 @@
+<!-- views/professional/finance/index.ejs -->
+
+<% if (errorMessage) { %>
+  <div class="alert alert-danger" role="alert"><%= errorMessage %></div>
+<% } %>
+<% if (notice) { %>
+  <div class="alert alert-success" role="status"><%= notice %></div>
+<% } %>
+<div class="row g-5 mb-6">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="fs-6 text-gray-600">Available earnings</h2>
+        <p class="fs-2 fw-bold"><%= summary.available %></p>
+        <p class="mb-0">Released to your wallet and available subject to withdrawal rules.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="fs-6 text-gray-600">Pending earnings</h2>
+        <p class="fs-2 fw-bold"><%= summary.pendingEarnings %></p>
+        <p class="mb-0">
+          Approved settlement awaiting release. Unapproved or disputed amounts are excluded.
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="fs-6 text-gray-600">Held wallet balance</h2>
+        <p class="fs-2 fw-bold"><%= summary.held %></p>
+        <p class="mb-0">
+          Reserved for unresolved withdrawals or ledger review; unavailable to withdraw.
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card h-100">
+      <div class="card-body">
+        <h2 class="fs-6 text-gray-600">Released earnings to date</h2>
+        <p class="fs-2 fw-bold"><%= summary.earned %></p>
+        <p class="mb-0">Completed professional payout credits. Wallet status: <%= summary.status %>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<% if (!summary.hasWallet) { %>
+  <div class="alert alert-info">
+    Your wallet has not been created yet. Earnings will appear when settlement creates and credits
+    your wallet.
+  </div>
+<% } %>
+<div class="row g-5 mb-6">
+  <section class="col-lg-6" id="payout-account">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title">Payout account</h2></div>
+      <div class="card-body">
+        <% if (bank) { %>
+          <dl>
+            <dt><%= bank.name %></dt>
+            <dd><%= bank.accountName %> · <%= bank.maskedNumber %></dd>
+            <dt>Verification</dt>
+            <dd><%= bank.status %></dd>
+          </dl>
+          <% if (bank.failureReason) { %>
+            <p role="status"><%= bank.failureReason %></p>
+          <% } %><% } else { %>
+          <p>No payout account has been added.</p>
+        <% } %>
+        <% if (!bankSetup.canResolveAccountName) { %>
+          <div class="alert alert-warning">
+            Automatic bank verification is unavailable. Saved details will remain pending and cannot
+            be used for withdrawals until verified.
+          </div>
+        <% } %>
+        <form method="post" action="/professional/billing/payout-account">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <div class="mb-4">
+            <label class="form-label" for="payout-bank">Bank</label
+            ><select id="payout-bank" name="bank" class="form-select" required>
+              <option value="">Select a bank</option>
+              <% bankSetup.banks.forEach(function(item) { %>
+                <option value="<%= item.value %>"><%= item.name %></option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="mb-4">
+            <label class="form-label" for="account-number">Account number</label
+            ><input
+              id="account-number"
+              name="accountNumber"
+              class="form-control"
+              inputmode="numeric"
+              pattern="[0-9]{10}"
+              minlength="10"
+              maxlength="10"
+              autocomplete="off"
+              required
+            />
+          </div>
+          <% if (!bankSetup.canResolveAccountName) { %>
+            <div class="mb-4">
+              <label class="form-label" for="account-name">Account name</label
+              ><input
+                id="account-name"
+                name="accountName"
+                class="form-control"
+                maxlength="200"
+                required
+              />
+            </div>
+          <% } else { %>
+            <p>The account name will be verified with your bank when you save.</p>
+          <% } %>
+          <% if (bank) { %>
+            <div class="form-check mb-4">
+              <input
+                id="replace-account"
+                type="checkbox"
+                name="replaceExisting"
+                value="yes"
+                class="form-check-input"
+                required
+              /><label for="replace-account" class="form-check-label"
+                >Replace my existing payout account with these details</label
+              >
+            </div>
+          <% } %>
+          <button type="submit" class="btn btn-primary">Save payout account</button>
+        </form>
+      </div>
+    </div>
+  </section>
+  <section class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h2 class="card-title">Request withdrawal</h2></div>
+      <div class="card-body">
+        <p>
+          Only available wallet funds can be withdrawn. Minimum withdrawal: <%= summary.minimum %>. The bank
+          account and available balance are checked again on submission.
+        </p>
+        <% recoverableWithdrawals.forEach(function(withdrawal) { %>
+          <form method="post" action="/professional/billing/withdraw" class="border rounded p-4 mb-4">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input
+              type="hidden"
+              name="retryTransactionId"
+              value="<%= withdrawal.id %>"
+            />
+            <p><%= withdrawal.reference %> · <%= withdrawal.amount %> · <%= withdrawal.status %></p>
+            <button class="btn btn-light-primary" type="submit">Retry withdrawal confirmation</button>
+          </form>
+        <% }); %>
+        <% if (canWithdraw) { %>
+          <form method="post" action="/professional/billing/withdraw">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><input
+              type="hidden"
+              name="requestReference"
+              value="<%= requestReference %>"
+            />
+            <label class="form-label" for="withdrawal-amount">Amount (<%= summary.currency %>)</label
+            ><input
+              id="withdrawal-amount"
+              name="amount"
+              type="number"
+              min="<%= summary.minimumInput %>"
+              max="<%= summary.maximumInput %>"
+              step="0.01"
+              class="form-control mb-4"
+              required
+            />
+            <button class="btn btn-primary" type="submit">Request withdrawal</button>
+          </form>
+        <% } else { %>
+          <div class="alert alert-info">
+            Withdrawals require an active wallet with sufficient available funds and a verified payout
+            account.
+          </div>
+        <% } %>
+        <a class="btn btn-light mt-4" href="/professional/billing?filter=withdrawals#transactions"
+          >View withdrawal history</a
+        >
+      </div>
+    </div>
+  </section>
+</div>
+<section class="card" id="transactions">
+  <div class="card-header">
+    <h2 class="card-title">Transaction history</h2>
+    <div class="card-toolbar gap-3">
+      <a href="/professional/billing#transactions" class="btn btn-sm btn-light">All transactions</a
+      ><a href="/professional/billing?filter=withdrawals#transactions" class="btn btn-sm btn-light"
+        >Withdrawals</a
+      >
+    </div>
+  </div>
+  <div class="card-body">
+    <% if (transactions.length) { %>
+      <div class="table-responsive">
+        <table class="table table-row-dashed align-middle">
+          <caption class="visually-hidden">
+            Wallet transactions, dates in West Africa Time
+          </caption>
+          <thead>
+            <tr>
+              <th>Reference / date (WAT)</th>
+              <th>Type</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% transactions.forEach(function(item) { %>
+              <tr>
+                <td><%= item.reference %><br /><small><%= item.date %></small></td>
+                <td><%= item.type %></td>
+                <td><%= item.amount %><br /><small><%= item.direction %></small></td>
+                <td><span class="badge badge-light"><%= item.status %></span></td>
+                <td><%= item.detail %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <p>No <%= filter === 'withdrawals' ? 'withdrawals' : 'transactions' %> recorded yet.</p>
+    <% } %>
+    <nav class="d-flex flex-wrap align-items-center gap-3" aria-label="Transaction pages">
+      <% if (pagination.previous) { %><a class="btn btn-light" href="<%= pagination.previous %>">Previous</a
+        ><% } %><span>Page <%= pagination.page %> of <%= pagination.pageCount %> · <%= pagination.count %> records</span
+      ><% if (pagination.next) { %><a class="btn btn-light" href="<%= pagination.next %>">Next</a
+        ><% } %>
+    </nav>
+  </div>
+</section>

@@ -1,11 +1,18 @@
 // services/shiftCasePageService.js
 
 const mongoose = require("mongoose");
+const { randomUUID } = require("node:crypto");
+const ShiftOccurrenceClaimService = require("./shiftOccurrenceClaimService");
+const ShiftOccurrenceDisputeService = require("./shiftOccurrenceDisputeService");
 
 const ShiftOccurrenceClaim = require("../models/ShiftOccurrenceClaim");
 const ShiftOccurrenceDispute = require("../models/ShiftOccurrenceDispute");
 
-const { OCCURRENCE_EVIDENCE_TYPES } = require("../constants/shiftLifecycle");
+const {
+  OCCURRENCE_EVIDENCE_TYPES,
+  FINANCIAL_OCCURRENCE_CLAIM_TYPES,
+  EMPLOYER_OCCURRENCE_DISPUTE_TYPES,
+} = require("../constants/shiftLifecycle");
 
 const { badgeClass, formatStatus } = require("../utils/statusHelper");
 const money = require("../utils/money");
@@ -337,13 +344,17 @@ function getPageIntro(audience) {
 }
 
 function formatCaseAmount(amount, currency) {
-  const normalizedAmount = Number(amount || 0);
-
-  if (!Number.isSafeInteger(normalizedAmount) || normalizedAmount < 0 || !currency) {
+  if (
+    typeof amount !== "number" ||
+    !Number.isSafeInteger(amount) ||
+    amount < 0 ||
+    typeof currency !== "string" ||
+    !/^[A-Z]{3}$/.test(currency)
+  ) {
     return null;
   }
 
-  return money.formatMoney(normalizedAmount, currency);
+  return money.formatMoney(amount, currency);
 }
 
 function buildEvidenceView(items = []) {
@@ -1565,50 +1576,43 @@ function buildEvidenceActionConfig() {
 
 /* ───────────────────── POSITION VIEWS ───────────────────── */
 
-function buildProfessionalCounterPositionFields(issue) {
+function buildProfessionalCounterPositionFields(issue, currency) {
   if (issue.type === "attendance_correction") {
     return [
       {
         name: "correctedCheckInAt",
-
         inputName: "counterPosition[correctedCheckInAt]",
-
         label: "Your corrected check-in (optional)",
-
         control: "datetime-local",
-
         columnClass: "col-md-6",
       },
-
       {
         name: "correctedCheckOutAt",
-
         inputName: "counterPosition[correctedCheckOutAt]",
-
         label: "Your corrected checkout (optional)",
-
         control: "datetime-local",
-
         columnClass: "col-md-6",
       },
     ];
   }
 
+  // Do not accept a financial counter-position in an assumed currency.
+  if (
+    typeof currency !== "string" ||
+    !/^[A-Z]{3}$/.test(currency)
+  ) {
+    return [];
+  }
+
   return [
     {
       name: "proposedBaseProfessionalPay",
-
       inputName: "counterPosition[proposedBaseProfessionalPay]",
-
-      label: "Your proposed BASE pay in minor units (optional)",
-
+      label: `Your proposed BASE pay (${currency}, optional)`,
       control: "number",
-
       columnClass: "col-12",
-
       min: 0,
-
-      step: 1,
+      step: 0.01,
     },
   ];
 }
@@ -1701,7 +1705,7 @@ function buildCounterPositionView(position, currency) {
 
       value: amount,
 
-      displayValue: formatCaseAmount(amount, currency) || String(amount),
+      displayValue: formatCaseAmount(amount, currency) || "Not available",
     });
   }
 
@@ -1798,7 +1802,7 @@ function buildOriginalPositionView(issue, caseItem) {
 
         value: amount,
 
-        displayValue: formatCaseAmount(amount, currency) || String(amount),
+        displayValue: formatCaseAmount(amount, currency) || "Not available",
       });
     }
   }
@@ -1817,7 +1821,7 @@ function buildOriginalPositionView(issue, caseItem) {
 
         value: amount,
 
-        displayValue: formatCaseAmount(amount, currency) || String(amount),
+        displayValue: formatCaseAmount(amount, currency) || "Not available",
       });
     }
   }
@@ -1870,7 +1874,7 @@ function buildAdminOutcomeView(outcome, caseItem) {
 
       value: amount,
 
-      displayValue: formatCaseAmount(amount, currency) || String(amount),
+      displayValue: formatCaseAmount(amount, currency) || "Not available",
     });
   }
 
@@ -2064,7 +2068,10 @@ function buildProfessionalIssueView(issue, caseItem, caseId) {
 
             submitLabel: "Submit response",
 
-            counterPositionFields: buildProfessionalCounterPositionFields(issue),
+            counterPositionFields: buildProfessionalCounterPositionFields(
+              issue,
+              caseItem?.shift?.currency || null
+            ),
 
             evidence: buildEvidenceActionConfig(),
           }
@@ -2512,6 +2519,84 @@ function canEmployerWithdrawDispute(caseItem, canManage) {
 /* ───────────────────── PUBLIC SERVICE ───────────────────── */
 
 class ShiftCasePageService {
+  /* Occurrence submission uses the same eligibility checks as the command services. */
+
+  static buildOccurrenceSubmissionView({
+    audience,
+    shiftId,
+    occurrence,
+    canManage = false,
+    currency = "NGN",
+    currentTime = new Date(),
+  }) {
+    if (!occurrence || !["professional", "employer"].includes(audience)) return null;
+
+    const professionalAudience = audience === "professional";
+    const occurrenceId = occurrence.id || String(occurrence._id || "");
+    const caseName = professionalAudience ? "claim" : "dispute";
+    const view = {
+      allowed: false,
+      title: professionalAudience ? "Raise a claim" : "Raise a dispute",
+      caseName,
+      casesUrl: CASE_PAGE_PATHS[audience],
+      occurrenceLabel:
+        occurrence.referenceCode ||
+        `Position ${occurrence.slotNumber || "—"}, date ${occurrence.sequenceNumber || "—"}`,
+      unavailableReason: "You do not have permission to submit this case.",
+    };
+
+    if (!canManage || !shiftId || !occurrenceId) return view;
+
+    try {
+      if (professionalAudience) {
+        ShiftOccurrenceClaimService.getOpenOccurrenceClaimWindow({
+          occurrence,
+          currentTime,
+          challengedSettlementComponents: ["base"],
+        });
+      } else {
+        ShiftOccurrenceDisputeService.getOpenOccurrenceChallengeWindow({ occurrence, currentTime });
+      }
+    } catch (error) {
+      if (error.statusCode !== 409) throw error;
+      view.unavailableReason = error.message;
+      return view;
+    }
+
+    return {
+      ...view,
+      allowed: true,
+      unavailableReason: null,
+      actionUrl: `/${audience}/shifts/${shiftId}/occurrences/${occurrenceId}/${professionalAudience ? "claims" : "disputes"}`,
+      idempotencyKey: randomUUID(),
+      currency,
+      deadline: new Date(occurrence.challengeDeadlineAt).toISOString(),
+      deadlineDisplay: new Intl.DateTimeFormat("en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: occurrence.scheduleTimeZone || "UTC",
+      }).format(new Date(occurrence.challengeDeadlineAt)),
+      timeZone: occurrence.scheduleTimeZone || "UTC",
+      evidence: buildEvidenceActionConfig(),
+      issueOptions: (professionalAudience
+        ? FINANCIAL_OCCURRENCE_CLAIM_TYPES
+        : EMPLOYER_OCCURRENCE_DISPUTE_TYPES
+      ).map((type, index) => ({
+        type,
+        index,
+        label: formatStatus(type),
+        attendanceCorrection: type === "attendance_correction",
+        amountRequired: !professionalAudience && type === "payment_calculation",
+        amountField: professionalAudience
+          ? "expectedBaseProfessionalPay"
+          : "proposedBaseProfessionalPay",
+        amountLabel: professionalAudience
+          ? "Expected regular shift pay"
+          : "Proposed regular shift pay",
+      })),
+    };
+  }
+
   static async getProfessionalCasesPageData({ professionalId, type, status, page }) {
     if (!professionalId || !mongoose.isValidObjectId(professionalId)) {
       throw createPageError("Professional profile context is unavailable.");

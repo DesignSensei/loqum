@@ -7,6 +7,7 @@
     action="<%= issue.actions.respondToDispute.url %>"
     method="post"
     data-case-action-form
+    data-professional-dispute-response
     class="border-top pt-4"
   >
     <input
@@ -37,6 +38,8 @@
 
       <div class="form-text">
         Explain your response to the employer's dispute.
+        Do not include patient-identifiable information or confidential
+        clinical records in your statement or supporting evidence.
       </div>
     </div>
 
@@ -49,7 +52,11 @@
         </div>
 
         <div class="text-gray-500 fs-7 mb-3">
-          Complete these fields only if you want to propose a different factual or BASE-pay position.
+          Complete these fields only if you want to propose a different
+          factual or BASE-pay position. Enter attendance corrections using
+          your device's local time. Check that your device timezone is correct.
+          Enter proposed pay in the displayed currency, not in minor units.
+          Existing case timestamps are displayed in Africa/Lagos time.
         </div>
 
         <div class="row g-3">
@@ -77,7 +84,7 @@
                   id="professional-counter-<%= issue.id %>-<%= field.name %>"
                   class="form-control"
                   type="<%= field.control %>"
-                  name="<%= field.inputName %>"
+                  data-case-counter-input="<%= field.inputName %>"
                   <% if (field.min !== undefined) { %>
                     min="<%= field.min %>"
                   <% } %>
@@ -92,6 +99,11 @@
             </div>
           <% }); %>
         </div>
+      </div>
+    <% } else { %>
+      <div class="alert alert-light border mb-4">
+        The recorded currency is unavailable. You may still submit your
+        response statement and supporting evidence.
       </div>
     <% } %>
 
@@ -263,10 +275,17 @@
       <button
         type="submit"
         class="btn btn-sm btn-primary"
+        disabled
       >
         <%= issue.actions.respondToDispute.submitLabel %>
       </button>
     </div>
+
+    <noscript>
+      <p class="text-danger mt-3">
+        Enable JavaScript to prepare and submit your response safely.
+      </p>
+    </noscript>
 
     <!-- Action result message -->
 

@@ -86,7 +86,11 @@ function buildHeaderNotificationItem(notification) {
 
     message: notification.message,
 
-    actionUrl: notification.actionUrl || null,
+    actionUrl:
+      typeof notification.actionUrl === "string" &&
+      /^\/(?![\/\\])[^\\\s]*$/.test(notification.actionUrl)
+        ? notification.actionUrl
+        : null,
 
     status: notification.status,
 

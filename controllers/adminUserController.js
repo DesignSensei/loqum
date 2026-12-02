@@ -16,13 +16,15 @@ function setNoStoreHeaders(res) {
 }
 
 function sendError(res, error, operation) {
+  setNoStoreHeaders(res);
+
   const statusCode =
     Number.isInteger(error.statusCode) && error.statusCode >= 400 && error.statusCode < 500
       ? error.statusCode
       : 500;
 
   if (statusCode === 500) {
-    logger.error(`${operation}: ${error.message}`);
+    logger.error(`${operation}: ADMIN_USER_REQUEST_FAILED`);
   }
 
   return res.status(statusCode).json({
@@ -88,6 +90,17 @@ exports.getUserDetailsPage = async (req, res, next) => {
 
     const userView = AdminUserViewService.buildUserDetailsView(userData);
 
+    const profileId = String(userView.profileId || "");
+
+    const verificationManagementUrl =
+      /^[a-f0-9]{24}$/i.test(profileId)
+        ? userView.role === "professional"
+          ? `/admin/professional-verifications?professional=${encodeURIComponent(profileId)}`
+          : userView.role === "employer"
+            ? `/admin/employer-verifications?employer=${encodeURIComponent(profileId)}`
+            : null
+        : null;
+
     const roleMetadata = AdminUserViewService.getRoleMetadata(userView.role);
 
     setNoStoreHeaders(res);
@@ -114,9 +127,10 @@ exports.getUserDetailsPage = async (req, res, next) => {
       csrfToken: req.csrfToken(),
 
       userView,
+      verificationManagementUrl,
 
       scripts: `
-        <script src="/js/admin/user-details.js"></script>
+        
       `,
     });
   } catch (error) {

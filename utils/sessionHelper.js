@@ -1,11 +1,10 @@
 // utils/sessionHelper.js
 
+const { readJobIntent } = require("./jobIntent");
+
 const User = require("../models/User");
 
-const SIGN_IN_PERMITTED_STATUSES = new Set([
-  "active",
-  "restricted",
-]);
+const SIGN_IN_PERMITTED_STATUSES = new Set(["active", "restricted"]);
 
 exports.saveSession = (req) => {
   return new Promise((resolve, reject) => {
@@ -22,8 +21,7 @@ exports.loginUserToRequest = async (req, user) => {
     throw new Error("A valid account is required to establish a session.");
   }
 
-  const currentUser = await User.findById(user._id)
-    .select("-password");
+  const currentUser = await User.findById(user._id).select("-password");
 
   if (
     !currentUser ||
@@ -34,10 +32,12 @@ exports.loginUserToRequest = async (req, user) => {
     throw new Error("This account is not currently permitted to sign in.");
   }
 
+  const jobIntent = readJobIntent(req.session);
   return new Promise((resolve, reject) => {
     req.login(currentUser, (err) => {
       if (err) return reject(err);
-
+      // Passport rotates the session. Restore only the validated vacancy intent.
+      if (jobIntent && currentUser.role === "professional") req.session.jobIntent = jobIntent;
       return resolve();
     });
   });
@@ -105,10 +105,7 @@ exports.refreshSessionUser = async (req, user) => {
     return;
   }
 
-  if (
-    typeof req.isAuthenticated !== "function" ||
-    !req.isAuthenticated()
-  ) {
+  if (typeof req.isAuthenticated !== "function" || !req.isAuthenticated()) {
     return;
   }
 

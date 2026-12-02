@@ -3,6 +3,44 @@
 const mongoose = require("mongoose");
 
 const PlatformSettings = require("../models/PlatformSettings");
+const User = require("../models/User");
+
+const {
+  getCountryByCode,
+  isOperationalCountry,
+} = require("../config/countries");
+
+function requestError(
+  message,
+  statusCode = 400,
+  code = "PLATFORM_SETTINGS_REQUEST_INVALID"
+) {
+  const error = new Error(message);
+
+  error.name = "AdminPlatformSettingsError";
+  error.statusCode = statusCode;
+  error.code = code;
+
+  return error;
+}
+
+function assertNumericInput(value, fieldName, decimal = false) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return;
+  }
+
+  const pattern = decimal
+    ? /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/
+    : /^[0-9]+$/;
+
+  if (
+    typeof value !== "string" ||
+    value.length > 32 ||
+    !pattern.test(value.trim())
+  ) {
+    throw requestError(fieldName + " must be a valid number.");
+  }
+}
 
 const { FINANCIAL_RATE_SCALE, MAX_SHIFT_OCCURRENCES } = require("../constants/shiftPosting");
 
@@ -21,29 +59,33 @@ class AdminPlatformSettingsService {
 
   static assertAtLeastOneProvided(entries, message) {
     if (!entries.some((value) => AdminPlatformSettingsService.isProvided(value))) {
-      throw new Error(message);
+      throw requestError(message);
     }
   }
 
   static normalizeCountryCode(countryCode) {
-    const normalizedCountryCode = String(countryCode || "")
-      .toUpperCase()
-      .trim();
+    if (typeof countryCode !== "string") {
+      throw requestError("A valid two-letter country code is required.");
+    }
+
+    const normalizedCountryCode = countryCode.trim().toUpperCase();
 
     if (!/^[A-Z]{2}$/.test(normalizedCountryCode)) {
-      throw new Error("A valid two-letter country code is required.");
+      throw requestError("A valid two-letter country code is required.");
     }
 
     return normalizedCountryCode;
   }
 
   static normalizeCurrency(currency) {
-    const normalizedCurrency = String(currency || "")
-      .toUpperCase()
-      .trim();
+    if (typeof currency !== "string") {
+      throw requestError("A valid three-letter currency code is required.");
+    }
+
+    const normalizedCurrency = currency.trim().toUpperCase();
 
     if (!/^[A-Z]{3}$/.test(normalizedCurrency)) {
-      throw new Error("A valid three-letter currency code is required.");
+      throw requestError("A valid three-letter currency code is required.");
     }
 
     return normalizedCurrency;
@@ -51,13 +93,15 @@ class AdminPlatformSettingsService {
 
   static normalizeFinancialRate(value, fieldName) {
     if (value === null || value === undefined || value === "") {
-      throw new Error(`${fieldName} is required.`);
+      throw requestError(`${fieldName} is required.`);
     }
+
+    assertNumericInput(value, fieldName, true);
 
     const normalizedRate = Number(value);
 
     if (!Number.isFinite(normalizedRate) || normalizedRate < 0 || normalizedRate > 1) {
-      throw new Error(`${fieldName} must be a number between 0 and 1.`);
+      throw requestError(`${fieldName} must be a number between 0 and 1.`);
     }
 
     try {
@@ -67,7 +111,7 @@ class AdminPlatformSettingsService {
         fieldName,
       });
     } catch (error) {
-      throw new Error(`${fieldName} must use the supported financial rate precision.`);
+      throw requestError(`${fieldName} must use the supported financial rate precision.`);
     }
 
     return normalizedRate;
@@ -81,32 +125,38 @@ class AdminPlatformSettingsService {
   }
 
   static normalizePositiveMinorUnitAmount(value, fieldName) {
+    assertNumericInput(value, fieldName);
+
     try {
       return money.normalizePositiveMinorUnitAmount(value, fieldName);
     } catch (error) {
-      throw new Error(`${fieldName} must be a positive whole number in minor units.`);
+      throw requestError(`${fieldName} must be a positive whole number in minor units.`);
     }
   }
 
   static normalizeNonNegativeInteger(value, fieldName) {
+    assertNumericInput(value, fieldName);
+
     const normalizedValue = Number(value);
 
     if (!Number.isSafeInteger(normalizedValue) || normalizedValue < 0) {
-      throw new Error(`${fieldName} must be a non-negative whole number.`);
+      throw requestError(`${fieldName} must be a non-negative whole number.`);
     }
 
     return normalizedValue;
   }
 
   static normalizePositiveInteger(value, fieldName, { maximum = null } = {}) {
+    assertNumericInput(value, fieldName);
+
     const normalizedValue = Number(value);
 
     if (!Number.isSafeInteger(normalizedValue) || normalizedValue <= 0) {
-      throw new Error(`${fieldName} must be a positive whole number.`);
+      throw requestError(`${fieldName} must be a positive whole number.`);
     }
 
     if (maximum !== null && normalizedValue > maximum) {
-      throw new Error(`${fieldName} cannot exceed ${maximum}.`);
+      throw requestError(`${fieldName} cannot exceed ${maximum}.`);
     }
 
     return normalizedValue;
@@ -114,7 +164,7 @@ class AdminPlatformSettingsService {
 
   static normalizeBoolean(value, fieldName) {
     if (typeof value !== "boolean") {
-      throw new Error(`${fieldName} must be true or false.`);
+      throw requestError(`${fieldName} must be true or false.`);
     }
 
     return value;
@@ -126,7 +176,7 @@ class AdminPlatformSettingsService {
       .toLowerCase();
 
     if (!JOB_PUBLICATION_MODES.includes(normalizedMode)) {
-      throw new Error(`Job publication mode must be one of: ${JOB_PUBLICATION_MODES.join(", ")}.`);
+      throw requestError(`Job publication mode must be one of: ${JOB_PUBLICATION_MODES.join(", ")}.`);
     }
 
     return normalizedMode;
@@ -136,7 +186,7 @@ class AdminPlatformSettingsService {
     const normalizedTimeZone = String(value || "").trim();
 
     if (!normalizedTimeZone) {
-      throw new Error(`${fieldName} is required.`);
+      throw requestError(`${fieldName} is required.`);
     }
 
     try {
@@ -144,7 +194,7 @@ class AdminPlatformSettingsService {
         timeZone: normalizedTimeZone,
       }).format();
     } catch (error) {
-      throw new Error(`${fieldName} must be a valid IANA time zone.`);
+      throw requestError(`${fieldName} must be a valid IANA time zone.`);
     }
 
     return normalizedTimeZone;
@@ -152,7 +202,11 @@ class AdminPlatformSettingsService {
 
   static normalizeUpdatedBy(updatedBy) {
     if (!updatedBy || !mongoose.Types.ObjectId.isValid(updatedBy)) {
-      throw new Error("A valid administrator user ID is required.");
+      throw requestError(
+        "A valid administrator identity is required.",
+        401,
+        "ADMIN_USER_CONTEXT_REQUIRED"
+      );
     }
 
     return new mongoose.Types.ObjectId(String(updatedBy));
@@ -164,7 +218,7 @@ class AdminPlatformSettingsService {
       .toLowerCase();
 
     if (!FACILITY_TYPES.includes(normalizedFacilityType)) {
-      throw new Error("A valid facility type is required.");
+      throw requestError("A valid facility type is required.");
     }
 
     return normalizedFacilityType;
@@ -185,7 +239,11 @@ class AdminPlatformSettingsService {
     const settings = await query;
 
     if (!settings) {
-      throw new Error("Active platform settings could not be found.");
+      throw requestError(
+        "Active platform settings are unavailable.",
+        503,
+        "PLATFORM_SETTINGS_UNAVAILABLE"
+      );
     }
 
     return settings;
@@ -199,7 +257,7 @@ class AdminPlatformSettingsService {
     );
 
     if (!countrySetting) {
-      throw new Error(`No country setting exists for ${normalizedCountryCode}.`);
+      throw requestError(`No country setting exists for ${normalizedCountryCode}.`);
     }
 
     return countrySetting;
@@ -211,7 +269,7 @@ class AdminPlatformSettingsService {
     );
 
     if (activeCountrySettings.length === 0) {
-      throw new Error("At least one country setting must remain active.");
+      throw requestError("At least one country setting must remain active.");
     }
 
     settings.activeCountryCodes = [
@@ -219,16 +277,59 @@ class AdminPlatformSettingsService {
     ];
 
     settings.supportedCurrencies = [
-      ...new Set(activeCountrySettings.map((countrySetting) => countrySetting.currency)),
+      ...new Set([
+        ...(settings.supportedCurrencies || []),
+        ...activeCountrySettings.map((countrySetting) => countrySetting.currency),
+      ]),
     ];
   }
 
-  static async saveSettings(settings, updatedBy, session) {
-    settings.updatedBy = AdminPlatformSettingsService.normalizeUpdatedBy(updatedBy);
+  static async saveSettings(
+    settings,
+    updatedBy,
+    session,
+    expectedVersion = undefined
+  ) {
+    const adminId =
+      AdminPlatformSettingsService.normalizeUpdatedBy(updatedBy);
 
-    await settings.save({
-      session,
-    });
+    const adminQuery = User.findOne({
+      _id: adminId,
+      role: "admin",
+      accountStatus: "active",
+      isVerified: true,
+    }).select("_id");
+
+    if (session) adminQuery.session(session);
+
+    const admin = await adminQuery;
+
+    if (!admin) {
+      throw requestError(
+        "An active verified administrator is required.",
+        403,
+        "ADMIN_SETTINGS_ACCESS_DENIED"
+      );
+    }
+
+    if (
+      expectedVersion !== undefined &&
+      (
+        !Number.isSafeInteger(expectedVersion) ||
+        expectedVersion < 0 ||
+        settings.__v !== expectedVersion
+      )
+    ) {
+      throw requestError(
+        "The platform settings changed. Refresh before saving.",
+        409,
+        "PLATFORM_SETTINGS_STALE"
+      );
+    }
+
+    settings.updatedBy = adminId;
+
+    await settings.save({ session });
 
     return settings;
   }
@@ -237,7 +338,7 @@ class AdminPlatformSettingsService {
 
   static normalizeProtectedShiftFacilityPolicy(policyInput, facilityType) {
     if (!policyInput || typeof policyInput !== "object" || Array.isArray(policyInput)) {
-      throw new Error(`Complete Protected Shift limits are required for ${facilityType}.`);
+      throw requestError(`Complete Protected Shift limits are required for ${facilityType}.`);
     }
 
     const policy = {
@@ -277,7 +378,7 @@ class AdminPlatformSettingsService {
       policy.maxOpenFundedUnassignedAmountMinorPerBranch >
       policy.maxOpenFundedUnassignedAmountMinorPerBusiness
     ) {
-      throw new Error(
+      throw requestError(
         `${facilityType}.maxOpenFundedUnassignedAmountMinorPerBusiness cannot be lower than the branch limit.`
       );
     }
@@ -291,7 +392,7 @@ class AdminPlatformSettingsService {
       typeof protectedShiftLimits !== "object" ||
       Array.isArray(protectedShiftLimits)
     ) {
-      throw new Error("Complete Protected Shift limits are required.");
+      throw requestError("Complete Protected Shift limits are required.");
     }
 
     const normalizedLimits = {};
@@ -313,6 +414,7 @@ class AdminPlatformSettingsService {
     countryCode,
     platformFeeRate,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     const normalizedPlatformFeeRate =
@@ -326,7 +428,12 @@ class AdminPlatformSettingsService {
 
     countrySetting.platformFeeRate = normalizedPlatformFeeRate;
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -334,7 +441,7 @@ class AdminPlatformSettingsService {
     };
   }
 
-  static async updateCountryCurrency({ countryCode, currency, updatedBy, session = null }) {
+  static async updateCountryCurrency({ countryCode, currency, updatedBy, expectedVersion, session = null }) {
     const normalizedCurrency = AdminPlatformSettingsService.normalizeCurrency(currency);
 
     const settings = await AdminPlatformSettingsService.getActivePlatformSettings({
@@ -343,7 +450,13 @@ class AdminPlatformSettingsService {
 
     const countrySetting = AdminPlatformSettingsService.findCountrySetting(settings, countryCode);
 
-    countrySetting.currency = normalizedCurrency;
+    if (countrySetting.currency !== normalizedCurrency) {
+      throw requestError(
+        "A configured currency cannot be changed in place. A controlled financial migration is required.",
+        409,
+        "COUNTRY_CURRENCY_IMMUTABLE"
+      );
+    }
 
     if (countrySetting.countryCode === settings.defaultCountryCode) {
       settings.defaultCurrency = normalizedCurrency;
@@ -351,7 +464,12 @@ class AdminPlatformSettingsService {
 
     AdminPlatformSettingsService.synchronizeActiveCountryRegistries(settings);
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -365,6 +483,7 @@ class AdminPlatformSettingsService {
     minimumEmployerWithdrawalAmount,
     minimumProfessionalWithdrawalAmount,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -406,7 +525,12 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -419,6 +543,7 @@ class AdminPlatformSettingsService {
     facilityType,
     policyInput,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     const normalizedFacilityType = AdminPlatformSettingsService.normalizeFacilityType(facilityType);
@@ -436,7 +561,12 @@ class AdminPlatformSettingsService {
 
     countrySetting.set(`protectedShiftLimits.${normalizedFacilityType}`, normalizedPolicy);
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -446,20 +576,39 @@ class AdminPlatformSettingsService {
     };
   }
 
-  static async addCountrySetting({ countrySettingInput, updatedBy, session = null }) {
+  static async addCountrySetting({ countrySettingInput, updatedBy, expectedVersion, session = null }) {
     if (
       !countrySettingInput ||
       typeof countrySettingInput !== "object" ||
       Array.isArray(countrySettingInput)
     ) {
-      throw new Error("Country setting input is required.");
+      throw requestError("Country setting input is required.");
     }
 
     const countryCode = AdminPlatformSettingsService.normalizeCountryCode(
       countrySettingInput.countryCode
     );
 
-    const currency = AdminPlatformSettingsService.normalizeCurrency(countrySettingInput.currency);
+    const catalogueCountry = getCountryByCode(countryCode);
+
+    if (!catalogueCountry) {
+      throw requestError(
+        "Select a country from the country catalogue."
+      );
+    }
+
+    const currency = catalogueCountry.currency;
+
+    if (
+      countrySettingInput.currency !== undefined &&
+      AdminPlatformSettingsService.normalizeCurrency(
+        countrySettingInput.currency
+      ) !== currency
+    ) {
+      throw requestError(
+        "The supplied currency does not match the selected country."
+      );
+    }
 
     const platformFeeRate = AdminPlatformSettingsService.normalizePlatformFeeRate(
       countrySettingInput.platformFeeRate
@@ -496,7 +645,7 @@ class AdminPlatformSettingsService {
     );
 
     if (countryAlreadyExists) {
-      throw new Error(`A country setting already exists for ${countryCode}.`);
+      throw requestError(`A country setting already exists for ${countryCode}.`);
     }
 
     settings.countrySettings.push({
@@ -507,12 +656,17 @@ class AdminPlatformSettingsService {
       minimumEmployerWithdrawalAmount,
       minimumProfessionalWithdrawalAmount,
       protectedShiftLimits,
-      isActive: true,
+      isActive: false,
     });
 
     AdminPlatformSettingsService.synchronizeActiveCountryRegistries(settings);
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     const addedCountrySetting = AdminPlatformSettingsService.findCountrySetting(
       settings,
@@ -525,18 +679,49 @@ class AdminPlatformSettingsService {
     };
   }
 
-  static async activateCountrySetting({ countryCode, updatedBy, session = null }) {
+  static async activateCountrySetting({ countryCode, updatedBy, expectedVersion, session = null }) {
     const settings = await AdminPlatformSettingsService.getActivePlatformSettings({
       session,
     });
 
     const countrySetting = AdminPlatformSettingsService.findCountrySetting(settings, countryCode);
 
+    const catalogueCountry = getCountryByCode(
+      countrySetting.countryCode
+    );
+
+    if (
+      countrySetting.isActive !== true &&
+      !isOperationalCountry(countrySetting.countryCode)
+    ) {
+      throw requestError(
+        "This market has not been enabled for operational launch.",
+        409,
+        "COUNTRY_OPERATIONAL_READINESS_REQUIRED"
+      );
+    }
+
+    if (
+      !catalogueCountry ||
+      catalogueCountry.currency !== countrySetting.currency
+    ) {
+      throw requestError(
+        "Country currency configuration requires reconciliation.",
+        409,
+        "COUNTRY_CURRENCY_MISMATCH"
+      );
+    }
+
     countrySetting.isActive = true;
 
     AdminPlatformSettingsService.synchronizeActiveCountryRegistries(settings);
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -544,7 +729,7 @@ class AdminPlatformSettingsService {
     };
   }
 
-  static async deactivateCountrySetting({ countryCode, updatedBy, session = null }) {
+  static async deactivateCountrySetting({ countryCode, updatedBy, expectedVersion, session = null }) {
     const normalizedCountryCode = AdminPlatformSettingsService.normalizeCountryCode(countryCode);
 
     const settings = await AdminPlatformSettingsService.getActivePlatformSettings({
@@ -552,7 +737,7 @@ class AdminPlatformSettingsService {
     });
 
     if (normalizedCountryCode === settings.defaultCountryCode) {
-      throw new Error(
+      throw requestError(
         "The default country cannot be deactivated. Set another active country as default first."
       );
     }
@@ -562,11 +747,24 @@ class AdminPlatformSettingsService {
       normalizedCountryCode
     );
 
+    if (countrySetting.isActive === true) {
+      throw requestError(
+        "Active market deactivation requires a controlled retirement procedure that preserves existing obligations.",
+        409,
+        "COUNTRY_RETIREMENT_REQUIRED"
+      );
+    }
+
     countrySetting.isActive = false;
 
     AdminPlatformSettingsService.synchronizeActiveCountryRegistries(settings);
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -574,7 +772,7 @@ class AdminPlatformSettingsService {
     };
   }
 
-  static async setDefaultCountry({ countryCode, updatedBy, session = null }) {
+  static async setDefaultCountry({ countryCode, updatedBy, expectedVersion, session = null }) {
     const settings = await AdminPlatformSettingsService.getActivePlatformSettings({
       session,
     });
@@ -582,7 +780,18 @@ class AdminPlatformSettingsService {
     const countrySetting = AdminPlatformSettingsService.findCountrySetting(settings, countryCode);
 
     if (countrySetting.isActive !== true) {
-      throw new Error("Only an active country setting can become the default country.");
+      throw requestError("Only an active country setting can become the default country.");
+    }
+
+    if (
+      settings.defaultCountryCode !== countrySetting.countryCode &&
+      !isOperationalCountry(countrySetting.countryCode)
+    ) {
+      throw requestError(
+        "This country is not available as an operational default.",
+        409,
+        "DEFAULT_COUNTRY_NOT_OPERATIONAL"
+      );
     }
 
     settings.defaultCountryCode = countrySetting.countryCode;
@@ -590,7 +799,12 @@ class AdminPlatformSettingsService {
 
     AdminPlatformSettingsService.synchronizeActiveCountryRegistries(settings);
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -605,6 +819,7 @@ class AdminPlatformSettingsService {
     lateCancellationProfessionalPayRate,
     activeWorkCancellationMinimumPayRate,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -644,7 +859,12 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -660,6 +880,7 @@ class AdminPlatformSettingsService {
     unfilledFinalizationGraceMinutes,
     singleOccurrenceReleaseNoticeHours,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -707,7 +928,12 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -731,6 +957,7 @@ class AdminPlatformSettingsService {
     employerClaimResponseHours,
     professionalDisputeResponseHours,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -764,7 +991,12 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -786,6 +1018,7 @@ class AdminPlatformSettingsService {
     overtimeTopUpDeadlineHours,
     overtimeTopUpRestrictionGraceHours,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -819,7 +1052,12 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -842,6 +1080,7 @@ class AdminPlatformSettingsService {
     professionalSettlementPayoutMinute,
     professionalSettlementPayoutTimeZone,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -859,30 +1098,36 @@ class AdminPlatformSettingsService {
     });
 
     if (AdminPlatformSettingsService.isProvided(professionalSettlementPayoutWeekday)) {
+      assertNumericInput(professionalSettlementPayoutWeekday, "professionalSettlementPayoutWeekday");
+
       const weekday = Number(professionalSettlementPayoutWeekday);
 
       if (!Number.isSafeInteger(weekday) || weekday < 0 || weekday > 6) {
-        throw new Error("professionalSettlementPayoutWeekday must be a whole number from 0 to 6.");
+        throw requestError("professionalSettlementPayoutWeekday must be a whole number from 0 to 6.");
       }
 
       settings.professionalSettlementPayoutWeekday = weekday;
     }
 
     if (AdminPlatformSettingsService.isProvided(professionalSettlementPayoutHour)) {
+      assertNumericInput(professionalSettlementPayoutHour, "professionalSettlementPayoutHour");
+
       const hour = Number(professionalSettlementPayoutHour);
 
       if (!Number.isSafeInteger(hour) || hour < 0 || hour > 23) {
-        throw new Error("professionalSettlementPayoutHour must be a whole number from 0 to 23.");
+        throw requestError("professionalSettlementPayoutHour must be a whole number from 0 to 23.");
       }
 
       settings.professionalSettlementPayoutHour = hour;
     }
 
     if (AdminPlatformSettingsService.isProvided(professionalSettlementPayoutMinute)) {
+      assertNumericInput(professionalSettlementPayoutMinute, "professionalSettlementPayoutMinute");
+
       const minute = Number(professionalSettlementPayoutMinute);
 
       if (!Number.isSafeInteger(minute) || minute < 0 || minute > 59) {
-        throw new Error("professionalSettlementPayoutMinute must be a whole number from 0 to 59.");
+        throw requestError("professionalSettlementPayoutMinute must be a whole number from 0 to 59.");
       }
 
       settings.professionalSettlementPayoutMinute = minute;
@@ -896,7 +1141,25 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    if ([
+      "professionalSettlementPayoutWeekday",
+      "professionalSettlementPayoutHour",
+      "professionalSettlementPayoutMinute",
+      "professionalSettlementPayoutTimeZone",
+    ].some((field) => settings.isModified(field))) {
+      throw requestError(
+        "Settlement schedule changes require execution-calendar reconciliation.",
+        409,
+        "SETTLEMENT_SCHEDULE_CHANGE_RESTRICTED"
+      );
+    }
+
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -921,6 +1184,7 @@ class AdminPlatformSettingsService {
     maximumGeofenceRadiusMeters,
     maximumLocationAccuracyMeters,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -959,11 +1223,11 @@ class AdminPlatformSettingsService {
       : settings.defaultGeofenceRadiusMeters;
 
     if (nextMinimum > nextMaximum) {
-      throw new Error("minimumGeofenceRadiusMeters cannot exceed maximumGeofenceRadiusMeters.");
+      throw requestError("minimumGeofenceRadiusMeters cannot exceed maximumGeofenceRadiusMeters.");
     }
 
     if (nextDefault < nextMinimum || nextDefault > nextMaximum) {
-      throw new Error(
+      throw requestError(
         "defaultGeofenceRadiusMeters must be within the configured minimum and maximum geofence radii."
       );
     }
@@ -982,7 +1246,12 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -1008,6 +1277,7 @@ class AdminPlatformSettingsService {
     freeJobPostsPerMonth,
     freeJobPostRolloverEnabled,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -1064,7 +1334,23 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    if (
+      settings.jobBoardPolicy.freeJobPostsPerMonth !== 1 ||
+      settings.jobBoardPolicy.freeJobPostRolloverEnabled !== false
+    ) {
+      throw requestError(
+        "The current Job Board permits exactly one free monthly publication without rollover.",
+        400,
+        "JOB_BOARD_ALLOWANCE_INVARIANT"
+      );
+    }
+
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,
@@ -1092,6 +1378,7 @@ class AdminPlatformSettingsService {
     urgentApplicationCreditCost,
     boostApplicationCreditCost,
     updatedBy,
+    expectedVersion,
     session = null,
   }) {
     AdminPlatformSettingsService.assertAtLeastOneProvided(
@@ -1110,6 +1397,14 @@ class AdminPlatformSettingsService {
     });
 
     if (AdminPlatformSettingsService.isProvided(creditsEnabled)) {
+      if (creditsEnabled === true && settings.creditsEnabled !== true) {
+        throw requestError(
+          "Credits cannot be activated until the credit workflow is operational.",
+          409,
+          "CREDITS_ACTIVATION_RESTRICTED"
+        );
+      }
+
       settings.creditsEnabled = AdminPlatformSettingsService.normalizeBoolean(
         creditsEnabled,
         "creditsEnabled"
@@ -1147,7 +1442,12 @@ class AdminPlatformSettingsService {
         );
     }
 
-    await AdminPlatformSettingsService.saveSettings(settings, updatedBy, session);
+    await AdminPlatformSettingsService.saveSettings(
+      settings,
+      updatedBy,
+      session,
+      expectedVersion
+    );
 
     return {
       settings,

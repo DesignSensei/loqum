@@ -1,0 +1,160 @@
+<!-- views/employer/jobs/lifecycle-actions.ejs -->
+
+<% if (jobLifecycleView.canManage) { %>
+  <section class="card mt-6">
+    <div class="card-body">
+      <h2 class="fs-3">Manage publication and recruitment</h2>
+      <p>
+        Publication controls marketplace visibility. Closing recruitment also rejects remaining open
+        applications.
+      </p>
+      <% if (jobLifecycleView.pauseUrl || jobLifecycleView.resumeUrl) { %>
+        <form
+          method="post"
+          action="<%= jobLifecycleView.pauseUrl || jobLifecycleView.resumeUrl %>"
+          data-recruitment-action
+          data-confirm="<%= jobLifecycleView.pauseUrl ? 'Pause this publication?' : 'Resume this publication?' %>"
+          class="mb-6"
+        >
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button type="submit" class="btn btn-light-primary" disabled>
+            <span class="indicator-label"><%= jobLifecycleView.pauseUrl ? 'Pause publication' : 'Resume publication' %></span
+            ><span class="indicator-progress">Please wait…</span>
+          </button>
+          <p data-recruitment-feedback role="status" aria-live="polite" tabindex="-1" class="mt-3"></p>
+        </form>
+      <% } %>
+      <% if (jobLifecycleView.deadlineUrl) { %>
+        <details class="border rounded p-5 mb-5">
+          <summary class="fw-bold">Change application deadline</summary>
+          <form
+            method="post"
+            action="<%= jobLifecycleView.deadlineUrl %>"
+            data-recruitment-action
+            data-confirm="Update the application deadline?"
+            class="mt-5"
+          >
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <p data-device-time-zone>Dates and times use your device time zone.</p>
+            <label class="form-label" for="publication-deadline"
+              >New deadline (device time; blank removes it)</label
+            ><input
+              class="form-control mb-5"
+              type="datetime-local"
+              id="publication-deadline"
+              name="applicationDeadline"
+              data-date-time
+              data-initial-iso="<%= jobLifecycleView.deadlineISO %>"
+            />
+            <label class="form-label" for="deadline-reason">Reason (optional)</label
+            ><textarea
+              class="form-control mb-5"
+              id="deadline-reason"
+              name="reason"
+              maxlength="500"
+            ></textarea>
+            <p class="text-muted">
+              The existing publication period and entitlement limits still apply.
+            </p>
+            <button type="submit" class="btn btn-primary" disabled>
+              <span class="indicator-label">Update deadline</span
+              ><span class="indicator-progress">Please wait…</span>
+            </button>
+            <p
+              data-recruitment-feedback
+              role="status"
+              aria-live="polite"
+              tabindex="-1"
+              class="mt-4"
+            ></p>
+          </form>
+        </details>
+      <% } %>
+      <% if (jobLifecycleView.endUrl) { %>
+        <details class="border rounded p-5 mb-5">
+          <summary class="fw-bold">End publication</summary>
+          <form
+            method="post"
+            action="<%= jobLifecycleView.endUrl %>"
+            data-recruitment-action
+            data-confirm="End this publication? Existing applications can still be reviewed."
+            class="mt-5"
+          >
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <p>
+              Remove this listing from the marketplace. Existing recruitment remains open; used
+              publication entitlement is not restored.
+            </p>
+            <label class="form-label" for="end-reason">Reason (optional)</label
+            ><textarea
+              class="form-control mb-5"
+              id="end-reason"
+              name="reason"
+              maxlength="500"
+            ></textarea>
+            <button type="submit" class="btn btn-warning" disabled>
+              <span class="indicator-label">End publication</span
+              ><span class="indicator-progress">Please wait…</span>
+            </button>
+            <p
+              data-recruitment-feedback
+              role="status"
+              aria-live="polite"
+              tabindex="-1"
+              class="mt-4"
+            ></p>
+          </form>
+        </details>
+      <% } %>
+      <% if (jobLifecycleView.closeUrl) { %>
+        <details class="border rounded p-5">
+          <summary class="fw-bold">Close recruitment</summary>
+          <form
+            method="post"
+            action="<%= jobLifecycleView.closeUrl %>"
+            data-recruitment-action
+            data-confirm="Close recruitment, end any live publication and reject remaining open applications?"
+            class="mt-5"
+          >
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <p class="alert alert-warning">
+              This ends publication and rejects remaining open applications. Filled vacancies are closed
+              through the Hire action instead.
+            </p>
+            <label class="form-label" for="recruitment-close-reason">Reason</label
+            ><select class="form-select mb-5" id="recruitment-close-reason" name="reason" required>
+              <option value="">Choose a reason</option>
+              <% jobLifecycleView.closeReasons.forEach(function(option) { %>
+                <option value="<%= option.value %>"><%= option.label %></option>
+              <% }); %>
+            </select>
+            <label class="form-label" for="recruitment-close-details"
+              >Details (required for Other)</label
+            ><textarea
+              class="form-control mb-5"
+              id="recruitment-close-details"
+              name="reasonDetails"
+              maxlength="500"
+            ></textarea>
+            <button type="submit" class="btn btn-danger" disabled>
+              <span class="indicator-label">Close recruitment</span
+              ><span class="indicator-progress">Please wait…</span>
+            </button>
+            <p
+              data-recruitment-feedback
+              role="status"
+              aria-live="polite"
+              tabindex="-1"
+              class="mt-4"
+            ></p>
+          </form>
+        </details>
+      <% } %>
+      <noscript
+        ><p class="alert alert-warning mt-5">
+          Enable JavaScript to manage publication and recruitment.
+        </p></noscript
+      >
+    </div>
+  </section>
+<% } %>

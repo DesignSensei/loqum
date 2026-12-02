@@ -40,8 +40,9 @@ function sendError(res, error, operation) {
     );
   }
 
-  if (res.headersSent) {
-    return res.destroy();
+  if (res.headersSent || res.destroyed) {
+    if (!res.destroyed) res.destroy();
+    return;
   }
 
   return res.status(statusCode).json({
@@ -413,6 +414,7 @@ exports.viewFacilityPermitDocument = async (req, res) => {
     // ───────── VERIFY RETURNED FILE METADATA ─────────
 
     if (
+      !openedFile ||
       openedFile.visibility !== "private" ||
       openedFile.mimeType !== document.mimeType ||
       openedFile.fileSizeBytes !== document.expectedSize ||
@@ -421,7 +423,7 @@ exports.viewFacilityPermitDocument = async (req, res) => {
       !openedFile.stream ||
       typeof openedFile.stream.pipe !== "function"
     ) {
-      openedFile.stream?.destroy?.();
+      openedFile?.stream?.destroy?.();
 
       throw createControllerError(
         "The stored facility permit document failed integrity checks.",
@@ -479,11 +481,17 @@ exports.viewFacilityPermitDocument = async (req, res) => {
   } catch (error) {
     openedFile?.stream?.destroy?.();
 
-    if (res.headersSent) {
-      if (!res.destroyed) {
-        res.destroy();
-      }
+    if (res.headersSent || res.destroyed) {
+      if (!res.destroyed) res.destroy();
       return;
+    }
+
+    for (const header of [
+      "Content-Type",
+      "Content-Length",
+      "Content-Disposition",
+    ]) {
+      res.removeHeader(header);
     }
 
     return sendError(res, error, "View private facility permit document");

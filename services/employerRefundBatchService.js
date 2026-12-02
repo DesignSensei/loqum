@@ -1,9 +1,11 @@
 // services/employerRefundBatchService.js
+
 const crypto = require("crypto");
 const mongoose = require("mongoose");
 
 const EmployerProfile = require("../models/EmployerProfile");
 const BankAccount = require("../models/BankAccount");
+const { lockPayoutBankAccount } = require("./helpers/payoutBankAccountLock");
 const EmployerRefund = require("../models/EmployerRefund");
 const EmployerRefundBatch = require("../models/EmployerRefundBatch");
 const Shift = require("../models/Shift");
@@ -3526,7 +3528,7 @@ class EmployerRefundBatchService {
   }
 
   static async confirmRefundBankConsent(
-    { batchId, lineId, userId, currentTime = new Date() },
+    { batchId, lineId, userId, bankAccountId = null, currentTime = new Date() },
     options = {}
   ) {
     const normalizedCurrentTime = EmployerRefundBatchService.normalizeCurrentTime(currentTime);
@@ -3583,6 +3585,16 @@ class EmployerRefundBatchService {
       });
 
       EmployerRefundBatchService.assertUsableRefundBankAccount(bankAccount, batch.business);
+
+      if (bankAccountId && !EmployerRefundBatchService.sameId(bankAccount._id, bankAccountId)) {
+        throw EmployerRefundBatchService.createError({
+          message:
+            "Your payout account changed. Review the updated bank details before confirming.",
+          code: "REFUND_CONSENT_BANK_CHANGED",
+          statusCode: 409,
+        });
+      }
+      await lockPayoutBankAccount(bankAccount, session);
 
       const alreadyConfirmed =
         line.bankConsent.status === "confirmed" &&
@@ -3719,6 +3731,7 @@ class EmployerRefundBatchService {
       bankAccount,
       bankId,
       accountNumber: bankDetails.accountNumber,
+      bankCode: bankDetails.bankCode,
     };
   }
 
@@ -3727,6 +3740,7 @@ class EmployerRefundBatchService {
     lineId,
     currentTime = new Date(),
     lockTtlMs = DEFAULT_LOCK_TTL_MS,
+    expectedPreparation = null,
   }) {
     const normalizedCurrentTime = EmployerRefundBatchService.normalizeCurrentTime(currentTime);
 
@@ -3806,7 +3820,36 @@ class EmployerRefundBatchService {
         session,
       });
 
-      EmployerRefundBatchService.assertUsableRefundBankAccount(bankAccount, batch.business);
+      const bankDetails =
+        EmployerRefundBatchService.assertUsableRefundBankAccount(
+          bankAccount,
+          batch.business
+        );
+
+      if (
+        !expectedPreparation ||
+        !EmployerRefundBatchService.sameId(
+          bankAccount._id,
+          expectedPreparation.bankAccountId
+        ) ||
+        bankDetails.accountNumber !== expectedPreparation.accountNumber ||
+        bankDetails.bankCode !== expectedPreparation.bankCode ||
+        batch.countryCode !== expectedPreparation.countryCode ||
+        batch.currency !== expectedPreparation.currency ||
+        String(line.paystackRefund.refundId || "") !==
+          expectedPreparation.refundId ||
+        String(line.bankConsent.confirmedAt || "") !==
+          expectedPreparation.confirmedAt
+      ) {
+        throw EmployerRefundBatchService.createError({
+          message:
+            "Refund or bank consent details changed during preparation. Refresh the record before continuing.",
+          code: "PAYSTACK_RETRY_PREPARATION_STALE",
+          statusCode: 409,
+        });
+      }
+
+      await lockPayoutBankAccount(bankAccount, session);
 
       const processingToken = EmployerRefundBatchService.createProcessingToken();
 
@@ -4090,13 +4133,47 @@ class EmployerRefundBatchService {
       lineId,
       currentTime: normalizedCurrentTime,
       lockTtlMs,
+      expectedPreparation: {
+        bankAccountId: preparation.bankAccount._id,
+        accountNumber: preparation.accountNumber,
+        bankCode: preparation.bankCode,
+        countryCode: preparation.batch.countryCode,
+        currency: preparation.batch.currency,
+        refundId: String(
+          preparation.line.paystackRefund.refundId || ""
+        ),
+        confirmedAt: String(
+          preparation.line.bankConsent.confirmedAt || ""
+        ),
+      },
     });
+
+    if (authorization.completed === true) {
+      return {
+        batch: authorization.batch,
+        line: authorization.line,
+        completed: true,
+        idempotent: true,
+      };
+    }
 
     if (authorization.requiresReconciliation) {
       return EmployerRefundBatchService.reconcilePaystackRetryRefund({
         batchId,
         lineId,
         currentTime: normalizedCurrentTime,
+      });
+    }
+
+    if (
+      authorization.authorized !== true ||
+      !authorization.processingToken
+    ) {
+      throw EmployerRefundBatchService.createError({
+        message:
+          "Refund execution authority is unavailable. Refresh the refund record.",
+        code: "PAYSTACK_RETRY_AUTHORIZATION_REQUIRED",
+        statusCode: 409,
       });
     }
 

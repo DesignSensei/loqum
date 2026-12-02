@@ -533,17 +533,29 @@ var ProfessionalProfile = (function () {
     var file = licenceUploadFile.files && licenceUploadFile.files[0];
 
     if (!file) {
-      showLicenceUploadFeedback("Please select a practising-licence document.", "warning");
+      showLicenceUploadFeedback(
+        "Please select a practising-licence document.",
+        "warning"
+      );
+
       return;
     }
 
     if (file.size === 0) {
-      showLicenceUploadFeedback("The selected document is empty.", "warning");
+      showLicenceUploadFeedback(
+        "The selected document is empty.",
+        "warning"
+      );
+
       return;
     }
 
     if (file.size > licenceUploadMaxBytes) {
-      showLicenceUploadFeedback("The document must not exceed 10 MB.", "warning");
+      showLicenceUploadFeedback(
+        "The document must not exceed 10 MB.",
+        "warning"
+      );
+
       return;
     }
 
@@ -555,33 +567,61 @@ var ProfessionalProfile = (function () {
         "Your session needs refreshing. Please reload this page.",
         "warning"
       );
+
       return;
     }
 
     var formData = new FormData(licenceUploadForm);
+    var requestStarted = false;
+    var confirmedRejection = false;
 
     setLicenceUploadLoading(true);
 
     try {
+      requestStarted = true;
+
       var response = await fetch(licenceUploadForm.action, {
         method: "POST",
         body: formData,
         credentials: "same-origin",
+
         headers: {
           Accept: "application/json",
+          "X-Requested-With": "XMLHttpRequest",
           "CSRF-Token": csrfToken,
         },
       });
 
       var contentType = response.headers.get("content-type") || "";
 
-      var result = contentType.includes("application/json") ? await response.json() : null;
+      if (
+        response.redirected ||
+        !contentType.toLowerCase().includes("application/json")
+      ) {
+        throw new Error("The server returned an unexpected response.");
+      }
 
-      if (!response.ok || !result || result.success !== true) {
+      var result = await response.json();
+
+      if (
+        !result ||
+        typeof result !== "object" ||
+        Array.isArray(result) ||
+        typeof result.success !== "boolean"
+      ) {
+        throw new Error("The licence submission response was invalid.");
+      }
+
+      if (!response.ok || result.success !== true) {
+        confirmedRejection =
+          response.status >= 400 &&
+          response.status < 500 &&
+          result.success === false;
+
         throw new Error(
-          result && typeof result.message === "string" && result.message
+          confirmedRejection && typeof result.message === "string"
             ? result.message
-            : "Unable to submit your licence. Please try again."
+            : "The licence submission could not be confirmed."
         );
       }
 
@@ -590,14 +630,22 @@ var ProfessionalProfile = (function () {
         "success"
       );
 
-      window.location.assign("/professional/profile?tab=verification");
+      window.location.assign(
+        "/professional/profile?tab=verification"
+      );
     } catch (error) {
+      var uncertain = requestStarted && !confirmedRejection;
+
       showLicenceUploadFeedback(
-        error && error.message ? error.message : "Unable to submit your licence. Please try again.",
-        "danger"
+        uncertain
+          ? "Your submission outcome could not be confirmed. Reload this page and check whether a document is awaiting review before uploading again."
+          : error.message || "Unable to submit your licence.",
+        uncertain ? "warning" : "danger"
       );
 
-      setLicenceUploadLoading(false);
+      if (!uncertain) {
+        setLicenceUploadLoading(false);
+      }
     }
   }
 
@@ -633,6 +681,8 @@ var ProfessionalProfile = (function () {
 
     licenceUploadFile.addEventListener("change", clearLicenceUploadFeedback);
     licenceUploadForm.addEventListener("submit", submitLicenceUpload);
+
+    setLicenceUploadLoading(false);
   }
 
   return {

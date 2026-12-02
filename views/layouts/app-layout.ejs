@@ -8,6 +8,8 @@
 
     <!-- No page indexing -->
     <%- include("../partials/meta-noindex") %>
+    <script src="/js/theme-init.js"></script>
+    <link rel="stylesheet" href="/css/loqum-shared.css" />
   </head>
   <!--end::Head-->
 
@@ -23,26 +25,9 @@
     data-kt-app-toolbar-enabled="true"
     class="app-default"
   >
+    <a class="visually-hidden-focusable loqum-skip-link" href="#kt_app_content">Skip to content</a>
     <!--begin::Theme mode setup on page load-->
-    <script>
-      var defaultThemeMode = "light";
-      var themeMode;
-      if (document.documentElement) {
-        if (document.documentElement.hasAttribute("data-bs-theme-mode")) {
-          themeMode = document.documentElement.getAttribute("data-bs-theme-mode");
-        } else {
-          if (localStorage.getItem("data-bs-theme") !== null) {
-            themeMode = localStorage.getItem("data-bs-theme");
-          } else {
-            themeMode = defaultThemeMode;
-          }
-        }
-        if (themeMode === "system") {
-          themeMode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        }
-        document.documentElement.setAttribute("data-bs-theme", themeMode);
-      }
-    </script>
+    
     <!--end::Theme mode setup on page load-->
     <!--begin::App-->
     <div class="d-flex flex-column flex-root app-root" id="kt_app_root">
@@ -104,7 +89,7 @@
                 <!--end::Toolbar-->
                 <!--begin::Content-->
 
-                <div id="kt_app_content" class="app-content flex-column-fluid"><%- body %></div>
+                <div id="kt_app_content" class="app-content flex-column-fluid" role="main" tabindex="-1"><%- body %></div>
 
                 <!--end::Content-->
               </div>
@@ -145,6 +130,7 @@
     <%- typeof scripts !=="undefined" ? scripts : "" %>
     <!--end::Custom Javascript-->
     <!--end::Javascript-->
+    <script src="/js/shared-frontend.js" defer></script>
   </body>
   <!--end::Body-->
 </html>

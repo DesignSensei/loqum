@@ -1,0 +1,343 @@
+<!-- views/employer/billing/refund-recovery.ejs -->
+
+<section class="card card-flush mb-6">
+  <div class="card-header align-items-center">
+    <div class="card-title">
+      <h1 class="fw-bold fs-2 mb-0">
+        Refund History and Recovery
+      </h1>
+    </div>
+
+    <div class="card-toolbar">
+      <a
+        href="<%= recovery.baseUrl %>?page=<%= recovery.pagination.page %>"
+        class="btn btn-light-primary"
+      >
+        Refresh
+      </a>
+    </div>
+  </div>
+
+  <div class="card-body">
+    <p class="text-gray-600 mb-6">
+      Refunds normally complete automatically. If the payment provider
+      requires bank details, the business owner must confirm the
+      payout account for that refund before recovery can continue.
+    </p>
+
+    <% if (recovery.isOwner) { %>
+      <div class="border rounded p-5 mb-5">
+        <h2 class="fw-bold fs-5 mb-4">
+          Current Payout Account
+        </h2>
+
+        <% if (recovery.bank) { %>
+          <div class="row g-5">
+            <div class="col-12 col-md-6">
+              <div class="text-muted fs-7 mb-1">Bank</div>
+
+              <div class="fw-semibold">
+                <%= recovery.bank.bankName %>
+              </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <div class="text-muted fs-7 mb-1">
+                Account Number
+              </div>
+
+              <div class="fw-semibold">
+                <%= recovery.bank.maskedNumber %>
+              </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <div class="text-muted fs-7 mb-1">
+                Account Name
+              </div>
+
+              <div class="fw-semibold text-break">
+                <%= recovery.bank.accountName %>
+              </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <div class="text-muted fs-7 mb-1">
+                Account Status
+              </div>
+
+              <div class="fw-semibold">
+                <%= recovery.bank.status %>
+              </div>
+            </div>
+          </div>
+        <% } else { %>
+          <p class="text-muted mb-0">
+            No payout account has been added.
+          </p>
+        <% } %>
+      </div>
+
+      <a
+        href="/employer/billing#withdrawal-account"
+        class="btn btn-light-primary"
+      >
+        Manage Payout Account
+      </a>
+
+      <% if (!recovery.bank || !recovery.bank.usable) { %>
+        <div class="alert alert-light-warning mt-5 mb-0">
+          A verified bank account with provider details is required
+          before confirming a refund destination.
+        </div>
+      <% } %>
+    <% } else { %>
+      <div class="alert alert-light-info mb-0">
+        Only the business owner can confirm bank details.
+
+        <% if (recovery.isAdmin) { %>
+          Administrators may retry or reconcile an already
+          authorised refund.
+        <% } else { %>
+          Contact the business owner when bank confirmation
+          is required.
+        <% } %>
+      </div>
+    <% } %>
+  </div>
+</section>
+
+<noscript>
+  <div class="alert alert-warning mb-6">
+    JavaScript is required to confirm bank details or recover refunds.
+    You can still inspect the recorded refund history.
+  </div>
+</noscript>
+
+<% if (!recovery.batches.length) { %>
+  <div class="card card-flush mb-6">
+    <div class="card-body text-center py-10">
+      <div class="fw-semibold text-gray-800 mb-2">
+        No Refund Batches
+      </div>
+
+      <div class="text-muted">
+        No refund batches have been recorded yet.
+      </div>
+    </div>
+  </div>
+<% } %>
+
+<% recovery.batches.forEach(function (batch) { %>
+  <section class="card card-flush mb-6">
+    <div class="card-header align-items-center flex-wrap gap-3">
+      <div class="card-title">
+        <div>
+          <h2 class="fw-bold fs-5 mb-1">
+            <%= batch.reference %>
+          </h2>
+
+          <div class="text-muted fs-7">
+            Refund Batch
+          </div>
+        </div>
+      </div>
+
+      <div class="card-toolbar">
+        <div class="text-end">
+          <div class="fw-bold fs-5">
+            <%= batch.amount %>
+          </div>
+
+          <div class="text-muted fs-7">
+            <%= batch.status %>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <% if (recovery.isAdmin) { %>
+        <div class="mb-5">
+          <span class="text-muted">Business:</span>
+
+          <span class="fw-semibold text-break">
+            <%= batch.businessId %>
+          </span>
+        </div>
+      <% } %>
+
+      <% batch.lines.forEach(function (line) { %>
+        <article class="border rounded p-5 mb-5">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-5">
+            <div>
+              <div class="fw-bold fs-5">
+                <%= line.amount %>
+              </div>
+
+              <div class="text-muted fs-7">
+                <%= line.method %>
+              </div>
+            </div>
+
+            <div class="fw-semibold">
+              <%= line.status %>
+            </div>
+          </div>
+
+          <div class="row g-5">
+            <div class="col-12 col-md-4">
+              <div class="text-muted fs-7 mb-1">
+                Provider Status
+              </div>
+
+              <div class="fw-semibold">
+                <%= line.providerStatus %>
+              </div>
+            </div>
+
+            <div class="col-12 col-md-4">
+              <div class="text-muted fs-7 mb-1">
+                Bank Confirmation
+              </div>
+
+              <div class="fw-semibold">
+                <%= line.consentStatus %>
+              </div>
+            </div>
+
+            <div class="col-12 col-md-4">
+              <div class="text-muted fs-7 mb-1">
+                Recovery Status
+              </div>
+
+              <div class="fw-semibold">
+                <%= line.retryStatus %>
+              </div>
+            </div>
+          </div>
+
+          <% if (line.needsOwner) { %>
+            <div class="alert alert-light-warning mt-5 mb-0">
+              The business owner needs to confirm the
+              refund destination.
+            </div>
+          <% } %>
+
+          <% if (line.canConfirm) { %>
+            <div class="separator separator-dashed my-6"></div>
+
+            <form
+              method="post"
+              action="<%= line.consentUrl %>"
+              data-refund-action
+            >
+              <input
+                type="hidden"
+                name="_csrf"
+                value="<%= csrfToken %>"
+              />
+
+              <input
+                type="hidden"
+                name="bankAccountId"
+                value="<%= recovery.bank.id %>"
+              />
+
+              <label class="form-check mb-5">
+                <input
+                  type="checkbox"
+                  class="form-check-input"
+                  name="confirmed"
+                  value="yes"
+                  required
+                />
+
+                <span class="form-check-label">
+                  I authorise this refund to
+                  <%= recovery.bank.accountName %>,
+                  <%= recovery.bank.bankName %>,
+                  account <%= recovery.bank.maskedNumber %>.
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                class="btn btn-primary"
+                disabled
+              >
+                Confirm Refund Bank Details
+              </button>
+
+              <div
+                data-refund-feedback
+                role="status"
+                aria-live="polite"
+              ></div>
+            </form>
+          <% } %>
+
+          <% if (line.canRetry) { %>
+            <div class="separator separator-dashed my-6"></div>
+
+            <form
+              method="post"
+              action="<%= line.retryUrl %>"
+              data-refund-action
+            >
+              <input
+                type="hidden"
+                name="_csrf"
+                value="<%= csrfToken %>"
+              />
+
+              <button
+                type="submit"
+                class="btn btn-light-primary"
+                disabled
+              >
+                Retry or Check Refund
+              </button>
+
+              <div
+                data-refund-feedback
+                role="status"
+                aria-live="polite"
+              ></div>
+            </form>
+          <% } %>
+        </article>
+      <% }); %>
+    </div>
+  </section>
+<% }); %>
+
+<nav
+  class="d-flex flex-wrap justify-content-between align-items-center gap-4"
+  aria-label="Refund history pages"
+>
+  <div class="text-muted fs-7">
+    Page <%= recovery.pagination.page %>
+    of <%= recovery.pagination.pageCount %>
+  </div>
+
+  <div class="d-flex align-items-center gap-3">
+    <% if (recovery.pagination.previous) { %>
+      <a
+        class="btn btn-light"
+        href="<%= recovery.pagination.previous %>"
+      >
+        Previous
+      </a>
+    <% } %>
+
+    <% if (recovery.pagination.next) { %>
+      <a
+        class="btn btn-light"
+        href="<%= recovery.pagination.next %>"
+      >
+        Next
+      </a>
+    <% } %>
+  </div>
+</nav>

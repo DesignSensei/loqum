@@ -1,5 +1,6 @@
 // jobs/index.js
 
+const ShiftCaseDeadlineScheduler = require("./shiftCaseDeadlineScheduler");
 const ShiftLifecycleScheduler = require("./shiftLifecycleScheduler");
 const ShiftSettlementScheduler = require("./shiftSettlementScheduler");
 const WithdrawalReversalScheduler = require("./withdrawalReversalScheduler");
@@ -7,6 +8,8 @@ const EmployerRefundBatchScheduler = require("./employerRefundBatchScheduler");
 const ProviderEventRetryScheduler = require("./providerEventRetryScheduler");
 const SubscriptionLifecycleScheduler = require("./subscriptionLifecycleScheduler");
 const FacilityPermitActivationScheduler = require("./facilityPermitActivationScheduler");
+
+const JobPublicationExpiryScheduler = require("./jobPublicationExpiryScheduler");
 
 const logger = require("../utils/logger");
 
@@ -36,6 +39,7 @@ const logger = require("../utils/logger");
  */
 
 const backgroundSchedulers = [
+  ShiftCaseDeadlineScheduler,
   ShiftLifecycleScheduler,
   ShiftSettlementScheduler,
   WithdrawalReversalScheduler,
@@ -43,6 +47,7 @@ const backgroundSchedulers = [
   ProviderEventRetryScheduler,
   SubscriptionLifecycleScheduler,
   FacilityPermitActivationScheduler,
+  JobPublicationExpiryScheduler,
 ];
 
 /* ─────────────────────────────── START BACKGROUND JOBS ─────────────────────────────── */
@@ -51,6 +56,14 @@ exports.startBackgroundJobs = function startBackgroundJobs() {
   logger.info("Background jobs starting.");
 
   try {
+    ShiftCaseDeadlineScheduler.start({
+      intervalMinutes: 5,
+      claimEmployerReviewLimit: 100,
+      disputeProfessionalResponseLimit: 100,
+      overtimeEmployerResponseLimit: 100,
+      runImmediately: false,
+    });
+
     ShiftLifecycleScheduler.start({
       intervalMinutes: 5,
       limit: 100,
@@ -122,6 +135,12 @@ exports.startBackgroundJobs = function startBackgroundJobs() {
       intervalMinutes: 5,
       limit: 100,
       leaseTtlMs: 15 * 60 * 1000,
+      runImmediately: false,
+    });
+
+    JobPublicationExpiryScheduler.start({
+      intervalMinutes: 5,
+      limit: 100,
       runImmediately: false,
     });
 

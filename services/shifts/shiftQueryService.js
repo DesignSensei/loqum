@@ -18,6 +18,7 @@ const EmployerMember = require("../../models/EmployerMember");
 const ProfessionalProfile = require("../../models/ProfessionalProfile");
 const ShiftApplication = require("../../models/ShiftApplication");
 const ShiftApplicationService = require("../shiftApplicationService");
+const ProfessionalVerificationService = require("../professionalVerificationService");
 const {
   ACTIVE_APPLICATION_STATUSES,
   ACTIVE_OCCURRENCE_STATUSES,
@@ -44,7 +45,19 @@ const PROFESSIONAL_PROFILE_FIELDS = [
   "accountStatus",
   "marketplaceStatus",
   "licenceVerificationStatus",
-  "identityVerificationStatus",
+  "licenceValidityType",
+  "licenceLicensingYear",
+  "licenceExpiryDate",
+  "upcomingLicence.validFrom",
+  "upcomingLicence.evidenceValidFrom",
+  "upcomingLicence.expiryDate",
+  "upcomingLicence.validityType",
+  "upcomingLicence.licensingYear",
+  "upcomingLicence.reviewId",
+  "upcomingLicence.verifiedBy",
+  "upcomingLicence.verifiedAt",
+  "upcomingLicence.lastCheckedAt",
+  "upcomingLicence.nameOnRecord",
   "professionalApprovalStatus",
 ];
 
@@ -1264,21 +1277,17 @@ class ShiftQueryService {
         // Existing frontend fields represent the applied BASE rate.
         platformFeeRate: rateSnapshots.basePlatformFeeRate,
 
-        platformFeePercent: Number(
-          (rateSnapshots.basePlatformFeeRate * 100).toFixed(2)
-        ),
+        platformFeePercent: Number((rateSnapshots.basePlatformFeeRate * 100).toFixed(2)),
 
         platformFeeLabel: `${(rateSnapshots.basePlatformFeeRate * 100).toFixed(2)}%`,
 
-        standardBasePlatformFeeRate:
-          rateSnapshots.standardBasePlatformFeeRate,
+        standardBasePlatformFeeRate: rateSnapshots.standardBasePlatformFeeRate,
 
         basePlatformFeeRate: rateSnapshots.basePlatformFeeRate,
 
         overtimePlatformFeeRate: rateSnapshots.overtimePlatformFeeRate,
 
-        basePlatformFeeBenefitSource:
-          rateSnapshots.basePlatformFeeBenefitSource,
+        basePlatformFeeBenefitSource: rateSnapshots.basePlatformFeeBenefitSource,
 
         cancellationPolicy: {
           ...cancellationPolicy,
@@ -2112,7 +2121,9 @@ class ShiftQueryService {
 
     if (page > 1) params.set("page", String(page));
 
-    return `/professional/shifts/my${params.size ? `?${params}` : ""}`;
+    const baseUrl = ShiftViewService.getProfessionalMyShiftsUrl();
+
+    return params.size ? baseUrl + "?" + params.toString() : baseUrl;
   }
 
   static buildProfessionalPagination({ totalItems, page, buildUrl }) {
@@ -2238,6 +2249,8 @@ class ShiftQueryService {
       shiftId: this.professionalId(occurrence.shift),
 
       assignedToProfessional: true,
+      activeClaim: this.professionalId(occurrence.activeClaim),
+      activeDispute: this.professionalId(occurrence.activeDispute),
 
       ...this.pickProfessionalFields(occurrence, [
         "referenceCode",
@@ -2268,6 +2281,7 @@ class ShiftQueryService {
         "cancellationCode",
         "cancellationReason",
         "cancelledAt",
+        "challengeableSettlementComponents",
         "challengeWindowOpenedAt",
         "challengeDeadlineAt",
         "challengeWindowClosedAt",
@@ -2515,12 +2529,25 @@ class ShiftQueryService {
       };
     }
 
-    if (professional.identityVerificationStatus !== "verified") {
+    const validity =
+      ProfessionalVerificationService.getLicenceValidityState(professional);
+
+    if (validity.current !== true) {
       return {
-        code: "PROFESSIONAL_IDENTITY_NOT_VERIFIED",
-        message: "Your identity documentary review is not yet verified.",
+        code: validity.expired
+          ? "PROFESSIONAL_LICENCE_EXPIRED"
+          : "PROFESSIONAL_LICENCE_VALIDITY_UNCONFIRMED",
+
+        message: validity.expired
+          ? "Renew your practising licence before applying for shifts. The renewal grace period does not authorise clinical work."
+          : "Your current practising licence validity could not be confirmed.",
       };
     }
+
+    // This is advisory presentation, not final eligibility approval.
+    // Application middleware and transactional services remain responsible
+    // for trusted NIN evidence, legal-name consistency and professional
+    // approval validation.
 
     return null;
   }

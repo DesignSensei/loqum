@@ -1,5 +1,7 @@
 // utils/routeHelper.js
 
+const { getJobIntentReturnUrl } = require("./jobIntent");
+
 exports.normalizeRole = (role) => {
   const roleMap = {
     admin: "admin",
@@ -33,7 +35,7 @@ exports.getOnboardingRoute = (role) => {
   return routes[normalizedRole] || "/login";
 };
 
-exports.getPostAuthRedirect = (user) => {
+exports.getPostAuthRedirect = (user, req = null) => {
   if (!user) {
     return "/login";
   }
@@ -46,7 +48,7 @@ exports.getPostAuthRedirect = (user) => {
     return exports.getOnboardingRoute(user.role);
   }
 
-  return exports.getHomeRoute(user.role);
+  return getJobIntentReturnUrl(req, user) || exports.getHomeRoute(user.role);
 };
 
 exports.userHasRole = (userRole, allowedRoles = []) => {

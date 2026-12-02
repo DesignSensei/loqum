@@ -9,6 +9,10 @@ const EmployerProfile = require("../models/EmployerProfile");
 const User = require("../models/User");
 const PlatformSettings = require("../models/PlatformSettings");
 
+const {
+  assertCanAdministerBusiness,
+} = require("./helpers/employerAdministrationHelper");
+
 function createBranchError(message, statusCode = 400) {
   const error = new Error(message);
   error.name = "BranchServiceError";
@@ -311,61 +315,17 @@ class BranchService {
   // Every branch mutation requires an active verified employer actor
   // with current business-wide authority. A branch manager alone
   // cannot create, edit or manage branches.
-  static async assertCanManageBranches({ businessId, actorUserId, session = null }) {
-    if (!mongoose.isValidObjectId(businessId)) {
-      throw createBranchError("Valid employer business ID is required.");
-    }
-
-    if (!mongoose.isValidObjectId(actorUserId)) {
-      throw createBranchError(
-        "Authenticated employer user ID is required to manage branches.",
-        401
-      );
-    }
-
-    const actor = await User.findOne({
-      _id: actorUserId,
-      role: "employer",
-      accountStatus: "active",
-      isVerified: true,
-    })
-      .select("_id")
-      .session(session)
-      .lean();
-
-    const business = await EmployerProfile.findById(businessId)
-      .select("_id user accountStatus")
-      .session(session)
-      .lean();
-
-    if (!actor || !business || business.accountStatus !== "active") {
-      throw createBranchError(
-        "An active employer business and verified employer account are required.",
-        403
-      );
-    }
-
-    if (String(business.user) === String(actor._id)) {
-      return;
-    }
-
-    const adminMember = await EmployerMember.findOne({
-      user: actor._id,
-      business: business._id,
-      role: "admin",
-      accountStatus: "active",
-      isCurrent: true,
-    })
-      .select("_id")
-      .session(session)
-      .lean();
-
-    if (!adminMember) {
-      throw createBranchError(
-        "Only the business owner or an active business administrator can manage branches.",
-        403
-      );
-    }
+  static async assertCanManageBranches({
+    businessId,
+    actorUserId,
+    session = null,
+  }) {
+    await assertCanAdministerBusiness({
+      businessId,
+      actorUserId,
+      session,
+      createError: createBranchError,
+    });
   }
 
   static async assertCanManageBranchManagers(options) {

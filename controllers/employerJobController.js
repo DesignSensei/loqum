@@ -10,6 +10,7 @@ const JobViewService = require("../services/jobs/jobViewService");
 const JobPublicationReviewService = require("../services/jobs/jobPublicationReviewService");
 
 const logger = require("../utils/logger");
+const EmployerRecruitmentViewService = require("../services/employerRecruitmentViewService");
 
 const EMPLOYER_JOBS_VIEW = "employer/jobs/index";
 const EMPLOYER_JOB_CREATE_VIEW = "employer/jobs/new";
@@ -204,6 +205,8 @@ exports.getJob = async (req, res, next) => {
 
       csrfToken: req.csrfToken(),
       jobView,
+      jobLifecycleView: EmployerRecruitmentViewService.buildJobLifecycleView(jobView, currentTime),
+      scripts: '<script src="/js/employer/recruitment.js" defer></script>',
     });
   } catch (error) {
     logger.error("Employer Job detail page error:", error);

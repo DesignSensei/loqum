@@ -153,7 +153,7 @@ var AdminProfessionalVerifications = (function () {
   function setBadge(element, status, label) {
     if (!element) return;
 
-    var normalized = clean(status || "pending").toLowerCase();
+    var normalized = clean(status).toLowerCase() || "not_recorded";
 
     element.className = "badge " + badgeClass(normalized);
     element.textContent = label || formatStatus(normalized);
@@ -236,6 +236,36 @@ var AdminProfessionalVerifications = (function () {
 
   function errorMessage(error, fallback) {
     return error?.response?.data?.message || error?.message || fallback;
+  }
+
+  function requiresFreshVerificationRecord(error) {
+    var status = error?.response?.status;
+    var data = error?.response?.data;
+
+    return (
+      !Number.isInteger(status) ||
+      status < 400 ||
+      status >= 500 ||
+      status === 409 ||
+      data?.success !== false
+    );
+  }
+
+  function verificationMutationMessage(error, fallback) {
+    if (requiresFreshVerificationRecord(error)) {
+      return "The operation could not be confirmed. Refresh the record and review its current status before retrying.";
+    }
+
+    var message = error?.response?.data?.message;
+
+    return typeof message === "string" && message.trim()
+      ? message.trim()
+      : fallback;
+  }
+
+  function validReviewToken(value) {
+    return typeof value === "string" &&
+      /^[a-f0-9]{64}$/.test(value);
   }
 
   function notify(message, icon) {
@@ -538,7 +568,7 @@ var AdminProfessionalVerifications = (function () {
     element.setAttribute("tabindex", "-1");
   }
 
-  function configureDocumentLink(element, profileId, kind, available) {
+  function configureDocumentLink(element, profileId, kind, available, reviewToken) {
     disableDocumentLink(element);
 
     if (!available || !element) return;
@@ -546,6 +576,12 @@ var AdminProfessionalVerifications = (function () {
     var url = professionalUrl(profileId, "/licence/document?document=" + encodeURIComponent(kind));
 
     if (!url) return;
+
+    if (kind === "pending") {
+      if (!validReviewToken(reviewToken)) return;
+
+      url += "&reviewToken=" + encodeURIComponent(reviewToken);
+    }
 
     element.href = url;
     element.classList.remove("disabled");
@@ -621,7 +657,8 @@ var AdminProfessionalVerifications = (function () {
       elements.pendingLink,
       id,
       "pending",
-      licence.pendingDocumentAvailable === true
+      licence.pendingDocumentAvailable === true,
+      licence.pendingDocumentReviewToken
     );
 
     configureDocumentLink(elements.currentLink, id, "current", licence.documentAvailable === true);
@@ -852,7 +889,9 @@ var AdminProfessionalVerifications = (function () {
     var licence = data.licenceVerification || {};
     var approvalStatus = clean(data.professionalApproval?.status);
 
-    var hasPendingDocument = licence.pendingDocumentAvailable === true;
+    var hasPendingDocument =
+      licence.pendingDocumentAvailable === true &&
+      validReviewToken(licence.pendingDocumentReviewToken);
     var licenceVerifiedDecision = elements.licenceDecision?.value === "verified";
     var validityType = elements.validityType?.value;
     var councilChecked = elements.councilReviewed?.checked === true;
@@ -1036,6 +1075,16 @@ var AdminProfessionalVerifications = (function () {
 
     try {
       payload = getLicenceReviewPayload();
+
+      var reviewToken = data.licenceVerification?.pendingDocumentReviewToken;
+
+      if (!validReviewToken(reviewToken)) {
+        throw new Error(
+          "Refresh the professional record before reviewing its licence."
+        );
+      }
+
+      payload.expectedLicenceReviewToken = reviewToken;
     } catch (error) {
       await notify(error.message, "warning");
       return;
@@ -1047,7 +1096,12 @@ var AdminProfessionalVerifications = (function () {
       payload.decision === "rejected"
     );
 
-    if (!confirmation.isConfirmed || state.actionPending || state.selectedId !== profileId) {
+    if (
+      !confirmation.isConfirmed ||
+      state.actionPending ||
+      state.selectedId !== profileId ||
+      state.selected !== data
+    ) {
       return;
     }
 
@@ -1060,7 +1114,20 @@ var AdminProfessionalVerifications = (function () {
       await Promise.all([loadQueue(), loadSummary()]);
       showFeedback("Practising-licence review saved successfully.", "success");
     } catch (error) {
-      await notify(errorMessage(error, "Unable to save licence review."), "error");
+      var message = verificationMutationMessage(
+        error,
+        "Unable to save licence review."
+      );
+
+      if (requiresFreshVerificationRecord(error)) {
+        clearSelection();
+        showFeedback(message, "warning");
+      }
+
+      await notify(
+        message,
+        requiresFreshVerificationRecord(error) ? "warning" : "error"
+      );
     } finally {
       setActionPending(false);
     }
@@ -1104,7 +1171,12 @@ var AdminProfessionalVerifications = (function () {
       decision === "rejected"
     );
 
-    if (!confirmation.isConfirmed || state.actionPending || state.selectedId !== profileId) {
+    if (
+      !confirmation.isConfirmed ||
+      state.actionPending ||
+      state.selectedId !== profileId ||
+      state.selected !== data
+    ) {
       return;
     }
 
@@ -1120,7 +1192,20 @@ var AdminProfessionalVerifications = (function () {
       await Promise.all([loadQueue(), loadSummary()]);
       showFeedback("Professional approval decision saved successfully.", "success");
     } catch (error) {
-      await notify(errorMessage(error, "Unable to save final approval."), "error");
+      var message = verificationMutationMessage(
+        error,
+        "Unable to save final approval."
+      );
+
+      if (requiresFreshVerificationRecord(error)) {
+        clearSelection();
+        showFeedback(message, "warning");
+      }
+
+      await notify(
+        message,
+        requiresFreshVerificationRecord(error) ? "warning" : "error"
+      );
     } finally {
       setActionPending(false);
     }
@@ -1218,6 +1303,14 @@ var AdminProfessionalVerifications = (function () {
       clearSelection();
       updatePagination();
       loadQueue();
+
+      var focusedProfile = new URLSearchParams(
+        window.location.search
+      ).get("professional");
+
+      if (validObjectId(focusedProfile)) {
+        selectProfessional(focusedProfile);
+      }
     },
   };
 })();

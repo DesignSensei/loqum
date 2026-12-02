@@ -11,6 +11,19 @@ const EmployerProfile = require("../models/EmployerProfile");
 const EmailService = require("./emailService");
 const logger = require("../utils/logger");
 
+const {
+  assertCanAdministerBusiness,
+} = require("./helpers/employerAdministrationHelper");
+
+function createInviteServiceError(message, statusCode = 400) {
+  const error = new Error(message);
+
+  error.name = "InviteServiceError";
+  error.statusCode = statusCode;
+
+  return error;
+}
+
 class InviteService {
   static allowedRoles = ["admin", "branch_manager", "branch_staff"];
 
@@ -34,7 +47,7 @@ class InviteService {
 
   static validateRole(role) {
     if (!InviteService.allowedRoles.includes(role)) {
-      throw new Error("Invalid invite role selected.");
+      throw createInviteServiceError("Invalid invite role selected.", 400);
     }
   }
 
@@ -61,10 +74,6 @@ class InviteService {
 
   static formatInviteText(value) {
     const cleanValue = String(value || "");
-
-    if (cleanValue === "revoked") {
-      return "Deleted";
-    }
 
     return cleanValue.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
   }
@@ -125,11 +134,11 @@ class InviteService {
     if (!user) return null;
 
     if (user.role !== "employer") {
-      throw new Error("This user account cannot accept employer team invites.");
+      throw createInviteServiceError("This user account cannot accept employer team invites.", 403);
     }
 
     if (user.accountStatus !== "active") {
-      throw new Error("This account cannot accept team invites while restricted or inactive.");
+      throw createInviteServiceError("This account cannot accept team invites while restricted or inactive.", 403);
     }
 
     /*
@@ -149,7 +158,7 @@ class InviteService {
     const existingMember = await memberQuery;
 
     if (existingMember && !InviteService.idsMatch(existingMember.business, businessId)) {
-      throw new Error("This user already belongs to another business.");
+      throw createInviteServiceError("This user already belongs to another business.", 409);
     }
 
     /*
@@ -168,9 +177,7 @@ class InviteService {
     const ownedBusiness = await ownedBusinessQuery;
 
     if (ownedBusiness && !InviteService.idsMatch(ownedBusiness._id, businessId)) {
-      throw new Error(
-        "This user owns another employer business and cannot join a different business through a team invite."
-      );
+      throw createInviteServiceError("This user owns another employer business and cannot join a different business through a team invite.", 409);
     }
 
     /*
@@ -198,9 +205,7 @@ class InviteService {
       const previousMembership = await previousMembershipQuery;
 
       if (!previousMembership) {
-        throw new Error(
-          "This user is linked to another employer business without a confirmed removed membership."
-        );
+        throw createInviteServiceError("This user is linked to another employer business without a confirmed removed membership.", 409);
       }
     }
 
@@ -236,14 +241,14 @@ class InviteService {
     if (!member) return;
 
     if (member.role === "admin") {
-      throw new Error("This user already has business-wide access.");
+      throw createInviteServiceError("This user already has business-wide access.", 409);
     }
 
     if (
       !InviteService.isAdminRole(role) &&
       InviteService.userIsAssignedToBranch(member, branchId)
     ) {
-      throw new Error("This user is already assigned to this branch.");
+      throw createInviteServiceError("This user is already assigned to this branch.", 409);
     }
   }
 
@@ -277,7 +282,7 @@ class InviteService {
     );
 
     if (!replacement) {
-      throw new Error("This invitation has changed or is no longer editable. Please reload.");
+      throw createInviteServiceError("This invitation has changed or is no longer editable. Please reload.", 409);
     }
 
     return replacement;
@@ -404,12 +409,22 @@ class InviteService {
   // ───────────────────── SEND / RESEND INVITE ─────────────────────
 
   static async sendInvite({ businessId, branchId, role, email, invitedBy }) {
+    await assertCanAdministerBusiness({
+      businessId,
+      actorUserId: invitedBy,
+      createError: createInviteServiceError,
+    });
+
     InviteService.validateRole(role);
 
     const normalizedEmail = InviteService.normalizeEmail(email);
 
-    if (!normalizedEmail || normalizedEmail.endsWith("@closed.loqum.invalid")) {
-      throw new Error("A valid invitation email is required.");
+    if (
+      typeof email !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+      normalizedEmail.endsWith("@closed.loqum.invalid")
+    ) {
+      throw createInviteServiceError("A valid invitation email is required.", 400);
     }
 
     const business = await EmployerProfile.findOne({
@@ -418,14 +433,21 @@ class InviteService {
     }).select("businessName");
 
     if (!business) {
-      throw new Error("Business profile not found.");
+      throw createInviteServiceError("Business profile not found.", 404);
     }
 
     let branch = null;
 
     if (InviteService.requiresBranch(role)) {
       if (!branchId) {
-        throw new Error("Branch is required for branch managers and branch staff.");
+        throw createInviteServiceError(
+          "Branch is required for branch managers and branch staff.",
+          400
+        );
+      }
+
+      if (!mongoose.isValidObjectId(branchId)) {
+        throw createInviteServiceError("Invalid branch ID.", 400);
       }
 
       branch = await Branch.findOne({
@@ -434,7 +456,7 @@ class InviteService {
       });
 
       if (!branch) {
-        throw new Error("Branch not found.");
+        throw createInviteServiceError("Branch not found.", 404);
       }
     }
 
@@ -506,7 +528,7 @@ class InviteService {
       await invite.save();
     } catch (error) {
       if (error?.code === 11000) {
-        throw new Error("This email already has an invitation for this business. Please retry.");
+        throw createInviteServiceError("This email already has an invitation for this business. Please retry.", 409);
       }
 
       throw error;
@@ -636,7 +658,7 @@ class InviteService {
     );
 
     if (!updated) {
-      throw new Error("This invitation has already changed or is no longer revocable.");
+      throw createInviteServiceError("This invitation has already changed or is no longer revocable.", 409);
     }
 
     return updated;
@@ -1089,13 +1111,21 @@ class InviteService {
   // ───────────────────── MANAGE EXISTING INVITES ─────────────────────
 
   static async getInviteForBusiness({ inviteId, businessId }) {
+    if (!mongoose.isValidObjectId(inviteId)) {
+      throw createInviteServiceError("Invalid invite ID.", 400);
+    }
+
+    if (!mongoose.isValidObjectId(businessId)) {
+      throw createInviteServiceError("Invalid employer business ID.", 400);
+    }
+
     const invite = await Invite.findOne({
       _id: inviteId,
       business: businessId,
     });
 
     if (!invite) {
-      throw new Error("Invite not found.");
+      throw createInviteServiceError("Invite not found.", 404);
     }
 
     return invite;
@@ -1103,18 +1133,28 @@ class InviteService {
 
   // ───────────────────── RESEND EXISTING INVITE ─────────────────────
 
-  static async resendInvite({ inviteId, businessId }) {
+  static async resendInvite({
+    inviteId,
+    businessId,
+    actorUserId,
+  }) {
+    await assertCanAdministerBusiness({
+      businessId,
+      actorUserId,
+      createError: createInviteServiceError,
+    });
+
     const invite = await InviteService.getInviteForBusiness({
       inviteId,
       businessId,
     });
 
     if (invite.status === "accepted") {
-      throw new Error("Accepted invites cannot be resent.");
+      throw createInviteServiceError("Accepted invites cannot be resent.", 409);
     }
 
     if (invite.status === "revoked") {
-      throw new Error("Deleted invites cannot be resent. Please create a new invite.");
+      throw createInviteServiceError("Revoked invites cannot be resent. Please create a new invite.", 409);
     }
 
     InviteService.validateRole(invite.role);
@@ -1125,7 +1165,7 @@ class InviteService {
     }).select("businessName");
 
     if (!business) {
-      throw new Error("Business profile not found.");
+      throw createInviteServiceError("Business profile not found.", 404);
     }
 
     let branch = null;
@@ -1137,7 +1177,7 @@ class InviteService {
       });
 
       if (!branch) {
-        throw new Error("Branch not found.");
+        throw createInviteServiceError("Branch not found.", 404);
       }
     }
 
@@ -1166,7 +1206,7 @@ class InviteService {
     });
 
     if (duplicatePendingInvite) {
-      throw new Error("This email already has a pending invite for this business.");
+      throw createInviteServiceError("This email already has a pending invite for this business.", 409);
     }
 
     const updatedInvite = await InviteService.rotateInviteIfUnchanged({
@@ -1193,6 +1233,12 @@ class InviteService {
   // ───────────────────── EDIT AND RESEND INVITE ─────────────────────
 
   static async updateInviteAndResend({ inviteId, businessId, email, role, branchId, invitedBy }) {
+    await assertCanAdministerBusiness({
+      businessId,
+      actorUserId: invitedBy,
+      createError: createInviteServiceError,
+    });
+
     InviteService.validateRole(role);
 
     const invite = await InviteService.getInviteForBusiness({
@@ -1201,17 +1247,21 @@ class InviteService {
     });
 
     if (invite.status === "accepted") {
-      throw new Error("Accepted invites cannot be edited.");
+      throw createInviteServiceError("Accepted invites cannot be edited.", 409);
     }
 
     if (invite.status === "revoked") {
-      throw new Error("Deleted invites cannot be edited. Please create a new invite.");
+      throw createInviteServiceError("Revoked invites cannot be edited. Please create a new invite.", 409);
     }
 
     const normalizedEmail = InviteService.normalizeEmail(email);
 
-    if (!normalizedEmail || normalizedEmail.endsWith("@closed.loqum.invalid")) {
-      throw new Error("A valid invitation email is required.");
+    if (
+      typeof email !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+      normalizedEmail.endsWith("@closed.loqum.invalid")
+    ) {
+      throw createInviteServiceError("A valid invitation email is required.", 400);
     }
 
     const business = await EmployerProfile.findOne({
@@ -1220,14 +1270,21 @@ class InviteService {
     }).select("businessName");
 
     if (!business) {
-      throw new Error("Business profile not found.");
+      throw createInviteServiceError("Business profile not found.", 404);
     }
 
     let branch = null;
 
     if (InviteService.requiresBranch(role)) {
       if (!branchId) {
-        throw new Error("Branch is required for branch managers and branch staff.");
+        throw createInviteServiceError(
+          "Branch is required for branch managers and branch staff.",
+          400
+        );
+      }
+
+      if (!mongoose.isValidObjectId(branchId)) {
+        throw createInviteServiceError("Invalid branch ID.", 400);
       }
 
       branch = await Branch.findOne({
@@ -1236,7 +1293,7 @@ class InviteService {
       });
 
       if (!branch) {
-        throw new Error("Branch not found.");
+        throw createInviteServiceError("Branch not found.", 404);
       }
     }
 
@@ -1248,7 +1305,7 @@ class InviteService {
     });
 
     if (duplicatePendingInvite) {
-      throw new Error("This email already has a pending invite for this business.");
+      throw createInviteServiceError("This email already has a pending invite for this business.", 409);
     }
 
     const existingUser = await User.findOne({
@@ -1327,18 +1384,28 @@ class InviteService {
     return { invitationsRevoked: result.modifiedCount };
   }
 
-  static async revokeInvite({ inviteId, businessId }) {
+  static async revokeInvite({
+    inviteId,
+    businessId,
+    actorUserId,
+  }) {
+    await assertCanAdministerBusiness({
+      businessId,
+      actorUserId,
+      createError: createInviteServiceError,
+    });
+
     const invite = await InviteService.getInviteForBusiness({
       inviteId,
       businessId,
     });
 
     if (invite.status === "accepted") {
-      throw new Error("Cannot delete an already accepted invite.");
+      throw createInviteServiceError("Cannot revoke an already accepted invite.", 409);
     }
 
     if (invite.status === "revoked") {
-      throw new Error("This invite has already been deleted.");
+      throw createInviteServiceError("This invite has already been revoked.", 409);
     }
 
     const revokedInvite = await InviteService.markInviteRevoked(invite);
@@ -1360,17 +1427,12 @@ class InviteService {
       "pending",
       "accepted",
       "expired",
-      "deleted",
       "revoked",
       "all",
     ];
 
     if (!allowedStatuses.includes(normalizedStatus)) {
       return "active";
-    }
-
-    if (normalizedStatus === "revoked") {
-      return "deleted";
     }
 
     return normalizedStatus;
@@ -1393,7 +1455,7 @@ class InviteService {
       { key: "pending", label: "Pending" },
       { key: "accepted", label: "Accepted" },
       { key: "expired", label: "Expired" },
-      { key: "deleted", label: "Deleted" },
+      { key: "revoked", label: "Revoked" },
       { key: "all", label: "All" },
     ];
 
@@ -1420,13 +1482,7 @@ class InviteService {
   }
 
   static getInviteQueryStatus(status) {
-    const normalizedStatus = InviteService.normalizeInviteStatus(status);
-
-    if (normalizedStatus === "deleted") {
-      return "revoked";
-    }
-
-    return normalizedStatus;
+    return InviteService.normalizeInviteStatus(status);
   }
 
   static async countBusinessInvites({ businessId, status }) {
@@ -1464,7 +1520,7 @@ class InviteService {
       query.status = "accepted";
     } else if (normalizedStatus === "expired") {
       query.status = "expired";
-    } else if (normalizedStatus === "deleted") {
+    } else if (normalizedStatus === "revoked") {
       query.status = "revoked";
     } else if (normalizedStatus === "all") {
       // Show every status.
@@ -1511,8 +1567,8 @@ class InviteService {
       return "Active invites will appear here.";
     }
 
-    if (activeStatus === "deleted") {
-      return "Deleted invites will appear here.";
+    if (activeStatus === "revoked") {
+      return "Revoked invites will appear here.";
     }
 
     if (activeStatus === "all") {

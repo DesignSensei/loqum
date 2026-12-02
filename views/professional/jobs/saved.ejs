@@ -1,0 +1,46 @@
+<!-- views/professional/jobs/saved.ejs -->
+
+<div class="d-flex flex-wrap justify-content-between gap-4 mb-6">
+  <h1>Saved jobs</h1>
+  <a class="btn btn-primary" href="/professional/jobs">Browse jobs</a>
+</div>
+<% if (!savedJobsView.hasSavedJobs) { %>
+  <section class="card card-body">
+    <h2><%= savedJobsView.emptyState.title %></h2>
+    <p><%= savedJobsView.emptyState.message %></p>
+  </section>
+<% } %>
+<div class="row g-5">
+  <% savedJobsView.savedJobs.forEach(function(item) { %>
+    <div class="col-md-6">
+      <article class="card h-100">
+        <div class="card-body">
+          <h2 class="fs-4"><%= item.listing ? item.listing.roleTitle : 'Saved vacancy' %></h2>
+          <p><%= item.listing ? item.listing.businessName : '' %></p>
+          <span class="badge <%= item.availabilityBadgeClass %>"><%= item.availabilityLabel %></span>
+          <p class="text-muted mt-3">Saved <%= item.savedAtDisplay %></p>
+          <% if (item.detailsUrl) { %>
+            <a class="btn btn-light-primary mb-4" href="/professional/jobs/<%= item.listing.publicationId %>">
+              View vacancy
+            </a>
+          <% } else { %>
+            <p>This vacancy is unavailable. You can keep the bookmark for a future publication.</p>
+          <% } %>
+          <form data-job-action method="post" data-method="DELETE" action="<%= item.unsaveUrl %>">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+            <button class="btn btn-light-danger" type="submit">
+              <span class="indicator-label">Remove saved job</span>
+              <span class="indicator-progress">
+                Please wait…
+                <span class="spinner-border spinner-border-sm align-middle ms-2"></span>
+              </span>
+            </button>
+            <p data-feedback role="status" aria-live="polite" class="mt-3"></p>
+          </form>
+        </div>
+      </article>
+    </div>
+  <% }); %>
+</div>
+<%- include('../../jobs/pagination', {pagination:savedJobsView.pagination}) %>
+<script src="/js/professional/jobs.js" defer></script>

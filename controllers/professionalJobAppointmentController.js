@@ -6,6 +6,8 @@ const JobAppointmentQueryService = require("../services/jobs/appointments/jobApp
 
 const JobAppointmentViewService = require("../services/jobs/appointments/jobAppointmentViewService");
 
+const { createServiceError } = require("../services/helpers/serviceErrorHelper");
+
 const logger = require("../utils/logger");
 
 const PROFESSIONAL_APPOINTMENTS_VIEW = "professional/job-appointments/index";
@@ -16,7 +18,7 @@ const PROFESSIONAL_APPOINTMENTS_URL = "/professional/job-appointments";
 
 const PROFESSIONAL_APPLICATIONS_URL = "/professional/job-applications";
 
-const MARKETPLACE_JOBS_URL = "/jobs";
+const PROFESSIONAL_JOBS_URL = "/professional/jobs";
 
 /* ─────────────────────────────── HELPERS ─────────────────────────────── */
 
@@ -29,45 +31,47 @@ function setNoStoreHeaders(res) {
 }
 
 function isOperationalServiceError(error) {
-  return ["AppointmentServiceError"].includes(error?.name);
+  return [
+    "AppointmentServiceError",
+    "ProfessionalJobAppointmentControllerError",
+  ].includes(error?.name);
 }
 
-function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
-  const isOperationalError = isOperationalServiceError(error);
-
-  const candidateStatusCode = Number(error?.statusCode);
+function handleJsonError({
+  res,
+  error,
+  logContext,
+  fallbackMessage,
+  fallbackCode,
+}) {
+  const operational = isOperationalServiceError(error);
+  const requestedStatus = Number(error?.statusCode);
 
   const statusCode =
-    isOperationalError &&
-    Number.isInteger(candidateStatusCode) &&
-    candidateStatusCode >= 400 &&
-    candidateStatusCode <= 599
-      ? candidateStatusCode
-      : isOperationalError
-        ? 400
-        : 500;
+    operational &&
+    Number.isInteger(requestedStatus) &&
+    requestedStatus >= 400 &&
+    requestedStatus <= 599
+      ? requestedStatus
+      : 500;
+
+  const expose = operational && statusCode < 500;
 
   if (statusCode >= 500) {
     logger.error(`${logContext}:`, error);
   } else {
-    logger.warn(`${logContext} rejected: ` + `${error.code || "UNKNOWN"} - ` + error.message);
-  }
-
-  const response = {
-    success: false,
-
-    message: isOperationalError ? error.message : fallbackMessage,
-
-    code: isOperationalError ? error.code : fallbackCode,
-  };
-
-  if (isOperationalError && error.details && typeof error.details === "object") {
-    response.details = error.details;
+    logger.warn(
+      `${logContext} rejected: ${error.code || "UNKNOWN"}`
+    );
   }
 
   setNoStoreHeaders(res);
 
-  return res.status(statusCode).json(response);
+  return res.status(statusCode).json({
+    success: false,
+    message: expose ? error.message : fallbackMessage,
+    code: expose ? error.code || fallbackCode : fallbackCode,
+  });
 }
 
 function getProfessionalProfileId(req) {
@@ -86,14 +90,74 @@ function getProfessionalReadContext(req) {
   };
 }
 
-function getPublicServiceResult(result) {
-  if (!result || typeof result !== "object" || Array.isArray(result)) {
-    return result;
+function createControllerError(message, code, statusCode = 400) {
+  return createServiceError({
+    name: "ProfessionalJobAppointmentControllerError",
+    message,
+    code,
+    statusCode,
+  });
+}
+
+function getExpectedScheduleRevision(req) {
+  const value = req.body?.scheduleRevision;
+
+  if (
+    typeof value !== "string" ||
+    !/^\d{1,10}$/.test(value)
+  ) {
+    throw createControllerError(
+      "Refresh the interview page before submitting your response.",
+      "INVALID_INTERVIEW_SCHEDULE_REVISION"
+    );
   }
 
-  const { events, ...publicResult } = result;
+  const revision = Number(value);
 
-  return publicResult;
+  if (!Number.isSafeInteger(revision) || revision < 0) {
+    throw createControllerError(
+      "The interview schedule reference is invalid.",
+      "INVALID_INTERVIEW_SCHEDULE_REVISION"
+    );
+  }
+
+  return revision;
+}
+
+function getResponseNote(req) {
+  const value = req.body?.responseNote;
+
+  if (value == null || value === "") {
+    return null;
+  }
+
+  if (typeof value !== "string" || value.length > 2000) {
+    throw createControllerError(
+      "The response note must contain no more than 2000 characters.",
+      "INVALID_INTERVIEW_RESPONSE_NOTE"
+    );
+  }
+
+  return value.trim() || null;
+}
+
+function getPublicServiceResult(result) {
+  const appointment = result?.appointment;
+
+  return {
+    changed: result?.changed === true,
+    idempotent: result?.idempotent === true,
+
+    appointment: appointment
+      ? {
+          id: String(appointment._id),
+          referenceCode: appointment.referenceCode || null,
+          status: appointment.status,
+          responseStatus: appointment.responseStatus,
+          respondedAt: appointment.respondedAt || null,
+        }
+      : null,
+  };
 }
 
 /* ─────────────────────────────── APPOINTMENT READS ─────────────────────────────── */
@@ -156,7 +220,7 @@ exports.getAppointments = async (req, res, next) => {
       {
         label: "Jobs",
 
-        url: MARKETPLACE_JOBS_URL,
+        url: PROFESSIONAL_JOBS_URL,
       },
     ];
 
@@ -226,7 +290,7 @@ exports.getAppointment = async (req, res, next) => {
         {
           label: "Jobs",
 
-          url: MARKETPLACE_JOBS_URL,
+          url: PROFESSIONAL_JOBS_URL,
         },
 
         applicationId
@@ -253,6 +317,8 @@ exports.getAppointment = async (req, res, next) => {
       csrfToken: req.csrfToken(),
 
       appointmentView,
+
+      scripts: '<script src="/js/professional/interviews.js" defer></script>',
     });
   } catch (error) {
     logger.error("Professional Job appointment detail page error:", error);
@@ -282,7 +348,9 @@ async function respondToAppointment({
 
       responseStatus,
 
-      responseNote: req.body?.responseNote ?? null,
+      responseNote: getResponseNote(req),
+
+      expectedScheduleRevision: getExpectedScheduleRevision(req),
 
       currentTime: new Date(),
     });

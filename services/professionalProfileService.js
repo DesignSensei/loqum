@@ -266,11 +266,21 @@ function resolveActiveTab(requestedTab) {
 }
 
 function buildProfileNavigation(activeTab) {
-  return PROFILE_TABS.map((tab) => ({
+  const navigation = PROFILE_TABS.map((tab) => ({
     ...tab,
     href: `/professional/profile?tab=${tab.key}`,
     active: tab.key === activeTab,
   }));
+
+  navigation.push({
+    key: "resumes",
+    label: "My Resumes",
+    icon: "ki-document",
+    href: "/professional/resumes",
+    active: false,
+  });
+
+  return navigation;
 }
 
 function getStoredAvailableDates(profile) {
@@ -371,6 +381,109 @@ function normaliseAvailableDates(value) {
   });
 
   return [...new Set(dates)].sort();
+}
+
+function readFormString(value) {
+  return typeof value === "string" ? value.trim() : null;
+}
+
+function isValidCalendarDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function restoreAvailabilityForm(availabilityView, submittedData) {
+  if (!submittedData || typeof submittedData !== "object" || Array.isArray(submittedData)) {
+    return availabilityView;
+  }
+
+  const view = {
+    ...availabilityView,
+  };
+
+  const status = readFormString(submittedData.availabilityStatus);
+  const mode = readFormString(submittedData.availabilityMode);
+  const note = readFormString(submittedData.availabilityNote);
+
+  if (status && VALID_AVAILABILITY_STATUSES.includes(status)) {
+    view.status = status;
+
+    view.statusOptions = availabilityView.statusOptions.map((option) => ({
+      ...option,
+      selected: option.value === status,
+    }));
+  }
+
+  if (mode && VALID_AVAILABILITY_MODES.includes(mode)) {
+    view.mode = mode;
+
+    view.modeOptions = availabilityView.modeOptions.map((option) => ({
+      ...option,
+      selected: option.value === mode,
+    }));
+  }
+
+  if (note !== null) {
+    view.note = note.slice(0, MAX_AVAILABILITY_NOTE_LENGTH);
+  }
+
+  if (view.mode === "weekly") {
+    const submittedWeekdays = asArray(
+      submittedData.availableWeekdays ?? submittedData["availableWeekdays[]"]
+    );
+
+    const weekdays = [
+      ...new Set(
+        submittedWeekdays
+          .map((value) => {
+            if (typeof value !== "string" && typeof value !== "number") {
+              return null;
+            }
+
+            const text = String(value).trim();
+
+            return /^[1-7]$/.test(text) ? Number(text) : null;
+          })
+          .filter((value) => value !== null)
+      ),
+    ].sort((a, b) => a - b);
+
+    view.selectedWeekdays = weekdays;
+
+    view.weekdayOptions = availabilityView.weekdayOptions.map((day) => ({
+      ...day,
+      selected: weekdays.includes(day.value),
+    }));
+  }
+
+  if (view.mode === "dates") {
+    const submittedDates = asArray(
+      submittedData.availableDates ?? submittedData["availableDates[]"]
+    );
+
+    const dates = [
+      ...new Set(
+        submittedDates
+          .filter((value) => typeof value === "string")
+          .map((value) => value.trim())
+          .filter(isValidCalendarDate)
+      ),
+    ]
+      .sort()
+      .slice(0, MAX_AVAILABLE_DATES);
+
+    view.selectedDates = dates.map((date) => ({
+      value: date,
+      label: formatAvailabilityDate(date),
+    }));
+  }
+
+  return view;
 }
 
 function buildProfessionalProfileSummary(actorUser, profile) {
@@ -806,20 +919,26 @@ function buildAccountSettingsView(profile) {
   return {
     accountStatusLabel: status.label,
     accountStatusBadgeClass: status.badgeClass,
-    closureEnabled: false,
+    closureEnabled: true,
+    closureUrl: "/account/settings#accountClosure",
     closureMessage:
-      "Self-service account closure is not yet available. " +
-      "Contact Loqum Support for account-related assistance.",
+      "Review your account closure eligibility in Account Settings. " +
+      "Outstanding work, financial obligations and unresolved cases may prevent closure. " +
+      "An eligibility check does not close your account. Self-service closure execution is not currently available.",
     financialNotice:
       "Account closure must account for outstanding shifts, " +
       "earnings, withdrawals, unresolved cases, and financial " +
-      "history. These safeguards will be implemented as part " +
-      "of the shared account-lifecycle workflow.",
+      "history. Eligibility review does not initiate closure. Required historical records must be retained.",
   };
 }
 
 class ProfessionalProfileService {
-  static async getProfileData({ actorUser, professionalProfile, activeTab = "overview" } = {}) {
+  static async getProfileData({
+    actorUser,
+    professionalProfile,
+    activeTab = "overview",
+    submittedAvailability = null,
+  } = {}) {
     assertProfileOwnership(actorUser, professionalProfile);
 
     const verificationStatus = await ProfessionalVerificationService.getVerificationStatus({
@@ -850,7 +969,10 @@ class ProfessionalProfileService {
       personalDetailsView: buildPersonalDetailsView(actorUser, profile),
       professionalDetailsView: buildProfessionalDetailsView(profile, verificationView.licence),
       verificationView,
-      availabilityView: buildAvailabilityView(profile),
+      availabilityView: restoreAvailabilityForm(
+        buildAvailabilityView(profile),
+        submittedAvailability
+      ),
       accountSettingsView: buildAccountSettingsView(profile),
     };
   }

@@ -3,6 +3,25 @@
 const FinancialObligation = require("../models/FinancialObligation");
 const RefundService = require("../services/financialObligationRefundService");
 const PayoutService = require("../services/financialObligationPayoutService");
+const FinancialObligationViewService = require("../services/adminFinancialObligationViewService");
+const logger = require("../utils/logger");
+
+function executionSummary(execution) {
+  if (!execution) return null;
+
+  return {
+    state: execution.state,
+    reference: execution.reference,
+    traceKey: execution.traceKey,
+    providerRefundId: execution.providerRefundId,
+    transferCode: execution.transferCode,
+    authorizedBy: execution.authorizedBy,
+    authorizedAt: execution.authorizedAt,
+    reason: execution.reason,
+    lastCheckedAt: execution.lastCheckedAt,
+    otpSubmittedAt: execution.otpSubmittedAt,
+  };
+}
 
 function summary(o) {
   const result = o.toObject ? o.toObject() : o;
@@ -34,8 +53,8 @@ function summary(o) {
     providerMode,
     providerReference,
     reviewReason,
-    refundExecution,
-    payoutExecution,
+    refundExecution: executionSummary(refundExecution),
+    payoutExecution: executionSummary(payoutExecution),
     createdAt,
   };
 }
@@ -45,17 +64,44 @@ function adminId(req) {
 }
 
 function handleError(res, error) {
-  const code = Number(error.statusCode);
-  const status = [400, 403, 404, 409, 422, 503].includes(code) ? code : 500;
+  const candidateStatus = error?.statusCode;
+
+  const status = [
+    400,
+    401,
+    403,
+    404,
+    409,
+    422,
+    502,
+    503,
+  ].includes(candidateStatus)
+    ? candidateStatus
+    : 500;
+
+  if (status >= 500) {
+    logger.error("Administrative financial request failed", {
+      name: error?.name || "Error",
+      code:
+        typeof error?.code === "string" &&
+        /^[A-Z0-9_]{2,100}$/.test(error.code)
+          ? error.code
+          : "ADMIN_FINANCIAL_REQUEST_FAILED",
+      statusCode: status,
+    });
+  }
 
   return res.status(status).json({
     success: false,
-    message: status === 500 ? "Financial reconciliation request failed." : error.message,
+    message:
+      status >= 500
+        ? "The financial operation could not be confirmed. Refresh the obligation and reconcile its existing provider reference before attempting another payment action."
+        : error?.message || "The financial request was rejected.",
   });
 }
 
 exports.list = async (req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "private, no-store");
 
   try {
     await RefundService.assertAdmin(adminId(req));
@@ -88,7 +134,7 @@ exports.list = async (req, res) => {
 };
 
 exports.refund = async (req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "private, no-store");
 
   try {
     if (req.body?.confirmation !== "REFUND") {
@@ -114,7 +160,7 @@ exports.refund = async (req, res) => {
 };
 
 exports.reconcile = async (req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "private, no-store");
 
   try {
     const obligation = await RefundService.reconcile({
@@ -132,7 +178,7 @@ exports.reconcile = async (req, res) => {
 };
 
 exports.payout = async (req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "private, no-store");
 
   try {
     if (req.body?.confirmation !== "PAYOUT") {
@@ -158,7 +204,7 @@ exports.payout = async (req, res) => {
 };
 
 exports.reconcilePayout = async (req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "private, no-store");
 
   try {
     const obligation = await PayoutService.reconcile({
@@ -176,7 +222,7 @@ exports.reconcilePayout = async (req, res) => {
 };
 
 exports.recoverRefund = async (req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "private, no-store");
   try {
     if (req.body?.confirmation !== "RECOVER REFUND") {
       return res.status(400).json({ success: false, message: "Recovery confirmation required." });
@@ -188,11 +234,13 @@ exports.recoverRefund = async (req, res) => {
       reason: req.body.reason,
     });
     return res.json({ success: true, obligation: summary(obligation) });
-  } catch (error) { return handleError(res, error); }
+  } catch (error) {
+    return handleError(res, error);
+  }
 };
 
 exports.retryPayout = async (req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "private, no-store");
   try {
     if (req.body?.confirmation !== "RETRY PAYOUT") {
       return res.status(400).json({ success: false, message: "Retry confirmation required." });
@@ -204,11 +252,13 @@ exports.retryPayout = async (req, res) => {
       retry: true,
     });
     return res.json({ success: true, obligation: summary(obligation) });
-  } catch (error) { return handleError(res, error); }
+  } catch (error) {
+    return handleError(res, error);
+  }
 };
 
 exports.payoutOtp = async (req, res) => {
-  res.set("Cache-Control", "no-store");
+  res.set("Cache-Control", "private, no-store");
   try {
     const obligation = await PayoutService.submitOtp({
       obligationId: req.params.obligationId,
@@ -216,16 +266,16 @@ exports.payoutOtp = async (req, res) => {
       otp: req.body?.otp,
     });
     return res.json({ success: true, obligation: summary(obligation) });
-  } catch (error) { return handleError(res, error); }
+  } catch (error) {
+    return handleError(res, error);
+  }
 };
 
 exports.getDashboardPage = async (req, res, next) => {
   res.set("Cache-Control", "no-store, private");
 
   try {
-    const service = require("../services/adminFinancialObligationViewService");
-
-    const page = await service.getListPage({
+    const page = await FinancialObligationViewService.getListPage({
       adminId: req.user?._id,
       query: req.query,
     });
@@ -250,9 +300,7 @@ exports.getObligationPage = async (req, res, next) => {
   res.set("Cache-Control", "no-store, private");
 
   try {
-    const service = require("../services/adminFinancialObligationViewService");
-
-    const page = await service.getDetailPage({
+    const page = await FinancialObligationViewService.getDetailPage({
       adminId: req.user?._id,
       obligationId: req.params.obligationId,
     });

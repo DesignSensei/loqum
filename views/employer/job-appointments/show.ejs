@@ -1,0 +1,98 @@
+<!-- views/employer/job-appointments/show.ejs -->
+
+<%- include('../../partials/job-appointment-detail') %>
+<% if (appointmentView.appointment) { %>
+  <section class="card mt-6">
+    <div class="card-body">
+      <% if (appointmentView.appointment.interviewers.length) { %>
+        <h2 class="fs-4">Interviewers</h2>
+        <ul>
+          <% appointmentView.appointment.interviewers.forEach(function(interviewer) { %>
+            <li><%= interviewer.name %><%= interviewer.role ? ' · ' + interviewer.role : '' %></li>
+          <% }); %>
+        </ul>
+      <% } %>
+      <% if (appointmentView.appointment.employerPrivateNote) { %>
+        <h2 class="fs-4">Private employer note</h2>
+        <p style="white-space:pre-line"><%= appointmentView.appointment.employerPrivateNote %></p>
+      <% } %>
+      <% if (appointmentView.appointment.noShow.recordedAt) { %>
+        <h2 class="fs-4">No-show recorded</h2>
+        <p><%= appointmentView.appointment.noShow.partyLabel %> · <%= appointmentView.appointment.noShow.recordedAtDisplay %></p>
+      <% } %>
+      <% if (appointmentView.appointment.actions.hasActions) { %>
+        <h2 class="fs-3">Manage interview</h2>
+        <p>
+          Actions are checked again against the current interview and application records when
+          submitted.
+        </p>
+        <% appointmentView.appointment.actions.items.forEach(function(action) { %>
+          <details class="border rounded p-5 mb-5">
+            <summary class="fw-bold fs-5"><%= action.label %></summary>
+            <form
+              method="post"
+              action="<%= action.url %>"
+              data-recruitment-action
+              data-confirm="<%= action.label %>?"
+              class="mt-5"
+            >
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <% if (action.key === 'reschedule') { %>
+                <p class="alert alert-warning">
+                  Rescheduling resets the candidate response and sends an updated invitation.
+                </p>
+                <%- include('schedule-fields', {scheduleFields:interviewManagementView.scheduleFields}) %>
+                <label class="form-label" for="reschedule-reason">Reason (optional)</label
+                ><textarea
+                  class="form-control mb-5"
+                  id="reschedule-reason"
+                  name="reason"
+                  maxlength="500"
+                ></textarea>
+              <% } else if (action.key === 'cancel') { %>
+                <label class="form-label" for="cancel-reason">Reason</label
+                ><select class="form-select mb-5" id="cancel-reason" name="cancellationReason" required>
+                  <option value="">Choose a reason</option>
+                  <% interviewManagementView.cancellationReasons.forEach(function(option) { %>
+                    <option value="<%= option.value %>"><%= option.label %></option>
+                  <% }); %>
+                </select>
+                <label class="form-label" for="cancel-details">Details (required for Other)</label
+                ><textarea
+                  class="form-control mb-5"
+                  id="cancel-details"
+                  name="cancellationReasonDetails"
+                  maxlength="500"
+                ></textarea>
+              <% } else if (action.key === 'no-show') { %>
+                <label class="form-label" for="no-show-party">Who did not attend?</label
+                ><select class="form-select mb-5" id="no-show-party" name="noShowParty" required>
+                  <option value="">Choose a party</option>
+                  <% interviewManagementView.noShowParties.forEach(function(option) { %>
+                    <option value="<%= option.value %>"><%= option.label %></option>
+                  <% }); %>
+                </select>
+              <% } else { %>
+                <p>Confirm that this interview took place.</p>
+              <% } %>
+              <button class="btn <%= action.buttonClass %>" type="submit" disabled>
+                <span class="indicator-label"><%= action.label %></span
+                ><span class="indicator-progress"
+                  >Please wait… <span class="spinner-border spinner-border-sm"></span
+                ></span>
+              </button>
+              <p
+                data-recruitment-feedback
+                role="status"
+                aria-live="polite"
+                tabindex="-1"
+                class="mt-4"
+              ></p>
+            </form>
+          </details>
+        <% }); %>
+        <noscript><p class="alert alert-warning">Enable JavaScript to manage interviews.</p></noscript>
+      <% } %>
+    </div>
+  </section>
+<% } %>

@@ -1,5 +1,7 @@
 // services/professionalVerificationService.js
 
+const { getLicenceReviewToken } = require("../utils/licenceReviewToken");
+
 const mongoose = require("mongoose");
 const ProfessionalProfile = require("../models/ProfessionalProfile");
 const KYCVerification = require("../models/KYCVerification");
@@ -721,195 +723,251 @@ class ProfessionalVerificationService {
    * uncommitted object. The service does not delete that new object itself.
    */
   static async submitLicenceDocument({ professionalProfileId, userId, licenceUpload } = {}) {
-    this.assertObjectId(professionalProfileId, "professional profile ID");
-    this.assertObjectId(userId, "user ID");
+    function isDefiniteRejection(error) {
+      const unknownCommit =
+        (typeof error?.hasErrorLabel === "function" &&
+          error.hasErrorLabel("UnknownTransactionCommitResult")) ||
+        (Array.isArray(error?.errorLabels) &&
+          error.errorLabels.includes("UnknownTransactionCommitResult"));
 
-    const { reference } = this.validateProfessionalLicenceUpload({
-      professionalProfileId,
-      upload: licenceUpload,
-    });
+      return (
+        !unknownCommit &&
+        error?.name === "ProfessionalVerificationServiceError" &&
+        Number.isInteger(error.statusCode) &&
+        error.statusCode >= 400 &&
+        error.statusCode < 500 &&
+        error.code !== "PROFESSIONAL_VERIFICATION_DUPLICATE_UPLOAD"
+      );
+    }
 
-    const snapshot = await this.getOwnedProfessional(professionalProfileId, userId);
-    const session = await mongoose.startSession();
+    let reference;
+    let snapshot;
+    let session;
+
+    try {
+      this.assertObjectId(professionalProfileId, "professional profile ID");
+      this.assertObjectId(userId, "user ID");
+
+      ({ reference } = this.validateProfessionalLicenceUpload({
+        professionalProfileId,
+        upload: licenceUpload,
+      }));
+
+      snapshot = await this.getOwnedProfessional(
+        professionalProfileId,
+        userId
+      );
+
+      session = await mongoose.startSession();
+    } catch (error) {
+      if (isDefiniteRejection(error)) {
+        error.licenceUploadSafeToDelete = true;
+      }
+
+      throw error;
+    }
+
     let response;
     let supersededDocument = null;
+    let callbackCompleted = false;
+    let callbackFailure = null;
 
     try {
       await session.withTransaction(async () => {
-        const current = await ProfessionalProfile.findOne({
-          _id: snapshot._id,
-          user: userId,
-          accountStatus: { $ne: "closed" },
-          __v: snapshot.__v,
-        })
-          .select("+licenceDocumentUrl +licencePendingDocumentUrl +upcomingLicence.documentUrl")
-          .session(session);
+        callbackFailure = null;
 
-        if (!current) {
-          throw this.createError({
-            message: "The professional profile was updated during the upload. Please retry.",
-            code: "PROFESSIONAL_VERIFICATION_STALE",
-            statusCode: 409,
-          });
-        }
+        try {
+          const current = await ProfessionalProfile.findOne({
+            _id: snapshot._id,
+            user: userId,
+            accountStatus: { $ne: "closed" },
+            __v: snapshot.__v,
+          })
+            .select("+licenceDocumentUrl +licencePendingDocumentUrl +upcomingLicence.documentUrl")
+            .session(session);
 
-        this.getExpectedLicenceSource(current.type);
-        this.normalizeLicenceNumber(current.licenceNumber);
-
-        // An approved future renewal may have become effective since the
-        // upload began. Promote first within this same transaction.
-        if (await this.promoteUpcomingLicenceInSession({ profile: current, session })) {
-          await current.save({ session });
-        }
-
-        if (current.upcomingLicence) {
-          throw this.createError({
-            message:
-              "An approved future licence is already scheduled. Contact support before replacing it.",
-            code: "PROFESSIONAL_VERIFICATION_UPCOMING_ALREADY_APPROVED",
-            statusCode: 409,
-          });
-        }
-
-        const trusted = await this.getTrustedOnboardingNIN({
-          profile: current,
-          session,
-        });
-
-        const existingLicenceVerified = current.licenceVerificationStatus === "verified";
-
-        if (existingLicenceVerified) {
-          // A verified profile must be backed by exactly one ACTIVE, matching
-          // reviewed licence. Do not use an upload to hide an inconsistent
-          // credential state or bypass the original admin decision.
-          await this.getVerifiedReviewEvidence({
-            profile: current,
-            trusted,
-            session,
-          });
-        } else {
-          if (current.professionalApprovalStatus === "approved") {
+          if (!current) {
             throw this.createError({
-              message: "Professional approval and licence verification are inconsistent.",
-              code: "PROFESSIONAL_VERIFICATION_APPROVAL_INCONSISTENT",
+              message: "The professional profile was updated during the upload. Please retry.",
+              code: "PROFESSIONAL_VERIFICATION_STALE",
               statusCode: 409,
             });
           }
 
-          // Supersede any active pending/needs-review audit. Historical
-          // entries remain in KYCVerification and retain their documents.
-          const activeRecords = await KYCVerification.find({
-            professional: current._id,
-            user: current.user,
-            ownerType: "professional",
-            type: "licence",
-            isActive: true,
-          }).session(session);
+          this.getExpectedLicenceSource(current.type);
+          this.normalizeLicenceNumber(current.licenceNumber);
 
-          if (activeRecords.some((record) => record.status === "verified")) {
+          // An approved future renewal may have become effective since the
+          // upload began. Promote first within this same transaction.
+          if (await this.promoteUpcomingLicenceInSession({ profile: current, session })) {
+            await current.save({ session });
+          }
+
+          if (current.upcomingLicence) {
             throw this.createError({
               message:
-                "An active verified licence conflicts with the profile. Admin reconciliation is required.",
-              code: "PROFESSIONAL_VERIFICATION_CONFLICTING_REVIEWS",
+                "An approved future licence is already scheduled. Contact support before replacing it.",
+              code: "PROFESSIONAL_VERIFICATION_UPCOMING_ALREADY_APPROVED",
               statusCode: 409,
             });
           }
 
-          await KYCVerification.updateMany(
-            {
+          const trusted = await this.getTrustedOnboardingNIN({
+            profile: current,
+            session,
+          });
+
+          const existingLicenceVerified = current.licenceVerificationStatus === "verified";
+
+          if (existingLicenceVerified) {
+            // A verified profile must be backed by exactly one ACTIVE, matching
+            // reviewed licence. Do not use an upload to hide an inconsistent
+            // credential state or bypass the original admin decision.
+            await this.getVerifiedReviewEvidence({
+              profile: current,
+              trusted,
+              session,
+            });
+          } else {
+            if (current.professionalApprovalStatus === "approved") {
+              throw this.createError({
+                message: "Professional approval and licence verification are inconsistent.",
+                code: "PROFESSIONAL_VERIFICATION_APPROVAL_INCONSISTENT",
+                statusCode: 409,
+              });
+            }
+
+            // Supersede any active pending/needs-review audit. Historical
+            // entries remain in KYCVerification and retain their documents.
+            const activeRecords = await KYCVerification.find({
               professional: current._id,
               user: current.user,
               ownerType: "professional",
               type: "licence",
               isActive: true,
-            },
-            { $set: { isActive: false } },
+            }).session(session);
+
+            if (activeRecords.some((record) => record.status === "verified")) {
+              throw this.createError({
+                message:
+                  "An active verified licence conflicts with the profile. Admin reconciliation is required.",
+                code: "PROFESSIONAL_VERIFICATION_CONFLICTING_REVIEWS",
+                statusCode: 409,
+              });
+            }
+
+            await KYCVerification.updateMany(
+              {
+                professional: current._id,
+                user: current.user,
+                ownerType: "professional",
+                type: "licence",
+                isActive: true,
+              },
+              { $set: { isActive: false } },
+              { session }
+            );
+          }
+
+          const previousPending = current.licencePendingDocumentUrl || null;
+          if (previousPending === reference) {
+            throw this.createError({
+              message: "This practising-licence document is already pending review.",
+              code: "PROFESSIONAL_VERIFICATION_DUPLICATE_UPLOAD",
+              statusCode: 409,
+            });
+          }
+
+          const submittedAt = new Date();
+          const isRenewal = existingLicenceVerified;
+
+          // Record upload provenance separately from the admin's later review.
+          // A verified renewal's existing active review MUST remain active.
+          const [submission] = await KYCVerification.create(
+            [
+              {
+                user: current.user,
+                professional: current._id,
+                ownerType: "professional",
+                type: "licence",
+                provider: "internal_review",
+                providerEnvironment: null,
+                status: "pending",
+                documentType: "licence_certificate",
+                documentUrl: reference,
+                submittedAt,
+                reviewNote: "Practising licence submitted; awaiting independent admin review.",
+                metadata: {
+                  verificationSource: "uploaded_document",
+                  documentRef: reference,
+                  ninEvidenceId: String(trusted.evidence._id),
+                  licenceNumber: current.licenceNumber,
+                  professionalType: current.type,
+                  renewal: isRenewal,
+                  documentReviewed: false,
+                },
+                isActive: !isRenewal,
+              },
+            ],
             { session }
           );
-        }
 
-        const previousPending = current.licencePendingDocumentUrl || null;
-        if (previousPending === reference) {
-          throw this.createError({
-            message: "This practising-licence document is already pending review.",
-            code: "PROFESSIONAL_VERIFICATION_DUPLICATE_UPLOAD",
-            statusCode: 409,
-          });
-        }
-
-        const submittedAt = new Date();
-        const isRenewal = existingLicenceVerified;
-
-        // Record upload provenance separately from the admin's later review.
-        // A verified renewal's existing active review MUST remain active.
-        const [submission] = await KYCVerification.create(
-          [
-            {
-              user: current.user,
-              professional: current._id,
-              ownerType: "professional",
-              type: "licence",
-              provider: "internal_review",
-              providerEnvironment: null,
-              status: "pending",
-              documentType: "licence_certificate",
-              documentUrl: reference,
-              submittedAt,
-              reviewNote: "Practising licence submitted; awaiting independent admin review.",
-              metadata: {
-                verificationSource: "uploaded_document",
-                documentRef: reference,
-                ninEvidenceId: String(trusted.evidence._id),
-                licenceNumber: current.licenceNumber,
-                professionalType: current.type,
-                renewal: isRenewal,
-                documentReviewed: false,
-              },
-              isActive: !isRenewal,
-            },
-          ],
-          { session }
-        );
-
-        current.set({
-          licencePendingDocumentUrl: reference,
-          licencePendingDocumentSubmittedAt: submittedAt,
-        });
-
-        if (!isRenewal) {
           current.set({
-            licenceVerificationStatus: "pending",
-            licenceVerificationMethod: "not_checked",
-            licenceVerificationSource: "not_checked",
-            licenceNameOnRecord: null,
-            licenceDocumentUrl: null,
-            licenceValidityType: null,
-            licenceLicensingYear: null,
-            licenceExpiryDate: null,
-            licenceVerifiedAt: null,
-            licenceLastCheckedAt: null,
-            licenceVerifiedBy: null,
-            licenceVerificationNote: null,
-            ...this.getApprovalResetUpdates(),
+            licencePendingDocumentUrl: reference,
+            licencePendingDocumentSubmittedAt: submittedAt,
           });
+
+          if (!isRenewal) {
+            current.set({
+              licenceVerificationStatus: "pending",
+              licenceVerificationMethod: "not_checked",
+              licenceVerificationSource: "not_checked",
+              licenceNameOnRecord: null,
+              licenceDocumentUrl: null,
+              licenceValidityType: null,
+              licenceLicensingYear: null,
+              licenceExpiryDate: null,
+              licenceVerifiedAt: null,
+              licenceLastCheckedAt: null,
+              licenceVerifiedBy: null,
+              licenceVerificationNote: null,
+              ...this.getApprovalResetUpdates(),
+            });
+          }
+
+          const updated = await current.save({ session });
+          supersededDocument = previousPending;
+
+          response = {
+            submitted: true,
+            professionalProfileId: String(updated._id),
+            submissionId: String(submission._id),
+            submittedAt,
+            pendingLicenceReview: true,
+            currentLicenceVerificationStatus: updated.licenceVerificationStatus,
+            currentProfessionalApprovalStatus: updated.professionalApprovalStatus,
+            existingApprovedLicencePreserved: isRenewal,
+            requiresIndependentAdminReview: true,
+            requiresFinalProfessionalApproval: updated.professionalApprovalStatus !== "approved",
+          };
+          callbackCompleted = true;
+        } catch (error) {
+          callbackFailure = error;
+          throw error;
         }
-
-        const updated = await current.save({ session });
-        supersededDocument = previousPending;
-
-        response = {
-          submitted: true,
-          professionalProfileId: String(updated._id),
-          submissionId: String(submission._id),
-          submittedAt,
-          pendingLicenceReview: true,
-          currentLicenceVerificationStatus: updated.licenceVerificationStatus,
-          currentProfessionalApprovalStatus: updated.professionalApprovalStatus,
-          existingApprovedLicencePreserved: isRenewal,
-          requiresIndependentAdminReview: true,
-          requiresFinalProfessionalApproval: updated.professionalApprovalStatus !== "approved",
-        };
       });
+    } catch (error) {
+      // A completed callback may have reached commit. Never delete its upload
+      // merely because a later commit or transaction operation throws.
+      if (
+        !callbackCompleted &&
+        callbackFailure === error &&
+        isDefiniteRejection(error)
+      ) {
+        error.licenceUploadSafeToDelete = true;
+      }
+
+      throw error;
     } finally {
       await session.endSession();
     }
@@ -1625,6 +1683,7 @@ class ProfessionalVerificationService {
     licensingYear = null,
     councilReviewed = false,
     councilSource = null,
+    expectedLicenceReviewToken = null,
   } = {}) {
     await this.assertAdmin(adminUserId);
 
@@ -1687,6 +1746,21 @@ class ProfessionalVerificationService {
     }
 
     const pendingDocument = snapshot.licencePendingDocumentUrl;
+
+    if (
+      expectedLicenceReviewToken !== null &&
+      (
+        !pendingDocument ||
+        getLicenceReviewToken(pendingDocument) !== expectedLicenceReviewToken
+      )
+    ) {
+      throw this.createError({
+        message:
+          "The pending licence has changed. Refresh the professional record and review the new document.",
+        code: "PROFESSIONAL_LICENCE_REVIEW_STALE",
+        statusCode: 409,
+      });
+    }
 
     if (
       typeof pendingDocument !== "string" ||

@@ -1,0 +1,61 @@
+<!-- views/admin/shifts/partials/occurrences-table.ejs -->
+
+<div class="table-responsive">
+  <table class="table table-row-dashed align-middle">
+    <thead>
+      <tr class="fw-bold text-gray-600">
+        <th>Occurrence</th>
+        <th>Schedule</th>
+        <th>Work / attendance</th>
+        <th>Settlement / refund</th>
+        <th>Cases</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% items.forEach(function(occurrence) { %>
+        <tr>
+          <td>
+            <a href="/admin/shifts/<%= occurrence.shiftId %>?occurrenceId=<%= occurrence.id %>"><%= occurrence.referenceCode || occurrence.id %></a>
+            <div>Slot <%= occurrence.slotNumber ?? '–' %> · Date <%= occurrence.sequenceNumber ?? '–' %></div>
+            <div class="text-muted text-break">Professional: <%= occurrence.professionalProfileId || 'Not recorded' %></div>
+          </td>
+          <td>
+            <%= occurrence.start.display %> – <%= occurrence.end.display %>
+            <div class="text-muted"><%= occurrence.start.timeZone || 'UTC' %></div>
+          </td>
+          <td>
+            <%- include('status', {status:occurrence.status}) %>
+            <div class="mt-2"><%- include('status', {status:occurrence.assignmentStatus}) %></div>
+            <div class="mt-2"><%- include('status', {status:occurrence.attendanceStatus}) %></div>
+          </td>
+          <td>
+            <%- include('status', {status:occurrence.settlementStatus}) %>
+            <div class="mt-2"><%- include('status', {status:occurrence.refundStatus}) %></div>
+            <div>Refund: <%= occurrence.refundableAmount.display %></div>
+            <% if (occurrence.refundHoldReason) { %>
+              <div class="text-warning"><%= occurrence.refundHoldReason %></div>
+            <% } %>
+          </td>
+          <td>
+            <% if (occurrence.activeClaimId) { %><a href="/admin/cases?type=claims">Review claims</a>
+              <div class="text-muted text-break"><%= occurrence.activeClaimId %></div>
+            <% } %><% if (occurrence.activeDisputeId) { %><a href="/admin/cases?type=disputes"
+                >Review disputes</a
+              >
+              <div class="text-muted text-break"><%= occurrence.activeDisputeId %></div>
+            <% } %><% if (!occurrence.activeClaimId && !occurrence.activeDisputeId) { %>None recorded<% } %><% if (occurrence.cancellationAudit?.requestReference) { %><a
+                class="d-block mt-2"
+                href="/admin/shifts/cancellations/<%= occurrence.cancellationAudit.requestReference %>"
+                >Cancellation record</a
+              ><% } %>
+          </td>
+        </tr>
+      <% }) %>
+      <% if (!items.length) { %>
+        <tr>
+          <td colspan="5" class="text-center text-muted py-8">No occurrences match these filters.</td>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>

@@ -5,135 +5,6 @@ const ProfessionalProfileService = require("../services/professionalProfileServi
 
 // ───────────────────── AVAILABILITY FORM HELPERS ─────────────────────
 
-const VALID_AVAILABILITY_STATUSES = new Set(["available", "unavailable", "busy", "paused"]);
-
-const VALID_AVAILABILITY_MODES = new Set(["weekly", "dates"]);
-
-const MAX_AVAILABLE_DATES = 90;
-const MAX_AVAILABILITY_NOTE_LENGTH = 300;
-
-function asArray(value) {
-  if (value === undefined || value === null || value === "") {
-    return [];
-  }
-
-  return Array.isArray(value) ? value : [value];
-}
-
-function readFormString(value) {
-  return typeof value === "string" ? value.trim() : null;
-}
-
-function isValidCalendarDate(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const date = new Date(`${value}T00:00:00.000Z`);
-
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-function formatAvailabilityDate(value) {
-  const date = new Date(`${value}T12:00:00.000Z`);
-
-  return date.toLocaleDateString("en-NG", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
-
-function restoreAvailabilityForm(availabilityView, submittedData) {
-  if (!submittedData || typeof submittedData !== "object" || Array.isArray(submittedData)) {
-    return availabilityView;
-  }
-
-  const view = {
-    ...availabilityView,
-  };
-
-  const status = readFormString(submittedData.availabilityStatus);
-  const mode = readFormString(submittedData.availabilityMode);
-  const note = readFormString(submittedData.availabilityNote);
-
-  if (status && VALID_AVAILABILITY_STATUSES.has(status)) {
-    view.status = status;
-
-    view.statusOptions = availabilityView.statusOptions.map((option) => ({
-      ...option,
-      selected: option.value === status,
-    }));
-  }
-
-  if (mode && VALID_AVAILABILITY_MODES.has(mode)) {
-    view.mode = mode;
-
-    view.modeOptions = availabilityView.modeOptions.map((option) => ({
-      ...option,
-      selected: option.value === mode,
-    }));
-  }
-
-  if (note !== null) {
-    view.note = note.slice(0, MAX_AVAILABILITY_NOTE_LENGTH);
-  }
-
-  if (view.mode === "weekly") {
-    const submittedWeekdays = asArray(
-      submittedData.availableWeekdays ?? submittedData["availableWeekdays[]"]
-    );
-
-    const weekdays = [
-      ...new Set(
-        submittedWeekdays
-          .map((value) => {
-            if (typeof value !== "string" && typeof value !== "number") {
-              return null;
-            }
-
-            const text = String(value).trim();
-
-            return /^[1-7]$/.test(text) ? Number(text) : null;
-          })
-          .filter((value) => value !== null)
-      ),
-    ].sort((a, b) => a - b);
-
-    view.selectedWeekdays = weekdays;
-
-    view.weekdayOptions = availabilityView.weekdayOptions.map((day) => ({
-      ...day,
-      selected: weekdays.includes(day.value),
-    }));
-  }
-
-  if (view.mode === "dates") {
-    const submittedDates = asArray(
-      submittedData.availableDates ?? submittedData["availableDates[]"]
-    );
-
-    const dates = [
-      ...new Set(
-        submittedDates
-          .filter((value) => typeof value === "string")
-          .map((value) => value.trim())
-          .filter(isValidCalendarDate)
-      ),
-    ]
-      .sort()
-      .slice(0, MAX_AVAILABLE_DATES);
-
-    view.selectedDates = dates.map((date) => ({
-      value: date,
-      label: formatAvailabilityDate(date),
-    }));
-  }
-
-  return view;
-}
-
 function isAvailabilityValidationError(error) {
   return (
     error?.statusCode === 400 || error?.name === "ValidationError" || error?.name === "CastError"
@@ -141,6 +12,10 @@ function isAvailabilityValidationError(error) {
 }
 
 function getAvailabilityErrorMessage(error) {
+  if (error?.name === "CastError") {
+    return "Please review the supplied availability information.";
+  }
+
   if (error?.name !== "ValidationError") {
     return error?.message || "Invalid availability information.";
   }
@@ -179,18 +54,18 @@ async function renderProfessionalProfile(
     submittedAvailability = null,
   } = {}
 ) {
+  res.set({
+    "Cache-Control": "no-store, no-cache, must-revalidate, private",
+    Pragma: "no-cache",
+    Expires: "0",
+  });
+
   const profileData = await ProfessionalProfileService.getProfileData({
     actorUser: req.user,
     professionalProfile: req.professionalProfile,
     activeTab,
+    submittedAvailability,
   });
-
-  if (submittedAvailability) {
-    profileData.availabilityView = restoreAvailabilityForm(
-      profileData.availabilityView,
-      submittedAvailability
-    );
-  }
 
   return res.status(statusCode).render("professional/profile/index", {
     layout: "layouts/app-layout",

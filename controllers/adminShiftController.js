@@ -12,8 +12,8 @@ const logger = require("../utils/logger");
  * requireAdminEmployerContext, with :employerProfileId and :shiftId parameters.
  * Protect POST cancellation with the application's CSRF middleware.
  *
- * Page handlers use the existing app layout. Their admin EJS templates still need
- * implementing. Separate *Data handlers support JSON clients without templates.
+ * Page handlers use the existing app layout and shared shift presentation data.
+ * Separate *Data handlers support JSON clients without templates.
  * No upload/download, wallet spending or platform-intervention endpoint is added.
  */
 
@@ -187,9 +187,40 @@ function readHandler(queryMethod, viewMethod, template, localName, json) {
     noStore(res);
 
     try {
-      const data = await ShiftQueryService[queryMethod](readInput(req));
+      const queryInput = readInput(req);
+      const data = await ShiftQueryService[queryMethod](queryInput);
       const view = ShiftViewService[viewMethod](data);
       if (json) return res.json({ success: true, [localName]: view });
+
+      const filtersByView = {
+        shiftsView: [
+          "referenceCode",
+          "status",
+          "employerProfileId",
+          "branchId",
+          "shiftId",
+          "startFrom",
+          "startTo",
+          "pageSize",
+        ],
+        shiftDetailsView: ["occurrenceId", "employerProfileId", "branchId", "pageSize"],
+        attentionView: ["category", "employerProfileId", "branchId", "shiftId", "pageSize"],
+        cancellationsView: ["status", "employerProfileId", "shiftId", "occurrenceId", "pageSize"],
+      };
+      const pageUrls = {
+        shiftsView: "/admin/shifts",
+        shiftDetailsView: `/admin/shifts/${view.shift?.id}`,
+        attentionView: "/admin/shifts/attention",
+        cancellationsView: "/admin/shifts/cancellations",
+      };
+      const pageControls = filtersByView[localName]
+        ? ShiftViewService.buildAdminPageControls(
+            { ...queryInput, category: view.category || queryInput.category },
+            view.occurrencePagination || view.pagination,
+            pageUrls[localName],
+            filtersByView[localName]
+          )
+        : null;
 
       return res.render(template, {
         layout: "layouts/app-layout",
@@ -200,6 +231,7 @@ function readHandler(queryMethod, viewMethod, template, localName, json) {
         ],
         csrfToken: req.csrfToken(),
         [localName]: view,
+        pageControls,
       });
     } catch (failure) {
       if (json) return jsonError(res, failure);

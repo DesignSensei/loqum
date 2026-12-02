@@ -21,6 +21,7 @@ const {
 } = require("../utils/statusHelper");
 
 const money = require("../utils/money");
+const ProfessionalDashboardViewService = require("./professionalDashboardViewService");
 
 const EXPECTED_VERIFICATION_EVIDENCE_ERRORS = new Set([
   "PROFESSIONAL_VERIFICATION_NIN_EVIDENCE_REQUIRED",
@@ -29,6 +30,13 @@ const EXPECTED_VERIFICATION_EVIDENCE_ERRORS = new Set([
   "PROFESSIONAL_VERIFICATION_REVIEW_EVIDENCE_MISMATCH",
   "PROFESSIONAL_VERIFICATION_CONFLICTING_REVIEWS",
   "PROFESSIONAL_VERIFICATION_UNSUPPORTED_PROFESSIONAL_TYPE",
+  "PROFESSIONAL_VERIFICATION_ACCOUNT_INELIGIBLE",
+  "PROFESSIONAL_VERIFICATION_ACCOUNT_NAME_REQUIRED",
+  "PROFESSIONAL_VERIFICATION_UPCOMING_INCONSISTENT",
+  "PROFESSIONAL_VERIFICATION_UPCOMING_EVIDENCE_MISMATCH",
+  "PROFESSIONAL_VERIFICATION_INVALID_VALIDITY_START",
+  "PROFESSIONAL_VERIFICATION_RENEWAL_NOT_EXTENDED",
+  "PROFESSIONAL_VERIFICATION_LIFE_LICENCE_REPLACEMENT",
 ]);
 
 class ProfessionalService {
@@ -43,9 +51,9 @@ class ProfessionalService {
    * Completed verification additionally requires:
    *
    * - Trusted production NIN evidence;
-   * - Administrative NIN documentary review;
-   * - Manual professional council licence verification;
-   * - Correct council verification source;
+   * - Trusted stored NIN legal-name evidence;
+   * - Manual administrative review of the practising licence;
+   * - Correct recorded licence verification source;
    * - Matching NIN and council-confirmed legal names;
    * - Valid active administrative review records.
    *
@@ -88,7 +96,9 @@ class ProfessionalService {
         const currentProfile = await ProfessionalProfile.findOne({
           _id: professionalProfile._id,
           user: professionalProfile.user,
-        }).session(session);
+        })
+          .select("+licenceDocumentUrl +upcomingLicence.documentUrl")
+          .session(session);
 
         if (!currentProfile) {
           return;
@@ -100,7 +110,15 @@ class ProfessionalService {
           return;
         }
 
-        const readiness = ProfessionalVerificationService.getVerificationReadiness(currentProfile);
+        const trusted = await ProfessionalVerificationService.getTrustedOnboardingNIN({
+          profile: currentProfile,
+          session,
+        });
+
+        const readiness = ProfessionalVerificationService.getVerificationReadiness(
+          currentProfile,
+          trusted
+        );
 
         if (readiness.verificationReady !== true) {
           return;
@@ -119,11 +137,6 @@ class ProfessionalService {
           return;
         }
 
-        const trusted = await ProfessionalVerificationService.getTrustedOnboardingNIN({
-          profile: currentProfile,
-          session,
-        });
-
         await ProfessionalVerificationService.getVerifiedReviewEvidence({
           profile: currentProfile,
           trusted,
@@ -136,7 +149,9 @@ class ProfessionalService {
 
         result = {
           verificationReady: true,
-          canApplyForShifts: availabilityAllowed,
+          canApplyForShifts:
+            currentProfile.marketplaceStatus === "visible" &&
+            availabilityAllowed,
         };
       });
 
@@ -250,7 +265,7 @@ class ProfessionalService {
         .limit(10)
         .populate({
           path: "shift",
-          select: "referenceCode roleTitle startTime hourlyRate status branch",
+          select: "referenceCode roleTitle startTime hourlyRate currency status branch",
           populate: {
             path: "branch",
             select: "name",
@@ -277,6 +292,11 @@ class ProfessionalService {
       const shift = application.shift || {};
       const shiftStatus = shift.status || "missing";
 
+      const hourlyRateFormatted = this.formatMinorUnitMoney(
+        shift.hourlyRate,
+        shift.currency
+      );
+
       return {
         _id: application._id,
 
@@ -285,7 +305,12 @@ class ProfessionalService {
         roleTitle: shift.roleTitle || "-",
         branchName: shift.branch?.name || "-",
         startDateLabel: this.formatDate(shift.startTime),
-        hourlyRateFormatted: this.formatMinorUnitMoney(shift.hourlyRate ?? 0),
+        hourlyRateFormatted,
+
+        hourlyRateLabel:
+          hourlyRateFormatted === "-"
+            ? "-"
+            : hourlyRateFormatted + "/hr",
 
         applicationStatus,
         applicationStatusLabel: formatStatus(applicationStatus),
@@ -330,11 +355,18 @@ class ProfessionalService {
       payoutReadiness,
       walletReadiness,
       walletBalance,
+      walletCurrency: wallet?.currency,
       verificationReady,
       canApplyForShifts,
     });
 
+    const activity = await ProfessionalDashboardViewService.getActivity(
+      professionalProfile,
+      wallet
+    );
+
     return {
+      activity,
       professionalProfile,
       wallet,
       payoutAccount,
@@ -359,6 +391,7 @@ class ProfessionalService {
     payoutReadiness,
     walletReadiness,
     walletBalance,
+    walletCurrency,
     verificationReady,
     canApplyForShifts,
   }) {
@@ -385,7 +418,7 @@ class ProfessionalService {
       : canApplyForShifts
         ? professionalKycStatus.successMessage
         : "Your profile verification is complete. " +
-          "Shift applications also require an available professional status.";
+          "Shift applications also require marketplace visibility and an available professional status.";
 
     return {
       profileAlertClass: profileAlert.alertClass,
@@ -431,16 +464,19 @@ class ProfessionalService {
       walletBadgeClass: badgeClass[walletItem.status] || "badge-light-warning",
       walletBadgeLabel: formatStatus(walletItem.status),
 
-      walletBalanceFormatted: this.formatMinorUnitMoney(walletBalance),
+      walletBalanceFormatted: this.formatMinorUnitMoney(
+        walletBalance,
+        walletCurrency
+      ),
 
-      walletCtaLabel: walletBalance > 0 ? "View Wallet" : "Wallet",
+      walletCtaLabel: walletBalance > 0 ? "View Billing" : "Billing",
 
       walletCtaBadgeClass: walletBalance > 0 ? "badge-light-success" : "badge-light-warning",
 
       canApplyForShifts,
 
       applyShiftLockedMessage: verificationReady
-        ? "Update your availability to apply for shifts."
+        ? "Review your marketplace visibility and availability to apply for shifts."
         : "Shift applications will be available after profile verification",
     };
   }
@@ -487,11 +523,17 @@ class ProfessionalService {
     });
   }
 
-  static formatMinorUnitMoney(value) {
-    return money.fromMinorUnit(value || 0).toLocaleString("en-NG", {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    });
+  static formatMinorUnitMoney(value, currency) {
+    if (
+      value === null ||
+      value === undefined ||
+      typeof currency !== "string" ||
+      !/^[A-Z]{3}$/.test(currency)
+    ) {
+      return "-";
+    }
+
+    return money.formatMoney(value, currency);
   }
 }
 

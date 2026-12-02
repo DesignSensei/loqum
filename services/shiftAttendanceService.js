@@ -9,6 +9,7 @@ const Branch = require("../models/Branch");
 const ProfessionalProfile = require("../models/ProfessionalProfile");
 
 const PlatformSettingsService = require("./platformSettingsService");
+const ProfessionalVerificationService = require("./professionalVerificationService");
 const ShiftOccurrenceClaimService = require("./shiftOccurrenceClaimService");
 const ShiftOccurrenceReconciliationService = require("./shiftOccurrenceReconciliationService");
 
@@ -916,6 +917,64 @@ class ShiftAttendanceService {
     };
   }
 
+  // Assignment approval may predate licence expiry. Recheck the existing
+  // evidence-backed clinical readiness rules at the start of actual work.
+  // Availability and marketplace discovery restrictions do not apply here.
+  // Checkout remains available to record work already performed.
+  static async assertProfessionalReadyForCheckIn({ professionalProfileId, session }) {
+    if (!session?.inTransaction()) {
+      throw this.createError({
+        message: "An active transaction is required for check-in verification.",
+        code: "ACTIVE_TRANSACTION_REQUIRED",
+        statusCode: 500,
+      });
+    }
+
+    const professional = await ProfessionalProfile.findById(professionalProfileId)
+      .select("+licenceDocumentUrl +upcomingLicence.documentUrl")
+      .session(session);
+
+    if (!professional) {
+      throw this.createError({
+        message: "The professional profile is no longer available.",
+        code: "PROFESSIONAL_PROFILE_UNAVAILABLE",
+        statusCode: 409,
+      });
+    }
+
+    try {
+      const readiness = await ProfessionalVerificationService.getVerifiedReadiness({
+        profile: professional,
+        session,
+      });
+
+      if (readiness.verificationReady !== true) {
+        throw this.createError({
+          message:
+            "A current reviewed practising licence, trusted NIN name evidence and " +
+            "professional approval are required before check-in. The renewal grace " +
+            "period does not authorise clinical work.",
+          code: "PROFESSIONAL_VERIFICATION_NOT_READY_FOR_CHECK_IN",
+          statusCode: 403,
+        });
+      }
+    } catch (error) {
+      if (
+        error?.name === "ProfessionalVerificationServiceError" &&
+        error.statusCode >= 400 &&
+        error.statusCode < 500
+      ) {
+        throw this.createError({
+          message: "Your verification evidence requires administrative review before check-in.",
+          code: "PROFESSIONAL_VERIFICATION_EVIDENCE_NOT_READY",
+          statusCode: 403,
+        });
+      }
+
+      throw error;
+    }
+  }
+
   static async getBranch(branchId, session = null) {
     const query = Branch.findById(branchId).select(
       "business name location geofenceRadiusMeters isActive"
@@ -1666,6 +1725,11 @@ class ShiftAttendanceService {
         currentTime: normalizedCurrentTime,
       });
 
+      await ShiftAttendanceService.assertProfessionalReadyForCheckIn({
+        professionalProfileId: normalizedProfessionalProfileId,
+        session,
+      });
+
       ShiftAttendanceService.assertPinMatches({
         providedPin: normalizedPin,
         storedPin: occurrence.checkInPin,
@@ -1909,6 +1973,72 @@ class ShiftAttendanceService {
     return requestedMinutes;
   }
 
+  static async runCheckoutTransaction(options = {}, callback) {
+    if (options.session !== undefined && options.session !== null) {
+      // The external transaction owner controls the final outcome.
+      return this.runWithOptionalTransaction(options, callback);
+    }
+
+    let callbackCompleted = false;
+    let callbackError = null;
+
+    try {
+      return await this.runWithOptionalTransaction(
+        options,
+        async (session) => {
+          callbackError = null;
+
+          try {
+            const result = await callback(session);
+
+            // Keep this true across driver retries.
+            callbackCompleted = true;
+
+            return result;
+          } catch (error) {
+            callbackError = error;
+
+            throw error;
+          }
+        }
+      );
+    } catch (error) {
+      const unknownCommitResult =
+        (
+          typeof error?.hasErrorLabel === "function" &&
+          error.hasErrorLabel("UnknownTransactionCommitResult")
+        ) ||
+        (
+          Array.isArray(error?.errorLabels) &&
+          error.errorLabels.includes("UnknownTransactionCommitResult")
+        );
+
+      const statusCode = Number(error?.statusCode);
+
+      const confirmedOperationalRejection =
+        [
+          "ShiftAttendanceServiceError",
+          "ShiftOccurrenceClaimServiceError",
+          "ShiftOccurrenceReconciliationServiceError",
+        ].includes(error?.name) &&
+        Number.isInteger(statusCode) &&
+        statusCode >= 400 &&
+        statusCode < 500;
+
+      // No callback attempt may have reached the commit boundary.
+      if (
+        !callbackCompleted &&
+        callbackError === error &&
+        !unknownCommitResult &&
+        confirmedOperationalRejection
+      ) {
+        error.checkoutEvidenceSafeToDelete = true;
+      }
+
+      throw error;
+    }
+  }
+
   static async checkOut(
     {
       shiftId,
@@ -1930,7 +2060,7 @@ class ShiftAttendanceService {
   ) {
     const normalizedCurrentTime = ShiftAttendanceService.normalizeCurrentTime(currentTime);
 
-    return ShiftAttendanceService.runWithOptionalTransaction(options, async (session) => {
+    return ShiftAttendanceService.runCheckoutTransaction(options, async (session) => {
       const normalizedPin = ShiftAttendanceService.normalizePin(pin, "check-out PIN");
 
       const {

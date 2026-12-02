@@ -18,12 +18,14 @@ const {
 } = require("../middleware/professionalMiddleware");
 
 const {
-  parseJobApplicationResumeUpload,
+  parseProfessionalResumeUpload,
   parseProfessionalOvertimeEvidenceUpload,
   parseProfessionalLicenceUpload,
 } = require("../middleware/uploadMiddleware");
 
 const professionalController = require("../controllers/professionalController");
+const professionalFinanceController = require("../controllers/professionalFinanceController");
+const professionalResumeController = require("../controllers/professionalResumeController");
 const professionalVerificationController = require("../controllers/professionalVerificationController");
 
 const professionalJobController = require("../controllers/professionalJobController");
@@ -46,52 +48,76 @@ router.use(
   attachProfessionalProfile
 );
 
+// ───────────────────── DASHBOARD ─────────────────────
+
+router.get("/dashboard", professionalController.getDashboard);
+
+// ───────────────────── PROFESSIONAL PROFILE ─────────────────────
+
+router.get("/profile", professionalController.getProfile);
+
+router.post("/profile/availability", professionalController.postUpdateAvailability);
+
 // ───────────────────── PROFESSIONAL VERIFICATION ─────────────────────
 
-// Post-onboarding licence submission reuses trusted NIN evidence from onboarding.
-// Uploads remain private and require independent admin review.
-// Pending renewals preserve a current approved licence; expired licences never
-// authorize work, including during the 30-day renewal grace period.
-// Controllers/services enforce ownership and state transitions.
-// Mount the application's CSRF protection before this router.
+// Licence verification reuses trusted NIN evidence from onboarding.
+// Uploaded documents remain private and require independent admin review.
+// Pending renewals preserve a current approved licence.
+// Expired licences do not authorise work, including during the renewal grace period.
+// Ownership and state transitions are enforced by controllers and services.
+// The application's CSRF protection must be mounted before this router.
 
-// Read the professional's verification status.
 router.get(
   "/verification/:professionalProfileId",
   professionalVerificationController.getVerificationStatus
 );
 
-// Upload licenceDocument through the private upload middleware, then persist
-// the submission before committing the file. Do not require shift eligibility.
 router.post(
   "/verification/:professionalProfileId/licence-document",
   parseProfessionalLicenceUpload,
   professionalVerificationController.submitLicenceDocument
 );
 
-// Submit a corrected or replacement licence number.
 router.post(
   "/verification/:professionalProfileId/licence-number",
   professionalVerificationController.changeLicenceNumber
 );
 
-// ───────────────────── PROFESSIONAL PAGES ─────────────────────
+// ───────────────────── PROFESSIONAL BILLING ─────────────────────
 
-router.get("/dashboard", professionalController.getDashboard);
+router.get("/billing", professionalFinanceController.getBilling);
 
-router.get("/cases", professionalShiftClaimController.getCases);
+router.post("/billing/payout-account", professionalFinanceController.saveBankAccount);
 
-// ───────────────────── PROFESSIONAL PROFILE ─────────────────────
+router.post("/billing/withdraw", professionalFinanceController.requestWithdrawal);
 
-// View professional profile and its tabs.
-router.get("/profile", professionalController.getProfile);
+// ───────────────────── PROFESSIONAL RESUMES ─────────────────────
 
-// Update weekly or specific-date availability.
-router.post("/profile/availability", professionalController.postUpdateAvailability);
+// Resume documents remain private.
+// All resume actions are scoped to the authenticated owner.
+
+router.get("/resumes", professionalResumeController.getResumes);
+
+router.post("/resumes", parseProfessionalResumeUpload, professionalResumeController.uploadResume);
+
+router.get("/resumes/:resumeId/document", professionalResumeController.getResumeDocument);
+
+router.post("/resumes/:resumeId/default", professionalResumeController.setDefaultResume);
+
+router.post("/resumes/:resumeId/label", professionalResumeController.renameResume);
+
+router.post("/resumes/:resumeId/archive", professionalResumeController.archiveResume);
+
+// ───────────────────── JOB MARKETPLACE ─────────────────────
+
+router.get("/jobs", professionalJobController.getJobs);
+
+// Fixed routes must precede dynamic job detail routes.
+router.get("/jobs/saved", professionalJobController.getSavedJobs);
+
+router.get("/jobs/:publicationId", professionalJobController.getJob);
 
 // ───────────────────── SAVED JOBS ─────────────────────
-
-router.get("/jobs/saved", professionalJobController.getSavedJobs);
 
 router.post("/jobs/:jobId/save", professionalJobController.saveJob);
 
@@ -103,11 +129,11 @@ router.get("/job-applications", professionalJobApplicationController.getApplicat
 
 router.get("/job-applications/:applicationId", professionalJobApplicationController.getApplication);
 
-// Applications belong to a publication cycle. Resume metadata must come
-// from the upload middleware, not client-supplied request fields.
+// Applications belong to a publication cycle.
+// Resume metadata must originate from the upload middleware.
 router.post(
   "/job-publications/:publicationId/apply",
-  parseJobApplicationResumeUpload,
+  parseProfessionalResumeUpload,
   professionalJobApplicationController.submitApplication
 );
 
@@ -116,7 +142,7 @@ router.post(
   professionalJobApplicationController.withdrawApplication
 );
 
-// ───────────────────── JOB INTERVIEWS ─────────────────────
+// ───────────────────── JOB APPOINTMENTS ─────────────────────
 
 router.get("/job-appointments", professionalJobAppointmentController.getAppointments);
 
@@ -132,12 +158,11 @@ router.post(
   professionalJobAppointmentController.declineAppointment
 );
 
-// ───────────────────── SHIFT PAGES ─────────────────────
-
-// Keep fixed shift paths before dynamic shift detail routes.
+// ───────────────────── SHIFT MARKETPLACE ─────────────────────
 
 router.get("/shifts", professionalShiftController.getShifts);
 
+// Fixed routes must precede dynamic shift detail routes.
 router.get("/shifts/my-shifts", professionalShiftController.getMyShifts);
 
 router.get("/shifts/:shiftId/occurrences", professionalShiftController.getShiftOccurrences);
@@ -146,25 +171,22 @@ router.get("/shifts/:shiftId", professionalShiftController.getShiftDetails);
 
 // ───────────────────── SHIFT APPLICATIONS ─────────────────────
 
-// Middleware checks current professional eligibility before application.
+// Middleware checks current professional eligibility.
 // Services recheck licence evidence, approval and eligibility in transactions.
-// Withdrawal must not cancel an accepted assignment.
 
-// Apply for a shift.
 router.post(
   "/shifts/:shiftId/apply",
   canApplyForShifts,
   professionalShiftApplicationController.createApplication
 );
 
-// Apply for a specific shift occurrence.
 router.post(
   "/shifts/:shiftId/occurrences/:occurrenceId/apply",
   canApplyForShifts,
   professionalShiftApplicationController.createApplication
 );
 
-// Withdraw a pending shift application.
+// Withdrawal must not cancel an accepted assignment.
 router.post(
   "/shifts/:shiftId/applications/:applicationId/withdraw",
   professionalShiftApplicationController.withdrawApplication
@@ -172,7 +194,7 @@ router.post(
 
 // ───────────────────── SHIFT ATTENDANCE ─────────────────────
 
-// Check-in verifies the occurrence PIN and the professional's location.
+// Check-in verifies the occurrence PIN and professional's location.
 router.post(
   "/shifts/:shiftId/occurrences/:occurrenceId/check-in",
   professionalShiftAttendanceController.checkIn
@@ -192,28 +214,33 @@ router.post(
   professionalShiftAttendanceController.requestCheckoutFallback
 );
 
-// Attendance handles absence explanations; worked-but-recorded-absent
-// cases use an attendance_correction claim.
+// Worked-but-recorded-absent cases require an attendance_correction claim.
 router.post(
   "/shifts/:shiftId/occurrences/:occurrenceId/absence-explanation",
   professionalShiftAttendanceController.submitAbsenceExplanation
 );
 
+// ───────────────────── PROFESSIONAL CASES ─────────────────────
+
+router.get("/cases", professionalShiftClaimController.getCases);
+
 // ───────────────────── SHIFT CLAIMS ─────────────────────
 
 // Claim scope and settlement rules remain service-owned.
 // Rejected claims proceed to admin review.
+
 router.post(
   "/shifts/:shiftId/occurrences/:occurrenceId/claims",
   professionalShiftClaimController.submitClaim
 );
 
-// Withdrawal applies to the claim case and consumes its claim right.
+// Withdrawal consumes the claim right for the relevant case.
 router.post("/claims/:claimId/withdraw", professionalShiftClaimController.withdrawClaim);
 
 // ───────────────────── EMPLOYER DISPUTE RESPONSES ─────────────────────
 
 // Employer dispute responses are separate from professional claims.
+
 router.post(
   "/disputes/:disputeId/issues/:issueId/respond",
   professionalShiftClaimController.respondToDispute

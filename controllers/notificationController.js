@@ -1,83 +1,194 @@
-// controllers/notificationController.js
-
 const NotificationService = require("../services/notificationService");
 const logger = require("../utils/logger");
 
+const {
+  normalizeNotificationDestination,
+} = require("../utils/notificationDestination");
+
 function wantsJson(req) {
-  return String(req.headers.accept || "").includes("application/json");
+  return String(req.headers.accept || "")
+    .includes("application/json");
 }
 
 function getBackUrl(req) {
-  return req.get("Referer") || "/";
+  const referer = req.get("Referer");
+
+  if (typeof referer !== "string") return "/";
+
+  try {
+    const url = new URL(referer);
+    const host = req.get("Host");
+
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      !host ||
+      url.host.toLowerCase() !== host.toLowerCase()
+    ) {
+      return "/";
+    }
+
+    return normalizeNotificationDestination(
+      url.pathname + url.search + url.hash
+    ) || "/";
+  } catch {
+    return "/";
+  }
 }
 
 function buildUnreadView(unreadCount) {
-  const normalizedUnreadCount = Number(unreadCount || 0);
+  if (
+    !Number.isSafeInteger(unreadCount) ||
+    unreadCount < 0
+  ) {
+    throw new Error("Invalid unread notification count.");
+  }
 
   return {
-    unreadCount: normalizedUnreadCount,
-    unreadCountText: normalizedUnreadCount > 9 ? "9+" : String(normalizedUnreadCount),
-    unreadBadgeText: `${normalizedUnreadCount} new`,
-    hasUnread: normalizedUnreadCount > 0,
+    unreadCount,
+    unreadCountText:
+      unreadCount > 9 ? "9+" : String(unreadCount),
+    unreadBadgeText: unreadCount + " new",
+    hasUnread: unreadCount > 0,
   };
 }
 
-exports.markNotificationAsRead = async (req, res) => {
-  try {
-    const notification = await NotificationService.markNotificationAsRead({
-      notificationId: req.params.notificationId,
-      recipientUser: req.user._id,
+function respondError(req, res, status, message, code) {
+  res.set("Cache-Control", "no-store");
+
+  if (wantsJson(req)) {
+    return res.status(status).json({
+      success: false,
+      code,
+      message,
     });
+  }
 
-    const unreadCount = await NotificationService.countUnreadNotifications(req.user._id);
+  return res.status(status).type("text/plain").send(message);
+}
 
-    if (wantsJson(req)) {
-      return res.json({
-        success: true,
-        message: notification ? "Notification marked as read." : "Notification not found.",
-        notificationId: req.params.notificationId,
-        ...buildUnreadView(unreadCount),
+function logFailure(context, error) {
+  logger.error(context, {
+    name: error?.name || "Error",
+    code: error?.code || null,
+  });
+}
+
+exports.markNotificationAsRead = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+
+  const notificationId = req.params.notificationId;
+
+  if (
+    typeof notificationId !== "string" ||
+    !/^[a-f0-9]{24}$/i.test(notificationId)
+  ) {
+    return respondError(
+      req,
+      res,
+      400,
+      "Invalid notification identifier.",
+      "INVALID_NOTIFICATION_ID"
+    );
+  }
+
+  if (!req.user?._id) {
+    return respondError(
+      req,
+      res,
+      401,
+      "Please sign in again.",
+      "AUTHENTICATION_REQUIRED"
+    );
+  }
+
+  try {
+    const notification =
+      await NotificationService.markNotificationAsRead({
+        notificationId,
+        recipientUser: req.user._id,
       });
+
+    if (!notification) {
+      return respondError(
+        req,
+        res,
+        404,
+        "Notification not found.",
+        "NOTIFICATION_NOT_FOUND"
+      );
     }
 
-    return res.redirect(getBackUrl(req));
+    if (!wantsJson(req)) {
+      return res.redirect(303, getBackUrl(req));
+    }
+
+    const unreadCount =
+      await NotificationService.countUnreadNotifications(
+        req.user._id
+      );
+
+    return res.json({
+      success: true,
+      message: "Notification marked as read.",
+      notificationId,
+      ...buildUnreadView(unreadCount),
+    });
   } catch (error) {
-    logger.error("Mark notification as read error:", error);
+    logFailure("Notification read-state update failed.", error);
 
-    if (wantsJson(req)) {
-      return res.status(400).json({
-        success: false,
-        message: error.message || "Unable to mark notification as read.",
-      });
-    }
-
-    return res.redirect(getBackUrl(req));
+    return respondError(
+      req,
+      res,
+      500,
+      "Unable to confirm the notification update. Refresh the page and try again.",
+      "NOTIFICATION_UPDATE_FAILED"
+    );
   }
 };
 
 exports.markAllNotificationsAsRead = async (req, res) => {
+  res.set("Cache-Control", "no-store");
+
+  if (!req.user?._id) {
+    return respondError(
+      req,
+      res,
+      401,
+      "Please sign in again.",
+      "AUTHENTICATION_REQUIRED"
+    );
+  }
+
   try {
-    await NotificationService.markAllUserNotificationsAsRead(req.user._id);
+    await NotificationService.markAllUserNotificationsAsRead(
+      req.user._id
+    );
 
-    if (wantsJson(req)) {
-      return res.json({
-        success: true,
-        message: "All notifications marked as read.",
-        ...buildUnreadView(0),
-      });
+    if (!wantsJson(req)) {
+      return res.redirect(303, getBackUrl(req));
     }
 
-    return res.redirect(getBackUrl(req));
+    const unreadCount =
+      await NotificationService.countUnreadNotifications(
+        req.user._id
+      );
+
+    return res.json({
+      success: true,
+      message: unreadCount
+        ? "Notifications marked as read. New unread notifications are available."
+        : "All notifications marked as read.",
+      ...buildUnreadView(unreadCount),
+    });
   } catch (error) {
-    logger.error("Mark all notifications as read error:", error);
+    logFailure("Notification bulk read-state update failed.", error);
 
-    if (wantsJson(req)) {
-      return res.status(400).json({
-        success: false,
-        message: error.message || "Unable to mark notifications as read.",
-      });
-    }
-
-    return res.redirect(getBackUrl(req));
+    return respondError(
+      req,
+      res,
+      500,
+      "Unable to confirm the notification update. Refresh the page and try again.",
+      "NOTIFICATION_UPDATE_FAILED"
+    );
   }
 };

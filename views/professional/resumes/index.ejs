@@ -1,0 +1,140 @@
+<!-- views/professional/resumes/index.ejs -->
+
+<section class="card">
+  <div class="card-body">
+    <h1>My Resumes</h1>
+    <p>
+      Keep reusable resumes for job applications. Each application keeps its submitted document
+      snapshot.
+    </p>
+    <div class="alert alert-info">
+      Upload a new document to replace a resume, select your preferred default, then archive the old
+      version. Archiving does not alter previous applications.
+    </div>
+    <form
+      action="/professional/resumes"
+      method="post"
+      enctype="multipart/form-data"
+      data-resume-action
+      class="border rounded p-5 mb-7"
+    >
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <h2 class="fs-4">Upload resume</h2>
+      <div class="row g-4">
+        <div class="col-md-6">
+          <label class="form-label" for="resume-label">Label</label
+          ><input
+            class="form-control"
+            id="resume-label"
+            name="label"
+            maxlength="120"
+            placeholder="e.g. Clinical CV"
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="resume-file">Resume file</label
+          ><input
+            class="form-control"
+            type="file"
+            name="resume"
+            id="resume-file"
+            accept=".pdf,.doc,.docx"
+            required
+            aria-describedby="resume-help"
+          />
+          <div id="resume-help" class="form-text">
+            PDF, DOC or DOCX, up to 5 MB. PDFs support preview; Word files download.
+          </div>
+        </div>
+      </div>
+      <label class="form-check my-5"
+        ><input class="form-check-input" type="checkbox" name="makeDefault" value="true" /><span
+          class="form-check-label"
+          >Use as my default resume</span
+        ></label
+      ><button class="btn btn-primary">Upload resume</button>
+      <p data-resume-feedback role="status" aria-live="polite" class="mt-3"></p>
+    </form>
+    <h2 class="fs-4">Saved resumes</h2>
+    <% if (!resumes.length) { %>
+      <p class="alert alert-light">
+        You have no saved resumes. Upload one here or save an upload while applying for a job.
+      </p>
+    <% } %>
+    <div class="row g-5">
+      <% resumes.forEach((resume) => { %>
+        <article class="col-12 col-xl-6">
+          <div class="border rounded p-5 h-100">
+            <h3 class="fs-4">
+              <%= resume.label %>
+              <% if (resume.isDefault) { %><span class="badge badge-light-success">Default</span
+                ><% } %>
+            </h3>
+            <p class="text-break"><%= resume.fileName %> · <%= resume.size %></p>
+            <p>Uploaded <%= resume.uploadedAt %></p>
+            <a
+              class="btn btn-light-primary btn-sm mb-4"
+              href="<%= resume.documentUrl %>"
+              target="_blank"
+              rel="noopener"
+              ><%= resume.canPreview ? 'Preview PDF' : 'Download resume' %></a
+            >
+            <form
+              method="post"
+              action="/professional/resumes/<%= resume.id %>/label"
+              data-resume-action
+              class="mb-4"
+            >
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><label
+                class="form-label"
+                for="label-<%= resume.id %>"
+                >Resume label</label
+              >
+              <div class="d-flex gap-3">
+                <input
+                  class="form-control"
+                  id="label-<%= resume.id %>"
+                  name="label"
+                  maxlength="120"
+                  value="<%= resume.label %>"
+                  required
+                /><button class="btn btn-light btn-sm">Rename</button>
+              </div>
+              <p data-resume-feedback role="status" aria-live="polite"></p>
+            </form>
+            <div class="d-flex flex-wrap gap-3">
+              <% if (!resume.isDefault) { %>
+                <form
+                  method="post"
+                  action="/professional/resumes/<%= resume.id %>/default"
+                  data-resume-action
+                >
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button
+                    class="btn btn-light-success btn-sm"
+                  >
+                    Make default
+                  </button>
+                  <p data-resume-feedback role="status" aria-live="polite"></p>
+                </form>
+              <% } %>
+              <form
+                method="post"
+                action="/professional/resumes/<%= resume.id %>/archive"
+                data-resume-action
+                data-confirm-archive
+              >
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" /><button
+                  class="btn btn-light-danger btn-sm"
+                >
+                  Archive resume
+                </button>
+                <p data-resume-feedback role="status" aria-live="polite"></p>
+              </form>
+            </div>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  </div>
+</section>
+<script src="/js/professional/resumes.js" defer></script>

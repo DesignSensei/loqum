@@ -1,3 +1,5 @@
+// controllers/employerBranchPermitPageController.js
+
 const mongoose = require("mongoose");
 
 const FacilityPermitVerificationService = require("../services/facilityPermitVerificationService");
@@ -6,7 +8,7 @@ const logger = require("../utils/logger");
 const BRANCHES_URL = "/employer/business-profile?tab=branches";
 
 function renderNotFound(res, statusCode = 404) {
-  return res.status(statusCode).render("auth/not-found", {
+  return res.status(statusCode).render("errors/not-found", {
     layout: "layouts/auth-layout-no-index",
     title: statusCode === 403 ? "Forbidden" : "Not Found",
   });

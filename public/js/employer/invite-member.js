@@ -367,7 +367,7 @@ var InviteMember = (function () {
         }
 
         editForm.action =
-          "/employer/business-profile/invites/" + encodeURIComponent(inviteId) + "/update";
+          "/employer/invites/" + encodeURIComponent(inviteId) + "/update";
 
         if (editInviteIdInput) {
           editInviteIdInput.value = inviteId;
@@ -415,7 +415,7 @@ var InviteMember = (function () {
 
           axios
             .post(
-              "/employer/business-profile/invites/" + encodeURIComponent(inviteId) + "/resend",
+              "/employer/invites/" + encodeURIComponent(inviteId) + "/resend",
               {
                 _csrf: getCsrfToken(),
               }
@@ -450,11 +450,11 @@ var InviteMember = (function () {
         if (!inviteId) return;
 
         Swal.fire({
-          text: "Delete this invite for " + email + "? This will cancel the invite link.",
+          text: "Revoke this invite for " + email + "? This will cancel the invite link.",
           icon: "warning",
           showCancelButton: true,
           buttonsStyling: false,
-          confirmButtonText: "Yes, delete",
+          confirmButtonText: "Yes, revoke",
           cancelButtonText: "Cancel",
           customClass: {
             confirmButton: "btn btn-danger",
@@ -467,7 +467,7 @@ var InviteMember = (function () {
 
           axios
             .post(
-              "/employer/business-profile/invites/" + encodeURIComponent(inviteId) + "/revoke",
+              "/employer/invites/" + encodeURIComponent(inviteId) + "/revoke",
               {
                 _csrf: getCsrfToken(),
               }
@@ -475,7 +475,7 @@ var InviteMember = (function () {
             .then(function (response) {
               setActionLoading(button, false);
 
-              showSuccess(response.data.message || "Invite deleted successfully.").then(
+              showSuccess(response.data.message || "Invite revoked successfully.").then(
                 function () {
                   window.location.reload();
                 }
@@ -484,7 +484,7 @@ var InviteMember = (function () {
             .catch(function (error) {
               setActionLoading(button, false);
 
-              showError(error.response?.data?.message || "Unable to delete invite.");
+              showError(error.response?.data?.message || "Unable to revoke invite.");
             });
         });
       });

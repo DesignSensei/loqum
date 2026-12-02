@@ -1389,11 +1389,36 @@
 
         // Do not manually set multipart Content-Type.
         // The browser must supply the boundary.
-        const result = await postRequest({
-          url: form.action,
-          csrfToken,
-          body: formData,
-        });
+        let result;
+
+        try {
+          result = await postRequest({
+            url: form.action,
+            csrfToken,
+            body: formData,
+          });
+        } catch (error) {
+          const uncertainOutcome =
+            [
+              "NETWORK_ERROR",
+              "INVALID_SERVER_RESPONSE",
+              "UNEXPECTED_SERVER_RESPONSE",
+              "NON_JSON_ERROR_RESPONSE",
+              "CHECKOUT_OUTCOME_UNCERTAIN",
+            ].includes(error?.code) ||
+            Number(error?.statusCode) >= 500;
+
+          if (uncertainOutcome) {
+            throw createError(
+              "Your checkout outcome could not be confirmed. " +
+              "Refresh the shift page and check your recorded attendance " +
+              "before attempting checkout again.",
+              "CHECKOUT_OUTCOME_UNCERTAIN"
+            );
+          }
+
+          throw error;
+        }
 
         completeAction(result.message || "You have checked out successfully.");
       });

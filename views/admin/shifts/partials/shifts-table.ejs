@@ -1,0 +1,43 @@
+<!-- views/admin/shifts/partials/shifts-table.ejs -->
+
+<div class="table-responsive">
+  <table class="table table-row-dashed align-middle">
+    <thead>
+      <tr class="fw-bold text-gray-600">
+        <th>Shift</th>
+        <th>Schedule</th>
+        <th>Status</th>
+        <th>Payment</th>
+        <th>Employer / branch</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% items.forEach(function(shift) { %>
+        <tr>
+          <td>
+            <a class="fw-bold" href="/admin/shifts/<%= shift.id %>"><%= shift.roleTitle || shift.referenceCode || 'Shift details' %></a>
+            <div class="text-muted"><%= shift.referenceCode || shift.id %></div>
+          </td>
+          <td>
+            <%= shift.start.display %> – <%= shift.end.display %>
+            <div class="text-muted"><%= shift.start.timeZone || 'Time zone unavailable' %></div>
+          </td>
+          <td><%- include('status', {status:shift.status}) %></td>
+          <td>
+            <%- include('status', {status:shift.paymentStatus}) %>
+            <div class="mt-2">Funded: <%= shift.fundedAmount.display %></div>
+          </td>
+          <td>
+            <div class="text-break"><%= shift.employerProfileId || 'Not available' %></div>
+            <div class="text-muted text-break"><%= shift.branchId || 'Not available' %></div>
+          </td>
+        </tr>
+      <% }) %>
+      <% if (!items.length) { %>
+        <tr>
+          <td colspan="5" class="text-center text-muted py-8">No shifts match these filters.</td>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
+</div>

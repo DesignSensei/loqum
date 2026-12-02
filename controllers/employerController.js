@@ -73,7 +73,7 @@ function sendForbidden(res, message) {
 }
 
 function sendForbiddenPage(res) {
-  return res.status(403).render("auth/not-found", {
+  return res.status(403).render("errors/not-found", {
     layout: "layouts/auth-layout-no-index",
     title: "Forbidden",
   });

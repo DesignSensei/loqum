@@ -1,0 +1,13 @@
+<!-- views/auth/account-restricted.ejs -->
+
+<section class="card card-flush w-lg-650px py-5" aria-labelledby="account-restriction-title">
+  <div class="card-body py-10 py-lg-15">
+    <h1 id="account-restriction-title" class="fw-bold text-gray-900 mb-5"><%= title %></h1>
+    <p class="fs-6 text-gray-700 mb-7"><%= message %></p>
+    <p class="text-muted mb-7">Please contact LOQUM Support if you need help with your account.</p>
+    <form action="/logout" method="post">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <button class="btn btn-primary" type="submit">Sign out</button>
+    </form>
+  </div>
+</section>

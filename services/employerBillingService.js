@@ -5,6 +5,9 @@ const EmployerMember = require("../models/EmployerMember");
 const Transaction = require("../models/Transaction");
 const ShiftOccurrence = require("../models/ShiftOccurrence");
 const BankAccount = require("../models/BankAccount");
+const EmployerRefundBatch = require("../models/EmployerRefundBatch");
+const { lockPayoutBankAccount } = require("./helpers/payoutBankAccountLock");
+const { createServiceError } = require("./helpers/serviceErrorHelper");
 const JobPublication = require("../models/JobPublication");
 const Subscription = require("../models/Subscription");
 const SubscriptionPayment = require("../models/SubscriptionPayment");
@@ -89,15 +92,11 @@ class EmployerBillingService {
 
   /* ---------- Resolve authorized billing-page access ---------- */
 
-  static async getEmployerProfileForBillingView({
-    userId,
-    employerProfile,
-  }) {
+  static async getEmployerProfileForBillingView({ userId, employerProfile }) {
     if (!userId || !employerProfile?._id) {
-      throw Object.assign(
-        new Error("Employer billing access is unavailable."),
-        { statusCode: 403 }
-      );
+      throw Object.assign(new Error("Employer billing access is unavailable."), {
+        statusCode: 403,
+      });
     }
 
     const profile = await EmployerProfile.findOne({
@@ -106,10 +105,9 @@ class EmployerBillingService {
     });
 
     if (!profile) {
-      throw Object.assign(
-        new Error("Employer billing access is unavailable."),
-        { statusCode: 403 }
-      );
+      throw Object.assign(new Error("Employer billing access is unavailable."), {
+        statusCode: 403,
+      });
     }
 
     // Preserve primary employer access.
@@ -119,10 +117,9 @@ class EmployerBillingService {
 
     // Delegated access ends when business closure begins.
     if (profile.accountStatus === "closing") {
-      throw Object.assign(
-        new Error("Employer billing access is unavailable."),
-        { statusCode: 403 }
-      );
+      throw Object.assign(new Error("Employer billing access is unavailable."), {
+        statusCode: 403,
+      });
     }
 
     // Recheck current membership instead of trusting a profile ID.
@@ -132,7 +129,9 @@ class EmployerBillingService {
       accountStatus: "active",
       isCurrent: true,
       role: { $in: ["admin", "branch_manager"] },
-    }).select("_id").lean();
+    })
+      .select("_id")
+      .lean();
 
     if (!member) {
       throw Object.assign(
@@ -1457,6 +1456,7 @@ class EmployerBillingService {
       }
 
       if (existingAccount && replaceExisting) {
+        await EmployerBillingService.assertWithdrawalAccountCanChange(existingAccount, session);
         const deactivationResult = await BankAccount.updateOne(
           {
             _id: existingAccount._id,
@@ -1515,6 +1515,40 @@ class EmployerBillingService {
     });
   }
 
+  // Lock before checking pins: a concurrent reservation or consent must retry
+  // against the account's final state instead of committing a stale read.
+  static async assertWithdrawalAccountCanChange(bankAccount, session) {
+    await lockPayoutBankAccount(bankAccount, session);
+    const withdrawal = await Transaction.findOne({
+      bankAccount: bankAccount._id,
+      type: "withdrawal",
+      status: { $in: ["pending", "processing"] },
+    })
+      .select("_id")
+      .session(session)
+      .lean();
+    const refund = await EmployerRefundBatch.findOne({
+      business: bankAccount.employer,
+      lines: {
+        $elemMatch: {
+          "bankConsent.bankAccount": bankAccount._id,
+          "bankConsent.status": "confirmed",
+          "retry.status": { $in: ["queued", "submitting", "submitted"] },
+        },
+      },
+    })
+      .select("_id")
+      .session(session)
+      .lean();
+    if (withdrawal || refund)
+      throw createServiceError({
+        message:
+          "This payout account is in use by a pending withdrawal or refund. Wait for reconciliation before replacing or removing it.",
+        code: "PAYOUT_BANK_ACCOUNT_IN_USE",
+        statusCode: 409,
+      });
+  }
+
   /* ---------- Remove employer withdrawal bank account ---------- */
 
   static async removeEmployerWithdrawalAccount({
@@ -1526,38 +1560,31 @@ class EmployerBillingService {
 
     const normalizedCurrentTime = EmployerBillingService.normalizeCurrentTime(currentTime);
 
-    const existingAccount = await EmployerBillingService.getActiveEmployerBankAccount(profile._id);
-
-    if (!existingAccount) {
-      throw new Error("No active withdrawal bank account was found.");
-    }
-
-    const result = await BankAccount.updateOne(
-      {
-        _id: existingAccount._id,
-        ownerType: "employer",
-        employer: profile._id,
-        isActive: true,
-      },
-      {
-        $set: {
-          isActive: false,
-          deactivatedAt: normalizedCurrentTime,
-        },
-      }
-    );
-
-    if (result.modifiedCount !== 1) {
-      throw new Error(
-        "The active withdrawal bank account changed while it was being removed. Please try again."
+    return WalletService.runWithOptionalTransaction({}, async (session) => {
+      const existingAccount = await EmployerBillingService.getActiveEmployerBankAccount(
+        profile._id,
+        { session }
       );
-    }
-
-    return {
-      outcome: "removed",
-
-      message: "Withdrawal bank account removed successfully.",
-    };
+      if (!existingAccount)
+        throw createServiceError({
+          message: "No active withdrawal bank account was found.",
+          code: "PAYOUT_BANK_ACCOUNT_NOT_FOUND",
+          statusCode: 404,
+        });
+      await EmployerBillingService.assertWithdrawalAccountCanChange(existingAccount, session);
+      const result = await BankAccount.updateOne(
+        { _id: existingAccount._id, ownerType: "employer", employer: profile._id, isActive: true },
+        { $set: { isActive: false, deactivatedAt: normalizedCurrentTime } },
+        { session }
+      );
+      if (result.modifiedCount !== 1)
+        throw createServiceError({
+          message: "The payout account changed. Refresh and try again.",
+          code: "PAYOUT_BANK_ACCOUNT_CHANGED",
+          statusCode: 409,
+        });
+      return { outcome: "removed", message: "Withdrawal bank account removed successfully." };
+    });
   }
 
   /* ---------- Build subscription plan display state ---------- */
@@ -1719,10 +1746,7 @@ class EmployerBillingService {
 
   /* ---------- Get subscription payment history ---------- */
 
-  static async getSubscriptionPaymentHistory({
-    employerProfileId,
-    currentTime = new Date(),
-  }) {
+  static async getSubscriptionPaymentHistory({ employerProfileId, currentTime = new Date() }) {
     const now = EmployerBillingService.normalizeCurrentTime(currentTime);
 
     const recentLimit = 20;
@@ -1750,31 +1774,30 @@ class EmployerBillingService {
       _id: -1,
     };
 
-    const [recentPayments, outstandingPayments] =
-      await Promise.all([
-        SubscriptionPayment.find({
-          business: employerProfileId,
-        })
-          .select(fields)
-          .sort(sort)
-          .limit(recentLimit)
-          .lean(),
+    const [recentPayments, outstandingPayments] = await Promise.all([
+      SubscriptionPayment.find({
+        business: employerProfileId,
+      })
+        .select(fields)
+        .sort(sort)
+        .limit(recentLimit)
+        .lean(),
 
-        SubscriptionPayment.find({
-          business: employerProfileId,
-          $or: [
-            { paymentStatus: "pending" },
-            {
-              paymentStatus: "paid",
-              appliedAt: null,
-            },
-          ],
-        })
-          .select(fields)
-          .sort(sort)
-          .limit(outstandingLimit + 1)
-          .lean(),
-      ]);
+      SubscriptionPayment.find({
+        business: employerProfileId,
+        $or: [
+          { paymentStatus: "pending" },
+          {
+            paymentStatus: "paid",
+            appliedAt: null,
+          },
+        ],
+      })
+        .select(fields)
+        .sort(sort)
+        .limit(outstandingLimit + 1)
+        .lean(),
+    ]);
 
     const selectedPayments = new Map();
 
@@ -1787,23 +1810,12 @@ class EmployerBillingService {
     }
 
     const payments = [...selectedPayments.values()].map((payment) => {
-      const view = EmployerBillingService.buildSubscriptionPaymentView(
-        payment,
-        now
-      );
+      const view = EmployerBillingService.buildSubscriptionPaymentView(payment, now);
 
       const canVerify =
-        (
-          payment.paymentStatus === "pending" &&
-          ["paystack_checkout", "paystack_authorization"].includes(
-            payment.paymentMethod
-          )
-        ) ||
-        (
-          payment.paymentStatus === "paid" &&
-          !payment.appliedAt &&
-          !view.scheduled
-        );
+        (payment.paymentStatus === "pending" &&
+          ["paystack_checkout", "paystack_authorization"].includes(payment.paymentMethod)) ||
+        (payment.paymentStatus === "paid" && !payment.appliedAt && !view.scheduled);
 
       return {
         id: view.id,
@@ -1821,9 +1833,7 @@ class EmployerBillingService {
         periodStartDisplay: view.periodStartDisplay,
         canVerify,
         verificationUrl: canVerify
-          ? "/employer/billing/subscription-payments/" +
-            view.id +
-            "/verify"
+          ? "/employer/billing/subscription-payments/" + view.id + "/verify"
           : null,
       };
     });
@@ -1832,8 +1842,7 @@ class EmployerBillingService {
       payments,
       hasPayments: payments.length > 0,
       recentLimit,
-      hasMoreOutstanding:
-        outstandingPayments.length > outstandingLimit,
+      hasMoreOutstanding: outstandingPayments.length > outstandingLimit,
     };
   }
 
@@ -2032,8 +2041,7 @@ class EmployerBillingService {
         .sort(paymentSort)
         .lean();
 
-    const pendingPlanChangeReference =
-      subscription.pendingPlanChange?.paymentReference || null;
+    const pendingPlanChangeReference = subscription.pendingPlanChange?.paymentReference || null;
 
     const [
       latestPayment,
@@ -2056,9 +2064,7 @@ class EmployerBillingService {
       pendingPlanChangeReference
         ? findSubscriptionPayment({
             paymentKind: "plan_change",
-            paymentReference: String(
-              pendingPlanChangeReference
-            ).toUpperCase(),
+            paymentReference: String(pendingPlanChangeReference).toUpperCase(),
           })
         : findSubscriptionPayment({
             paymentKind: "plan_change",
@@ -2079,9 +2085,7 @@ class EmployerBillingService {
 
     const priceMinor = Number(planSnapshot.priceMinor || 0);
 
-    const activeJobSlots = active
-      ? Number(planSnapshot.benefits?.activeJobSlots || 0)
-      : 0;
+    const activeJobSlots = active ? Number(planSnapshot.benefits?.activeJobSlots || 0) : 0;
 
     const occupiedJobSlots = activePublications.length;
 
@@ -2092,7 +2096,7 @@ class EmployerBillingService {
       : "No active subscription slots available.";
 
     const basePlatformFeeRate = active
-      ? planSnapshot.benefits?.basePlatformFeeRate ?? null
+      ? (planSnapshot.benefits?.basePlatformFeeRate ?? null)
       : null;
 
     const basePlatformFeePercentDisplay =
@@ -2177,22 +2181,16 @@ class EmployerBillingService {
       active && !cancellationScheduled && !planChangePending && !renewalOutstanding;
 
     const cancellationBlockedByRenewal =
-      active &&
-      !cancellationScheduled &&
-      Boolean(outstandingRenewalPayment);
+      active && !cancellationScheduled && Boolean(outstandingRenewalPayment);
 
-    const cancellationRestrictionMessage =
-      cancellationBlockedByRenewal
-        ? outstandingRenewalPayment.paymentStatus === "paid"
-          ? "Your next billing period has already been paid for. You can schedule cancellation after that renewal takes effect."
-          : "Resolve the outstanding renewal payment before scheduling cancellation. Use Check payment status below."
-        : null;
+    const cancellationRestrictionMessage = cancellationBlockedByRenewal
+      ? outstandingRenewalPayment.paymentStatus === "paid"
+        ? "Your next billing period has already been paid for. You can schedule cancellation after that renewal takes effect."
+        : "Resolve the outstanding renewal payment before scheduling cancellation. Use Check payment status below."
+      : null;
 
     const canCancel =
-      active &&
-      !cancellationScheduled &&
-      !planChangePending &&
-      !cancellationBlockedByRenewal;
+      active && !cancellationScheduled && !planChangePending && !cancellationBlockedByRenewal;
 
     const canSubscribe = ["cancelled", "expired"].includes(storedStatus);
 
@@ -2277,9 +2275,7 @@ class EmployerBillingService {
 
       automaticRenewalVisible: active,
 
-      automaticRenewalEnabled:
-        active &&
-        subscription.autoRenewalEnabled === true,
+      automaticRenewalEnabled: active && subscription.autoRenewalEnabled === true,
 
       automaticRenewalCanEnable:
         active &&

@@ -1,5 +1,8 @@
 // controllers/professionalJobApplicationController.js
 
+const { JOB_APPLICATION_WITHDRAWAL_REASONS } = require("../constants/jobApplication");
+const { formatStatus } = require("../utils/statusHelper");
+
 const JobApplicationService = require("../services/jobApplicationService");
 const JobApplicationQueryService = require("../services/jobs/applications/jobApplicationQueryService");
 const JobApplicationViewService = require("../services/jobs/applications/jobApplicationViewService");
@@ -9,7 +12,7 @@ const logger = require("../utils/logger");
 const PROFESSIONAL_APPLICATIONS_VIEW = "professional/job-applications/index";
 const PROFESSIONAL_APPLICATION_DETAIL_VIEW = "professional/job-applications/show";
 const PROFESSIONAL_APPLICATIONS_URL = "/professional/job-applications";
-const MARKETPLACE_JOBS_URL = "/jobs";
+const MARKETPLACE_JOBS_URL = "/professional/jobs";
 
 /* ─────────────────────────────── HELPERS ─────────────────────────────── */
 
@@ -36,10 +39,15 @@ function isOperationalServiceError(error) {
   );
 }
 
-function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
+function handleJsonError({
+  res,
+  error,
+  logContext,
+  fallbackMessage,
+  fallbackCode,
+}) {
   const isOperationalError = isOperationalServiceError(error);
-
-  const candidateStatusCode = Number(error?.statusCode);
+  const candidateStatusCode = error?.statusCode;
 
   const statusCode =
     isOperationalError &&
@@ -47,23 +55,41 @@ function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode
     candidateStatusCode >= 400 &&
     candidateStatusCode <= 599
       ? candidateStatusCode
-      : isOperationalError
-        ? 400
-        : 500;
+      : 500;
+
+  const exposeError =
+    isOperationalError &&
+    statusCode >= 400 &&
+    statusCode < 500;
 
   if (statusCode >= 500) {
-    logger.error(`${logContext}:`, error);
+    logger.error(logContext + ":", error);
   } else {
-    logger.warn(`${logContext} rejected: ` + `${error.code || "UNKNOWN"} - ` + error.message);
+    logger.warn(
+      logContext +
+        " rejected: " +
+        (error.code || "UNKNOWN") +
+        " - " +
+        error.message
+    );
   }
 
   const response = {
     success: false,
-    message: isOperationalError ? error.message : fallbackMessage,
-    code: isOperationalError ? error.code : fallbackCode,
+    message: exposeError
+      ? error.message
+      : fallbackMessage,
+    code: exposeError
+      ? error.code || fallbackCode
+      : fallbackCode,
   };
 
-  if (isOperationalError && error.details && typeof error.details === "object") {
+  if (
+    exposeError &&
+    error.details &&
+    typeof error.details === "object" &&
+    !Array.isArray(error.details)
+  ) {
     response.details = error.details;
   }
 
@@ -88,16 +114,16 @@ function getProfessionalReadContext(req) {
 }
 
 function getTrustedResumeUpload(req) {
-  return req.jobApplicationResumeUpload || null;
+  return req.professionalResumeUpload || null;
 }
 
 async function cleanupTrustedResumeUpload(req) {
-  if (typeof req.cleanupJobApplicationResumeUpload !== "function") {
+  if (typeof req.cleanupProfessionalResumeUpload !== "function") {
     return;
   }
 
   try {
-    await req.cleanupJobApplicationResumeUpload();
+    await req.cleanupProfessionalResumeUpload();
   } catch (error) {
     logger.error("Professional Job application resume cleanup error:", error);
   }
@@ -156,37 +182,39 @@ function normalizeScreeningAnswers(value) {
 }
 
 function getPublicServiceResult(result) {
-  if (!result || typeof result !== "object" || Array.isArray(result)) {
-    return result;
+  const application = result.application;
+
+  const publicResult = {
+    application: {
+      _id: String(application._id),
+      referenceCode: application.referenceCode,
+      status: application.status,
+    },
+  };
+
+  if (result.submitted === true) {
+    publicResult.submitted = true;
   }
 
-  const { events, ...publicResult } = result;
+  if (result.withdrawn === true) {
+    publicResult.withdrawn = true;
+  }
+
+  if (result.resume) {
+    publicResult.resume = {
+      source: result.resume.source,
+      professionalResumeId:
+        result.resume.professionalResumeId || null,
+      savedToProfile: result.resume.savedToProfile === true,
+    };
+  }
 
   return publicResult;
 }
 
 /* ─────────────────────────────── APPLICATION READS ─────────────────────────────── */
 
-/**
- * Professional application-history reads are orchestrated here.
- *
- * JobApplicationQueryService owns:
- * - professional-profile ownership;
- * - application ownership;
- * - status filtering;
- * - exact publication-cycle history;
- * - counts; and
- * - pagination.
- *
- * JobApplicationViewService owns:
- * - advertised Job snapshot presentation;
- * - application status presentation;
- * - CV metadata presentation;
- * - withdrawal action availability;
- * - filters;
- * - pagination; and
- * - empty states.
- */
+// Ownership and page presentation are delegated to the query and view services.
 
 exports.getApplications = async (req, res, next) => {
   try {
@@ -270,6 +298,10 @@ exports.getApplication = async (req, res, next) => {
       ],
       csrfToken: req.csrfToken(),
       applicationView,
+      withdrawalReasons: JOB_APPLICATION_WITHDRAWAL_REASONS.map((value) => ({
+        value,
+        label: formatStatus(value),
+      })),
     });
   } catch (error) {
     logger.error("Professional Job application detail page error:", error);
@@ -280,33 +312,40 @@ exports.getApplication = async (req, res, next) => {
 
 /* ─────────────────────────────── APPLY ─────────────────────────────── */
 
-/**
- * A CV is mandatory for every permanent Job application.
- *
- * The client may select an existing ProfessionalResume by resumeId.
- *
- * A fresh upload must be normalized by trusted upload middleware and placed on:
- *
- * req.jobApplicationResumeUpload
- *
- * Raw req.body.resume data is never trusted.
- */
+// Fresh resumes must come from trusted upload middleware, never raw request data.
 
 exports.submitApplication = async (req, res) => {
+  let serviceInvoked = false;
+
   try {
-    const result = await JobApplicationService.submitApplication({
+    const payload = {
       publicationId: req.params.publicationId,
       professionalProfileId: getProfessionalProfileId(req),
       submittedByUserId: getActorUserId(req),
       coverNote: req.body?.coverNote ?? null,
       resumeId: req.body?.resumeId || null,
       resume: getTrustedResumeUpload(req),
-      saveResumeToProfile: normalizeBooleanFlag(req.body?.saveResumeToProfile),
-      saveResumeAsDefault: normalizeBooleanFlag(req.body?.saveResumeAsDefault),
+      saveResumeToProfile: normalizeBooleanFlag(
+        req.body?.saveResumeToProfile
+      ),
+      saveResumeAsDefault: normalizeBooleanFlag(
+        req.body?.saveResumeAsDefault
+      ),
       resumeLabel: req.body?.resumeLabel ?? null,
-      screeningAnswers: normalizeScreeningAnswers(req.body?.screeningAnswers),
+      screeningAnswers: normalizeScreeningAnswers(
+        req.body?.screeningAnswers
+      ),
       currentTime: new Date(),
-    });
+    };
+
+    serviceInvoked = true;
+
+    const result = await JobApplicationService.submitApplication(
+      payload
+    );
+
+    // The application transaction has completed. Its document must remain.
+    req.cleanupProfessionalResumeUpload = null;
 
     setNoStoreHeaders(res);
 
@@ -316,13 +355,30 @@ exports.submitApplication = async (req, res) => {
       data: getPublicServiceResult(result),
     });
   } catch (error) {
-    await cleanupTrustedResumeUpload(req);
+    const hasUnknownCommitResult =
+      (typeof error?.hasErrorLabel === "function" &&
+        error.hasErrorLabel("UnknownTransactionCommitResult")) ||
+      (Array.isArray(error?.errorLabels) &&
+        error.errorLabels.includes("UnknownTransactionCommitResult"));
+
+    // Delete only before service invocation or after an explicitly
+    // confirmed safe transaction failure. Otherwise retain the file.
+    if (
+      !hasUnknownCommitResult &&
+      (
+        !serviceInvoked ||
+        error?.applicationResumeUploadSafeToDelete === true
+      )
+    ) {
+      await cleanupTrustedResumeUpload(req);
+    }
 
     return handleJsonError({
       res,
       error,
       logContext: "Professional Job application submission",
-      fallbackMessage: "Your Job application could not be submitted. Please try again.",
+      fallbackMessage:
+        "Your Job application could not be confirmed. Check My Applications before trying again.",
       fallbackCode: "JOB_APPLICATION_SUBMISSION_FAILED",
     });
   }

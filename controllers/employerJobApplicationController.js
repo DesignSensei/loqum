@@ -7,6 +7,13 @@ const JobApplicationQueryService = require("../services/jobs/applications/jobApp
 const JobApplicationViewService = require("../services/jobs/applications/jobApplicationViewService");
 
 const logger = require("../utils/logger");
+const { pipeline } = require("node:stream/promises");
+const ProfessionalResume = require("../models/ProfessionalResume");
+const UploadStorageService = require("../services/storage/uploadStorageService");
+const EmployerRecruitmentViewService = require("../services/employerRecruitmentViewService");
+const { createServiceError } = require("../services/helpers/serviceErrorHelper");
+
+const MAX_APPLICATION_RESUME_SIZE_BYTES = 5 * 1024 * 1024;
 
 const EMPLOYER_APPLICATIONS_VIEW = "employer/jobs/applications";
 const EMPLOYER_APPLICATION_DETAIL_VIEW = "employer/jobs/application-show";
@@ -201,6 +208,14 @@ exports.getApplication = async (req, res, next) => {
     const applicationView =
       JobApplicationViewService.buildEmployerApplicationDetailView(applicationData);
 
+    // Private storage references are never browser URLs. Stream the authorized snapshot.
+    if (applicationView.application?.resume) {
+      applicationView.application.resume.documentUrl = applicationView.application.resume
+        .canAccessDocument
+        ? `/employer/job-applications/${applicationView.application.id}/resume`
+        : null;
+    }
+
     setNoStoreHeaders(res);
 
     const job = applicationView.job;
@@ -244,15 +259,12 @@ exports.getApplication = async (req, res, next) => {
       breadcrumbs,
       csrfToken: req.csrfToken(),
       applicationView,
+      interviewLinks:
+        EmployerRecruitmentViewService.buildApplicationInterviewLinks(applicationData),
 
       // Recruitment actions are enabled only after the browser script
       // has installed its confirmation and submission handlers.
-      scripts: [
-        {
-          src: "/js/employer/job-application-show.js",
-          defer: true,
-        },
-      ],
+      scripts: '<script src="/js/employer/job-application-show.js" defer></script>',
     });
   } catch (error) {
     logger.error("Employer Job application detail page error:", error);
@@ -450,5 +462,86 @@ exports.hireApplication = async (req, res) => {
       fallbackMessage: "The applicant could not be hired. Please try again.",
       fallbackCode: "JOB_APPLICATION_HIRE_FAILED",
     });
+  }
+};
+
+// ───────────────────── AUTHORIZED APPLICATION CV ─────────────────────
+
+exports.getApplicationResume = async (req, res, next) => {
+  setNoStoreHeaders(res);
+  let openedFile;
+
+  try {
+    // Reuse the same employer membership and branch-scoped authorization as ATS detail.
+    const applicationData = await JobApplicationQueryService.getEmployerApplicationDetailData({
+      userId: getActorUserId(req),
+      employerProfile: req.employerProfile,
+      employerContext: req.employerContext || null,
+      applicationId: req.params.applicationId,
+      currentTime: new Date(),
+    });
+    const application = applicationData.application;
+    const resume = application?.resumeSnapshot;
+    const professionalId = JobApplicationViewService.toId(application?.professional);
+    const allowedMimeTypes = ProfessionalResume.schema.path("mimeType").enumValues;
+
+    if (
+      !applicationData.canViewApplications ||
+      !resume?.documentUrl ||
+      !professionalId ||
+      !allowedMimeTypes.includes(resume.mimeType) ||
+      !Number.isSafeInteger(resume.sizeBytes) ||
+      resume.sizeBytes <= 0 ||
+      resume.sizeBytes > MAX_APPLICATION_RESUME_SIZE_BYTES
+    ) {
+      throw createServiceError({
+        message: "The application CV is unavailable.",
+        code: "APPLICATION_CV_UNAVAILABLE",
+        statusCode: 404,
+      });
+    }
+
+    openedFile = await UploadStorageService.openPrivateFile({
+      fileUrl: resume.documentUrl,
+      expectedCategory: "professional_resume",
+      expectedOwnerId: professionalId,
+    });
+
+    if (
+      openedFile.visibility !== "private" ||
+      openedFile.mimeType !== resume.mimeType ||
+      openedFile.fileSizeBytes !== resume.sizeBytes ||
+      openedFile.contentLength !== resume.sizeBytes ||
+      openedFile.partial !== false ||
+      !openedFile.stream?.pipe
+    ) {
+      throw createServiceError({
+        message: "The stored CV failed document checks.",
+        code: "APPLICATION_CV_INVALID",
+        statusCode: 500,
+      });
+    }
+
+    const isPdfDocument = resume.mimeType === "application/pdf";
+    const extension = isPdfDocument
+      ? "pdf"
+      : resume.mimeType === "application/msword"
+        ? "doc"
+        : "docx";
+    res.set({
+      "Content-Type": resume.mimeType,
+      "Content-Length": String(openedFile.contentLength),
+      "Content-Disposition": `${isPdfDocument ? "inline" : "attachment"}; filename="application-cv-${application._id}.${extension}"`,
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox",
+      "Accept-Ranges": "none",
+    });
+    await pipeline(openedFile.stream, res);
+  } catch (error) {
+    openedFile?.stream?.destroy?.();
+    if (res.headersSent) return res.destroy();
+    for (const header of ["Content-Type", "Content-Length", "Content-Disposition"])
+      res.removeHeader(header);
+    return next(error);
   }
 };

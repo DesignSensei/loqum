@@ -1,5 +1,7 @@
 // services/adminProfessionalVerificationService.js
 
+const { getLicenceReviewToken } = require("../utils/licenceReviewToken");
+
 const mongoose = require("mongoose");
 
 const ProfessionalProfile = require("../models/ProfessionalProfile");
@@ -757,6 +759,9 @@ class AdminProfessionalVerificationService {
           documentAvailable: Boolean(profile.licenceDocumentUrl),
           pendingDocumentAvailable: Boolean(profile.licencePendingDocumentUrl),
           pendingDocumentSubmittedAt: profile.licencePendingDocumentSubmittedAt,
+          pendingDocumentReviewToken: getLicenceReviewToken(
+            profile.licencePendingDocumentUrl
+          ),
           upcomingLicence: upcoming
             ? {
                 reviewId: String(upcoming.reviewId),
@@ -925,6 +930,7 @@ class AdminProfessionalVerificationService {
     licensingYear = null,
     councilReviewed = false,
     councilSource = null,
+    expectedLicenceReviewToken = null,
   } = {}) {
     await this.assertAdmin(adminUserId);
 
@@ -951,6 +957,7 @@ class AdminProfessionalVerificationService {
       licensingYear: licensingYear === "" ? null : licensingYear,
       councilReviewed: councilCheck,
       councilSource: councilSource === "" ? null : councilSource,
+      expectedLicenceReviewToken,
     });
   }
 

@@ -1,0 +1,70 @@
+<!-- views/admin/shifts/applications/show.ejs -->
+
+<section class="card">
+  <div class="card-body">
+    <h1 class="mb-5"><%= applicationView.pageTitle %></h1>
+    <%- include('../partials/navigation') %>
+    <div class="d-flex gap-3 mb-6">
+      <a class="btn btn-light-primary" href="/admin/shifts/<%= applicationView.shift.id %>">View shift</a
+      ><a class="btn btn-light" href="/admin/shifts/<%= applicationView.shift.id %>/applications">Applications</a>
+    </div>
+    <p class="alert alert-info">
+      Application oversight is read-only. Hiring decisions remain with the employer.
+    </p>
+    <dl class="row gy-3">
+      <dt class="col-md-3">Shift</dt>
+      <dd class="col-md-9"><%= applicationView.shift.roleTitle || applicationView.shift.referenceCode || applicationView.shift.id %></dd>
+      <dt class="col-md-3">Application</dt>
+      <dd class="col-md-9 text-break"><%= applicationView.application.id %> · <%= applicationView.application.statusLabel %></dd>
+      <dt class="col-md-3">Hiring scope</dt>
+      <dd class="col-md-9"><%= applicationView.application.applicationTypeLabel %> · Round <%= applicationView.application.applicationRound ?? '–' %> · Slot <%= applicationView.application.slotNumber ?? 'Not assigned' %></dd>
+      <dt class="col-md-3">Professional profile</dt>
+      <dd class="col-md-9">
+        <%= applicationView.application.professionalProfileId || 'Not recorded' %><% if (applicationView.professionalRecordAvailable) { %>
+          <div><%= applicationView.professional.type || 'Type not recorded' %> · <%= applicationView.professional.specialty || 'Specialty not recorded' %> · <%= applicationView.professional.yearsOfExperience ?? 'Unknown' %> years of experience</div>
+          <div>Approval: <%= applicationView.professional.professionalApprovalStatus || 'Not recorded' %> · Licence: <%= applicationView.professional.licenceVerificationStatus || 'Not recorded' %></div>
+        <% } else { %>
+          <div class="text-warning">The linked professional record is unavailable.</div>
+        <% } %>
+      </dd>
+      <dt class="col-md-3">Occurrence target</dt>
+      <dd class="col-md-9">
+        <% if (applicationView.occurrence) { %><a href="/admin/shifts/<%= applicationView.shift.id %>?occurrenceId=<%= applicationView.occurrence.id %>"
+            ><%= applicationView.occurrence.referenceCode || applicationView.occurrence.id %></a
+          >
+          <div><%= applicationView.occurrence.start.display %> – <%= applicationView.occurrence.end.display %> UTC · <%= applicationView.occurrence.statusLabel %></div>
+        <% } else if (applicationView.occurrenceLinkStatus === 'unresolved') { %><span class="text-warning"
+            >The recorded occurrence could not be resolved.</span
+          >
+          <div class="text-break"><%= applicationView.application.occurrenceId %></div>
+        <% } else { %>Whole schedule or remaining schedule; no individual occurrence target.<% } %>
+      </dd>
+      <dt class="col-md-3">Assignment references</dt>
+      <dd class="col-md-9 text-break">Replaced: <%= applicationView.application.replacementForAssignmentId || 'Not applicable' %><br />Accepted: <%= applicationView.application.acceptedAssignmentId || 'Not recorded' %></dd>
+      <dt class="col-md-3">Professional note</dt>
+      <dd class="col-md-9 text-break"><%= applicationView.application.professionalNote || 'No note recorded' %></dd>
+      <dt class="col-md-3">Employer private note</dt>
+      <dd class="col-md-9 text-break"><%= applicationView.application.employerPrivateNote || 'No note recorded' %></dd>
+      <dt class="col-md-3">Rejection / withdrawal</dt>
+      <dd class="col-md-9"><%= applicationView.application.rejectedReason || 'No rejection reason recorded' %><br /><%= applicationView.application.withdrawalReason || 'No withdrawal reason recorded' %></dd>
+      <dt class="col-md-3">Recorded reviewer</dt>
+      <dd class="col-md-9 text-break"><%= applicationView.application.reviewedByUserId || 'Not recorded' %> · <%= applicationView.application.reviewedAt.display %> UTC</dd>
+      <% if (applicationView.application.matchSnapshot) { %>
+        <dt class="col-md-3">Matching snapshot</dt>
+        <dd class="col-md-9"><%= applicationView.application.matchSnapshot.professionalType || 'Not recorded' %> · <%= applicationView.application.matchSnapshot.specialty || 'No specialty recorded' %> · <%= applicationView.application.matchSnapshot.yearsOfExperience ?? 'Unknown' %> years of experience</dd>
+      <% } %>
+    </dl>
+    <h2 class="mt-7">Recorded milestones</h2>
+    <p class="text-muted"><%= applicationView.historyMessage %></p>
+    <ul class="list-group">
+      <% applicationView.application.recordedMilestones.forEach(function(milestone) { %>
+        <li class="list-group-item d-flex justify-content-between gap-4">
+          <span><%= milestone.label %></span><span><%= milestone.at.display %> UTC</span>
+        </li>
+      <% }) %>
+    </ul>
+    <% if (!applicationView.application.recordedMilestones.length) { %>
+      <p>No milestones recorded.</p>
+    <% } %>
+  </div>
+</section>

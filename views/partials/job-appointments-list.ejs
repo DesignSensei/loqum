@@ -1,0 +1,174 @@
+<!-- views/partials/job-appointments-list.ejs -->
+
+<!-- ───────────────────── INTERVIEW FILTERS ───────────────────── -->
+
+<div class="card card-flush mb-6 mb-xl-8">
+  <div class="card-header">
+    <div class="card-title">
+      <h2 class="fw-bold text-gray-900 fs-5 mb-0">
+        Interview Filters
+      </h2>
+    </div>
+  </div>
+
+  <div class="card-body pt-3">
+    <% if (appointmentsView.readOnlyNotice?.visible) { %>
+      <div class="alert alert-info">
+        <%= appointmentsView.readOnlyNotice.message %>
+      </div>
+    <% } %>
+
+    <%- include("job-filter-links", {
+      label: "Interview status",
+      filters: appointmentsView.filters.status
+    }) %>
+
+    <%- include("job-filter-links", {
+      label: "Response status",
+      filters: appointmentsView.filters.responseStatus
+    }) %>
+
+    <% if (appointmentsView.filters.clearAction.visible) { %>
+      <a
+        href="<%= appointmentsView.filters.clearAction.url %>"
+        class="btn btn-light-primary btn-sm"
+      >
+        Clear Filters
+      </a>
+    <% } %>
+  </div>
+</div>
+
+<!-- ───────────────────── RESULTS HEADER ───────────────────── -->
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
+  <div>
+    <h2 class="fw-bold text-gray-900 fs-4 mb-1">
+      <%= appointmentsView.resultsHeader.title %>
+    </h2>
+
+    <div class="text-gray-500 fs-7">
+      <%= appointmentsView.resultsHeader.subtitle %>
+    </div>
+  </div>
+</div>
+
+<!-- ───────────────────── INTERVIEW RECORDS ───────────────────── -->
+
+<% if (appointmentsView.hasAppointments) { %>
+  <div class="row g-5 g-xl-8">
+    <% appointmentsView.appointments.forEach(function (appointment) { %>
+      <div class="col-12 col-xl-6">
+        <div class="card card-flush h-100">
+          <div class="card-body p-5 p-lg-7">
+            <div class="d-flex flex-wrap gap-2 mb-4">
+              <span class="badge <%= appointment.derivedStatusBadgeClass %>">
+                <%= appointment.derivedStatusLabel %>
+              </span>
+
+              <span class="badge <%= appointment.responseStatusBadgeClass %>">
+                <%= appointment.responseStatusLabel %>
+              </span>
+            </div>
+
+            <a
+              href="<%= appointment.detailsUrl %>"
+              class="fw-bold text-gray-900 text-hover-primary fs-5 d-block mb-2"
+            >
+              <%= appointment.title %>
+            </a>
+
+            <div class="text-gray-600 fs-7 mb-4">
+              <%= appointment.roundLabel %>
+              · <%= appointment.currentSchedule.formatLabel %>
+            </div>
+
+            <% if (appointment.jobTitle) { %>
+              <div class="fw-semibold text-gray-800 mb-1">
+                <%= appointment.jobTitle %>
+              </div>
+            <% } %>
+
+            <% if (appointment.employerName) { %>
+              <div class="text-gray-600 mb-2">
+                <%= appointment.employerName %>
+              </div>
+            <% } %>
+
+            <% if (appointment.professional) { %>
+              <div class="text-gray-600 mb-2">
+                Candidate: <%= appointment.professional.name %>
+              </div>
+            <% } %>
+
+            <div class="bg-light rounded p-4 my-5">
+              <div class="text-gray-500 fs-8 mb-1">
+                Scheduled Interview
+              </div>
+
+              <div class="fw-semibold text-gray-800">
+                <%= appointment.currentSchedule.startAtDisplay %>
+              </div>
+
+              <div class="text-gray-600 fs-7 mt-1">
+                to <%= appointment.currentSchedule.endAtDisplay %>
+              </div>
+
+              <div class="text-gray-500 fs-8 mt-2">
+                <%= appointment.currentSchedule.timeZoneDisplay %>
+              </div>
+            </div>
+
+            <% if (appointment.awaitingEmployerUpdate) { %>
+              <div class="alert alert-warning py-3">
+                Awaiting an employer update.
+              </div>
+            <% } %>
+
+            <div class="separator separator-dashed my-5"></div>
+
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+              <div class="text-gray-500 fs-8">
+                <%= appointment.publicationCycleLabel || "" %>
+              </div>
+
+              <a
+                class="btn btn-light-primary btn-sm"
+                href="<%= appointment.detailsUrl %>"
+              >
+                View Interview
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+<% } else { %>
+  <div class="card card-flush">
+    <div class="card-body text-center py-15">
+      <div class="symbol symbol-90px mb-5">
+        <span class="symbol-label bg-light-primary">
+          <i class="ki-duotone ki-calendar fs-3x text-primary">
+            <span class="path1"></span>
+            <span class="path2"></span>
+          </i>
+        </span>
+      </div>
+
+      <h3 class="fw-bold text-gray-900 fs-4 mb-3">
+        <%= appointmentsView.emptyState.title %>
+      </h3>
+
+      <p class="text-gray-600 mb-0">
+        <%= appointmentsView.emptyState.message %>
+      </p>
+    </div>
+  </div>
+<% } %>
+
+<!-- ───────────────────── PAGINATION ───────────────────── -->
+
+<%- include("job-pagination", {
+  pagination: appointmentsView.pagination
+}) %>

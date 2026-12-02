@@ -51,7 +51,11 @@ class FinancialObligationService {
     const id = String(value?._id || value || "");
 
     if (!/^[a-f0-9]{24}$/i.test(id)) {
-      throw new Error(`${label} must be a valid ObjectId.`);
+      throw FinancialObligationService.createError({
+        message: `${label} must be a valid ObjectId.`,
+        code: "FINANCIAL_OBLIGATION_IDENTIFIER_INVALID",
+        statusCode: 400,
+      });
     }
 
     return new mongoose.Types.ObjectId(id);

@@ -1,9 +1,13 @@
 // controllers/jobMarketplaceController.js
 
+const { rememberJobIntent } = require("../utils/jobIntent");
+const { saveSession } = require("../utils/sessionHelper");
+
 const JobQueryService = require("../services/jobs/jobQueryService");
 const JobViewService = require("../services/jobs/jobViewService");
 
 const logger = require("../utils/logger");
+const ProfessionalMarketplaceViewService = require("../services/professionalMarketplaceViewService");
 
 const MARKETPLACE_JOBS_VIEW = "jobs/index";
 
@@ -113,11 +117,16 @@ exports.getJobs = async (req, res, next) => {
       currentTime,
     });
 
-    const jobsView = JobViewService.buildMarketplaceJobsPageView(pageData);
+    const jobsView = ProfessionalMarketplaceViewService.prepareMarketplaceJobsPageView(
+      JobViewService.buildMarketplaceJobsPageView(pageData),
+      false
+    );
 
     setNoStoreHeaders(res);
 
     return res.render(MARKETPLACE_JOBS_VIEW, {
+      layout: "layouts/public-layout",
+      isProfessionalMarketplace: false,
       title: jobsView.pageTitle || "Jobs",
 
       breadcrumbs: [
@@ -168,11 +177,16 @@ exports.getJob = async (req, res, next) => {
       currentTime,
     });
 
-    const jobView = JobViewService.buildMarketplaceJobDetailView(detailData);
+    const jobView = ProfessionalMarketplaceViewService.prepareMarketplaceJobDetailView(
+      JobViewService.buildMarketplaceJobDetailView(detailData),
+      false
+    );
 
     setNoStoreHeaders(res);
 
     return res.render(MARKETPLACE_JOB_DETAIL_VIEW, {
+      layout: "layouts/public-layout",
+      isProfessionalMarketplace: false,
       title: jobView.pageTitle || "Job Details",
 
       breadcrumbs: [
@@ -200,8 +214,30 @@ exports.getJob = async (req, res, next) => {
       jobView,
     });
   } catch (error) {
+    if (error.statusCode === 404 || error.statusCode === 400) {
+      return res.status(error.statusCode).render("jobs/unavailable", {
+        layout: "layouts/public-layout",
+        title: "Vacancy unavailable",
+      });
+    }
     logger.error("Job marketplace detail page error:", error);
 
+    return next(error);
+  }
+};
+
+exports.startApplication = async (req, res, next) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(req.params.publicationId))
+      return res.status(404).render("jobs/unavailable", {
+        layout: "layouts/public-layout",
+        title: "Vacancy unavailable",
+      });
+    rememberJobIntent(req, req.params.publicationId);
+    await saveSession(req);
+    // Protected professional routes handle verification, role and onboarding.
+    return res.redirect(`/professional/jobs/${req.params.publicationId}#apply`);
+  } catch (error) {
     return next(error);
   }
 };

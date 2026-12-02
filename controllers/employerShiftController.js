@@ -390,6 +390,7 @@ exports.getShiftDetails = async (req, res, next) => {
 
       scripts: `
         <script src="/js/employer/shift-details.js"></script>
+        <script src="/js/cases.js"></script>
       `,
     });
   } catch (error) {

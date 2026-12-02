@@ -168,14 +168,12 @@ class JobAppointmentViewService {
       dateStyle: "medium",
     };
 
-    if (timeZone) {
-      options.timeZone = timeZone;
-    }
+    options.timeZone = timeZone || "UTC";
 
     try {
       return new Intl.DateTimeFormat("en-NG", options).format(date);
     } catch (error) {
-      delete options.timeZone;
+      options.timeZone = "UTC";
 
       return new Intl.DateTimeFormat("en-NG", options).format(date);
     }
@@ -197,14 +195,12 @@ class JobAppointmentViewService {
       timeStyle: "short",
     };
 
-    if (timeZone) {
-      options.timeZone = timeZone;
-    }
+    options.timeZone = timeZone || "UTC";
 
     try {
       return new Intl.DateTimeFormat("en-NG", options).format(date);
     } catch (error) {
-      delete options.timeZone;
+      options.timeZone = "UTC";
 
       return new Intl.DateTimeFormat("en-NG", options).format(date);
     }
@@ -225,14 +221,12 @@ class JobAppointmentViewService {
       timeStyle: "short",
     };
 
-    if (timeZone) {
-      options.timeZone = timeZone;
-    }
+    options.timeZone = timeZone || "UTC";
 
     try {
       return new Intl.DateTimeFormat("en-NG", options).format(date);
     } catch (error) {
-      delete options.timeZone;
+      options.timeZone = "UTC";
 
       return new Intl.DateTimeFormat("en-NG", options).format(date);
     }
@@ -690,7 +684,23 @@ class JobAppointmentViewService {
       return null;
     }
 
-    const timeZone = schedule.timeZone || null;
+    const suppliedTimeZone = schedule.timeZone || null;
+
+    let timeZone = "UTC";
+    let timeZoneDisplay = "UTC (recorded time zone unavailable)";
+
+    if (typeof suppliedTimeZone === "string" && suppliedTimeZone) {
+      try {
+        new Intl.DateTimeFormat("en-NG", {
+          timeZone: suppliedTimeZone,
+        });
+
+        timeZone = suppliedTimeZone;
+        timeZoneDisplay = suppliedTimeZone;
+      } catch {
+        // Invalid historical timezone data must not imply server-local time.
+      }
+    }
     const startAt = schedule.startAt || null;
     const endAt = schedule.endAt || null;
     const format = schedule.format || null;
@@ -703,6 +713,7 @@ class JobAppointmentViewService {
       startAt,
       endAt,
       timeZone,
+      timeZoneDisplay,
       format,
       formatLabel: this.formatStatusLabel(format),
       startAtDisplay: this.formatDateTime(startAt, timeZone),
@@ -763,7 +774,7 @@ class JobAppointmentViewService {
 
   static buildRescheduleHistoryView(rescheduleHistory = []) {
     return (Array.isArray(rescheduleHistory) ? rescheduleHistory : []).map((entry, index) => {
-      const rescheduledAt = entry?.rescheduledAt || entry?.createdAt || null;
+      const rescheduledAt = entry?.rescheduledAt || entry?.changedAt || entry?.createdAt || null;
 
       const previousSchedule =
         entry?.previousSchedule || entry?.fromSchedule || entry?.oldSchedule || null;
@@ -844,6 +855,10 @@ class JobAppointmentViewService {
 
     return {
       canRespond: true,
+
+      scheduleRevision: Array.isArray(appointment.rescheduleHistory)
+        ? appointment.rescheduleHistory.length
+        : 0,
 
       items: [
         {
@@ -982,7 +997,8 @@ class JobAppointmentViewService {
 
         cancellationReasonLabel: this.formatStatusLabel(appointment.cancellationReason),
 
-        cancellationNote: appointment.cancellationNote || null,
+        cancellationNote:
+          appointment.cancellationReasonDetails || appointment.cancellationNote || null,
       },
 
       noShow: {
@@ -1017,6 +1033,17 @@ class JobAppointmentViewService {
             : `${PROFESSIONAL_APPOINTMENTS_URL}/${id}`
         : null,
     };
+
+    view.jobTitle =
+      view.application?.publication?.roleTitle || null;
+
+    view.employerName =
+      view.application?.publication?.employer?.businessName || null;
+
+    view.publicationCycleLabel =
+      view.application?.publication?.cycleNumber
+        ? `Publication cycle ${view.application.publication.cycleNumber}`
+        : null;
 
     if (isEmployerView) {
       view.employerPrivateNote = appointment.employerPrivateNote || null;

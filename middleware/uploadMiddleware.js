@@ -11,21 +11,21 @@ const BranchService = require("../services/branchService");
 
 const { OCCURRENCE_EVIDENCE_TYPES } = require("../constants/shiftLifecycle");
 
+const {
+  PROFESSIONAL_RESUME_MAX_BYTES,
+  PROFESSIONAL_RESUME_TYPES,
+  PROFESSIONAL_RESUME_STORAGE_CATEGORY,
+} = require("../constants/professionalResume");
+
 const userUploadDir = path.join(__dirname, "..", "public", "uploads", "users");
 
 if (!fs.existsSync(userUploadDir)) {
-  fs.mkdirSync(userUploadDir, { recursive: true });
+  fs.mkdirSync(userUploadDir, {
+    recursive: true,
+  });
 }
 
 const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
-
-const JOB_APPLICATION_RESUME_MAX_BYTES = 5 * 1024 * 1024;
-
-const JOB_APPLICATION_RESUME_TYPES = Object.freeze({
-  ".pdf": "application/pdf",
-  ".doc": "application/msword",
-  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-});
 
 /* ─────────────────────────────── USER PHOTO ─────────────────────────────── */
 
@@ -36,6 +36,7 @@ const userPhotoStorage = multer.diskStorage({
 
   filename: function (req, file, cb) {
     const ext = path.extname(file.originalname || "").toLowerCase();
+
     const userId = req.user?._id || req.session?.user?._id || "user";
 
     cb(null, `${userId}-${Date.now()}${ext}`);
@@ -53,14 +54,15 @@ function imageFileFilter(req, file, cb) {
 exports.uploadUserPhoto = multer({
   storage: userPhotoStorage,
   fileFilter: imageFileFilter,
+
   limits: {
     fileSize: 2 * 1024 * 1024,
   },
 });
 
-/* ─────────────────────────────── JOB APPLICATION RESUME ─────────────────────────────── */
+/* ─────────────────────────────── PROFESSIONAL RESUME ─────────────────────────────── */
 
-function createJobApplicationResumeUploadError({
+function createProfessionalResumeUploadError({
   message,
   code,
   statusCode = 400,
@@ -69,7 +71,7 @@ function createJobApplicationResumeUploadError({
 }) {
   const error = new Error(message);
 
-  error.name = "JobApplicationResumeUploadError";
+  error.name = "ProfessionalResumeUploadError";
   error.code = code;
   error.statusCode = statusCode;
 
@@ -99,14 +101,14 @@ function getResumeExtension(fileName) {
   return path.extname(String(fileName || "")).toLowerCase();
 }
 
-function jobApplicationResumeFileFilter(req, file, cb) {
+function professionalResumeFileFilter(req, file, cb) {
   const extension = getResumeExtension(file.originalname);
 
-  if (!JOB_APPLICATION_RESUME_TYPES[extension]) {
+  if (!PROFESSIONAL_RESUME_TYPES[extension]) {
     return cb(
-      createJobApplicationResumeUploadError({
+      createProfessionalResumeUploadError({
         message: "Only PDF, DOC, and DOCX resume files are allowed.",
-        code: "JOB_APPLICATION_RESUME_TYPE_NOT_ALLOWED",
+        code: "PROFESSIONAL_RESUME_TYPE_NOT_ALLOWED",
       })
     );
   }
@@ -114,12 +116,13 @@ function jobApplicationResumeFileFilter(req, file, cb) {
   return cb(null, true);
 }
 
-const jobApplicationResumeUpload = multer({
+const professionalResumeUpload = multer({
   storage: multer.memoryStorage(),
-  fileFilter: jobApplicationResumeFileFilter,
+  fileFilter: professionalResumeFileFilter,
+
   limits: {
     files: 1,
-    fileSize: JOB_APPLICATION_RESUME_MAX_BYTES,
+    fileSize: PROFESSIONAL_RESUME_MAX_BYTES,
   },
 });
 
@@ -158,6 +161,7 @@ function isDocxBuffer(buffer) {
   }
 
   const hasContentTypes = buffer.includes(Buffer.from("[Content_Types].xml"));
+
   const hasWordDocument = buffer.includes(Buffer.from("word/document.xml"));
 
   return hasContentTypes && hasWordDocument;
@@ -168,9 +172,9 @@ function validateResumeBuffer(file) {
   const buffer = file?.buffer;
 
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
-    throw createJobApplicationResumeUploadError({
+    throw createProfessionalResumeUploadError({
       message: "The uploaded resume file is empty or could not be read.",
-      code: "JOB_APPLICATION_RESUME_FILE_EMPTY",
+      code: "PROFESSIONAL_RESUME_FILE_EMPTY",
     });
   }
 
@@ -180,15 +184,15 @@ function validateResumeBuffer(file) {
     (extension === ".docx" && isDocxBuffer(buffer));
 
   if (!isValid) {
-    throw createJobApplicationResumeUploadError({
+    throw createProfessionalResumeUploadError({
       message: "The uploaded resume file does not match its PDF, DOC, or DOCX format.",
-      code: "JOB_APPLICATION_RESUME_CONTENT_INVALID",
+      code: "PROFESSIONAL_RESUME_CONTENT_INVALID",
     });
   }
 
   return {
     extension,
-    mimeType: JOB_APPLICATION_RESUME_TYPES[extension],
+    mimeType: PROFESSIONAL_RESUME_TYPES[extension],
   };
 }
 
@@ -198,23 +202,23 @@ function normalizeResumeMulterError(error) {
   }
 
   if (error.code === "LIMIT_FILE_SIZE") {
-    return createJobApplicationResumeUploadError({
+    return createProfessionalResumeUploadError({
       message: "Resume files cannot exceed 5 MB.",
-      code: "JOB_APPLICATION_RESUME_TOO_LARGE",
+      code: "PROFESSIONAL_RESUME_TOO_LARGE",
       statusCode: 413,
     });
   }
 
   if (error.code === "LIMIT_FILE_COUNT" || error.code === "LIMIT_UNEXPECTED_FILE") {
-    return createJobApplicationResumeUploadError({
+    return createProfessionalResumeUploadError({
       message: "Only one resume file may be uploaded.",
-      code: "JOB_APPLICATION_RESUME_FILE_COUNT_INVALID",
+      code: "PROFESSIONAL_RESUME_FILE_COUNT_INVALID",
     });
   }
 
-  return createJobApplicationResumeUploadError({
+  return createProfessionalResumeUploadError({
     message: "The resume upload could not be processed.",
-    code: "JOB_APPLICATION_RESUME_UPLOAD_FAILED",
+    code: "PROFESSIONAL_RESUME_UPLOAD_FAILED",
     cause: error,
   });
 }
@@ -223,9 +227,9 @@ function getProfessionalProfileId(req) {
   const professionalProfileId = req.professionalProfile?._id;
 
   if (!professionalProfileId) {
-    throw createJobApplicationResumeUploadError({
+    throw createProfessionalResumeUploadError({
       message: "Professional profile context is unavailable for resume upload.",
-      code: "JOB_APPLICATION_RESUME_PROFESSIONAL_CONTEXT_REQUIRED",
+      code: "PROFESSIONAL_RESUME_CONTEXT_REQUIRED",
       statusCode: 500,
     });
   }
@@ -233,14 +237,14 @@ function getProfessionalProfileId(req) {
   return professionalProfileId;
 }
 
-exports.parseJobApplicationResumeUpload = function parseJobApplicationResumeUpload(req, res, next) {
-  jobApplicationResumeUpload.single("resume")(req, res, async (uploadError) => {
+exports.parseProfessionalResumeUpload = function parseProfessionalResumeUpload(req, res, next) {
+  professionalResumeUpload.single("resume")(req, res, async (uploadError) => {
     if (uploadError) {
       return next(normalizeResumeMulterError(uploadError));
     }
 
-    req.jobApplicationResumeUpload = null;
-    req.cleanupJobApplicationResumeUpload = null;
+    req.professionalResumeUpload = null;
+    req.cleanupProfessionalResumeUpload = null;
 
     if (!req.file) {
       return next();
@@ -252,7 +256,7 @@ exports.parseJobApplicationResumeUpload = function parseJobApplicationResumeUplo
       const { extension, mimeType } = validateResumeBuffer(req.file);
 
       storedFile = await UploadStorageService.storePrivateFile({
-        category: "professional_resume",
+        category: PROFESSIONAL_RESUME_STORAGE_CATEGORY,
         ownerId: getProfessionalProfileId(req),
         buffer: req.file.buffer,
         fileName: normalizeOriginalFileName(req.file.originalname),
@@ -260,14 +264,14 @@ exports.parseJobApplicationResumeUpload = function parseJobApplicationResumeUplo
         extension,
       });
 
-      req.jobApplicationResumeUpload = {
+      req.professionalResumeUpload = {
         fileName: storedFile.fileName,
         mimeType: storedFile.mimeType,
         fileSizeBytes: storedFile.fileSizeBytes,
         fileUrl: storedFile.fileUrl,
       };
 
-      req.cleanupJobApplicationResumeUpload = async () => {
+      req.cleanupProfessionalResumeUpload = async () => {
         if (!storedFile?.storageKey) {
           return {
             deleted: false,
@@ -307,20 +311,24 @@ exports.parseJobApplicationResumeUpload = function parseJobApplicationResumeUplo
  * The owner of the private storage key is the authenticated ProfessionalProfile.
  * Never accept a file URL or storage key from the request body.
  *
- *
  * The controller/service must persist req.professionalLicenceUpload.fileUrl
  * as licencePendingDocumentUrl with a submission timestamp, preserving the
  * already-approved current licence and its upcoming-licence slot.
+ *
  * Call req.commitProfessionalLicenceUpload() ONLY after persistence succeeds.
- * Before commit, req.cleanupProfessionalLicenceUpload() removes the private
- * object on rejected requests, abandoned responses or write failures.
+ *
+ * Before commit, req.cleanupProfessionalLicenceUpload() may remove the
+ * private object only after a definite pre-persistence or transaction rejection.
+ * Response completion and disconnect events do not establish persistence failure.
  *
  * This middleware validates file signatures, not document authenticity,
  * malware safety, or professional registration. Admin review is mandatory.
  */
 
 const PROFESSIONAL_LICENCE_MAX_BYTES = 10 * 1024 * 1024;
+
 const PROFESSIONAL_LICENCE_FIELD = "licenceDocument";
+
 const PROFESSIONAL_LICENCE_STORAGE_CATEGORY = "professional_licence";
 
 const PROFESSIONAL_LICENCE_MIME_TYPES = Object.freeze({
@@ -333,6 +341,7 @@ const PROFESSIONAL_LICENCE_MIME_TYPES = Object.freeze({
 
 function createProfessionalLicenceUploadError({ message, code, statusCode = 400, cause = null }) {
   const error = new Error(message);
+
   error.name = "ProfessionalLicenceUploadError";
   error.code = code;
   error.statusCode = statusCode;
@@ -373,7 +382,9 @@ function normalizeProfessionalLicenceUploadError(error) {
 
 function professionalLicenceFileFilter(_req, file, cb) {
   const extension = path.extname(file.originalname || "").toLowerCase();
+
   const expectedType = PROFESSIONAL_LICENCE_MIME_TYPES[extension];
+
   const suppliedType = String(file.mimetype || "").toLowerCase();
 
   if (!expectedType) {
@@ -404,6 +415,7 @@ function professionalLicenceFileFilter(_req, file, cb) {
 const professionalLicenceUpload = multer({
   storage: multer.memoryStorage(),
   fileFilter: professionalLicenceFileFilter,
+
   limits: {
     files: 1,
     fileSize: PROFESSIONAL_LICENCE_MAX_BYTES,
@@ -415,6 +427,7 @@ const professionalLicenceUpload = multer({
 
 function validateProfessionalLicenceBuffer(file) {
   const extension = path.extname(file?.originalname || "").toLowerCase();
+
   const buffer = file?.buffer;
 
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
@@ -448,9 +461,12 @@ function validateProfessionalLicenceBuffer(file) {
 
 function getProfessionalLicenceUploadOwner(req) {
   const profile = req.professionalProfile;
+
   const userId = req.user?._id;
   const profileId = profile?._id;
+
   const ownerUserId = profile?.user?._id || profile?.user;
+
   const paramId = req.params?.professionalProfileId;
 
   if (
@@ -519,14 +535,24 @@ exports.parseProfessionalLicenceUpload = function parseProfessionalLicenceUpload
     let cleanupPromise = null;
 
     const cleanup = () => {
-      if (committed) return Promise.resolve({ deleted: false, committed: true });
-      if (cleanupPromise) return cleanupPromise;
+      if (committed) {
+        return Promise.resolve({
+          deleted: false,
+          committed: true,
+        });
+      }
+
+      if (cleanupPromise) {
+        return cleanupPromise;
+      }
 
       cleanupPromise = storedFile?.storageKey
         ? UploadStorageService.deletePrivateFile({
             storageKey: storedFile.storageKey,
           })
-        : Promise.resolve({ deleted: false });
+        : Promise.resolve({
+            deleted: false,
+          });
 
       return cleanupPromise;
     };
@@ -572,6 +598,7 @@ exports.parseProfessionalLicenceUpload = function parseProfessionalLicenceUpload
       });
 
       req.cleanupProfessionalLicenceUpload = cleanup;
+
       req.commitProfessionalLicenceUpload = () => {
         if (cleanupPromise) {
           throw createProfessionalLicenceUploadError({
@@ -580,36 +607,26 @@ exports.parseProfessionalLicenceUpload = function parseProfessionalLicenceUpload
             statusCode: 409,
           });
         }
+
         committed = true;
       };
 
-      // Do not leave an orphan even if a controller forgets to commit after
-      // sending a 2xx response, or the client disconnects mid-request.
-      function cleanupIfUncommitted() {
-        if (!committed) {
-          cleanup().catch(() => {
-            // The calling service should also reconcile orphaned files.
-            // Avoid exposing filenames and private paths in application logs.
-            console.error("Private practising licence upload cleanup failed.");
-          });
-        }
-      }
-
-      res.once("finish", cleanupIfUncommitted);
-      res.once("close", cleanupIfUncommitted);
+      // The controller now owns cleanup after successful middleware handoff.
+      // A disconnected response does not establish that persistence failed.
 
       // The buffer is no longer required once the object is safely stored.
       req.file.buffer = null;
-
-      return next();
     } catch (error) {
       try {
         await cleanup();
       } catch (cleanupError) {
         error.cleanupError = cleanupError;
       }
+
       return next(error);
     }
+
+    return next();
   });
 };
 
@@ -622,6 +639,7 @@ exports.parseProfessionalLicenceUpload = function parseProfessionalLicenceUpload
  * existing authenticated/verified/onboarded employer middleware.
  *
  * Expected multipart field: permitDocument (one PDF/JPG/PNG/WEBP, <= 10 MB).
+ *
  * The employer-specific controller persists req.facilityPermitUpload in
  * FacilityPermitVerificationService.submitPermit(), then calls
  * req.commitFacilityPermitUpload() immediately after DB commit.
@@ -631,8 +649,11 @@ exports.parseProfessionalLicenceUpload = function parseProfessionalLicenceUpload
  */
 
 const FACILITY_PERMIT_FIELD = "permitDocument";
+
 const FACILITY_PERMIT_CATEGORY = "facility_permit";
+
 const FACILITY_PERMIT_MAX_BYTES = 10 * 1024 * 1024;
+
 const FACILITY_PERMIT_MIME_TYPES = Object.freeze({
   ".pdf": "application/pdf",
   ".jpg": "image/jpeg",
@@ -643,15 +664,22 @@ const FACILITY_PERMIT_MIME_TYPES = Object.freeze({
 
 function facilityPermitUploadError(message, code, statusCode = 400, cause = null) {
   const error = new Error(message);
+
   error.name = "FacilityPermitUploadError";
   error.code = code;
   error.statusCode = statusCode;
-  if (cause) error.cause = cause;
+
+  if (cause) {
+    error.cause = cause;
+  }
+
   return error;
 }
 
 function normalizeFacilityPermitMulterError(error) {
-  if (!(error instanceof multer.MulterError)) return error;
+  if (!(error instanceof multer.MulterError)) {
+    return error;
+  }
 
   if (error.code === "LIMIT_FILE_SIZE") {
     return facilityPermitUploadError(
@@ -660,12 +688,14 @@ function normalizeFacilityPermitMulterError(error) {
       413
     );
   }
+
   if (["LIMIT_UNEXPECTED_FILE", "LIMIT_FILE_COUNT"].includes(error.code)) {
     return facilityPermitUploadError(
       "Upload exactly one document using the permitDocument field.",
       "FACILITY_PERMIT_FILE_COUNT_INVALID"
     );
   }
+
   return facilityPermitUploadError(
     "The facility permit upload could not be processed.",
     "FACILITY_PERMIT_UPLOAD_FAILED",
@@ -676,7 +706,9 @@ function normalizeFacilityPermitMulterError(error) {
 
 function facilityPermitFileFilter(_req, file, callback) {
   const extension = path.extname(file.originalname || "").toLowerCase();
+
   const expected = FACILITY_PERMIT_MIME_TYPES[extension];
+
   const supplied = String(file.mimetype || "").toLowerCase();
 
   if (!expected) {
@@ -687,6 +719,7 @@ function facilityPermitFileFilter(_req, file, callback) {
       )
     );
   }
+
   if (supplied && supplied !== expected && supplied !== "application/octet-stream") {
     return callback(
       facilityPermitUploadError(
@@ -695,12 +728,14 @@ function facilityPermitFileFilter(_req, file, callback) {
       )
     );
   }
+
   return callback(null, true);
 }
 
 const facilityPermitMultipart = multer({
   storage: multer.memoryStorage(),
   fileFilter: facilityPermitFileFilter,
+
   limits: {
     files: 1,
     fileSize: FACILITY_PERMIT_MAX_BYTES,
@@ -712,7 +747,9 @@ const facilityPermitMultipart = multer({
 
 function validateFacilityPermitBuffer(file) {
   const extension = path.extname(file?.originalname || "").toLowerCase();
+
   const buffer = file?.buffer;
+
   const detectors = {
     ".pdf": isPdfBuffer,
     ".jpg": isJpegBuffer,
@@ -727,6 +764,7 @@ function validateFacilityPermitBuffer(file) {
       "FACILITY_PERMIT_FILE_EMPTY"
     );
   }
+
   if (buffer.length > FACILITY_PERMIT_MAX_BYTES) {
     throw facilityPermitUploadError(
       "Facility permit documents cannot exceed 10 MB.",
@@ -734,6 +772,7 @@ function validateFacilityPermitBuffer(file) {
       413
     );
   }
+
   if (!detectors[extension] || !detectors[extension](buffer)) {
     throw facilityPermitUploadError(
       "The permit document content does not match its file format.",
@@ -767,6 +806,7 @@ function rejectClientFacilityReferences(body) {
     "activatedAt",
     "revokedAt",
   ];
+
   for (const key of forbidden) {
     if (Object.prototype.hasOwnProperty.call(body || {}, key)) {
       throw facilityPermitUploadError(
@@ -778,11 +818,14 @@ function rejectClientFacilityReferences(body) {
 }
 
 async function assertFacilityPermitUploadContext(req) {
-  // Identity is derived from existing authenticated employer middleware,
-  // never from multipart fields; route IDs only constrain that identity.
+  // Identity is derived from authenticated employer middleware,
+  // never from multipart fields. Route IDs only constrain that identity.
   const userId = req.user?._id;
+
   const profileId = req.employerProfile?._id;
+
   const branchId = req.params?.branchId;
+
   const requestedBusinessId = req.params?.businessId || req.params?.employerProfileId;
 
   if (
@@ -828,8 +871,10 @@ exports.parseFacilityPermitUpload = async function parseFacilityPermitUpload(req
   req.commitFacilityPermitUpload = null;
 
   let branchId;
+
   try {
     branchId = await assertFacilityPermitUploadContext(req);
+
     if (!req.is("multipart/form-data")) {
       throw facilityPermitUploadError(
         "Submit the facility permit using multipart/form-data.",
@@ -841,24 +886,42 @@ exports.parseFacilityPermitUpload = async function parseFacilityPermitUpload(req
   }
 
   return facilityPermitMultipart.single(FACILITY_PERMIT_FIELD)(req, res, async (uploadError) => {
-    if (uploadError) return next(normalizeFacilityPermitMulterError(uploadError));
+    if (uploadError) {
+      return next(normalizeFacilityPermitMulterError(uploadError));
+    }
 
     let storedFile = null;
     let committed = false;
     let cleanupPromise = null;
 
     const expectedPrefix = `${FACILITY_PERMIT_CATEGORY}/${branchId}/`;
+
     const cleanup = () => {
-      if (committed) return Promise.resolve({ deleted: false, committed: true });
-      if (cleanupPromise) return cleanupPromise;
+      if (committed) {
+        return Promise.resolve({
+          deleted: false,
+          committed: true,
+        });
+      }
+
+      if (cleanupPromise) {
+        return cleanupPromise;
+      }
+
       cleanupPromise = storedFile?.storageKey?.startsWith(expectedPrefix)
-        ? UploadStorageService.deletePrivateFile({ storageKey: storedFile.storageKey })
-        : Promise.resolve({ deleted: false });
+        ? UploadStorageService.deletePrivateFile({
+            storageKey: storedFile.storageKey,
+          })
+        : Promise.resolve({
+            deleted: false,
+          });
+
       return cleanupPromise;
     };
 
     try {
       rejectClientFacilityReferences(req.body);
+
       if (!req.file) {
         throw facilityPermitUploadError(
           "Choose a facility permit document to upload.",
@@ -867,6 +930,7 @@ exports.parseFacilityPermitUpload = async function parseFacilityPermitUpload(req
       }
 
       const { extension, mimeType } = validateFacilityPermitBuffer(req.file);
+
       const sizeBytes = req.file.buffer.length;
 
       storedFile = await UploadStorageService.storePrivateFile({
@@ -879,8 +943,10 @@ exports.parseFacilityPermitUpload = async function parseFacilityPermitUpload(req
       });
 
       const storageKey = storedFile?.storageKey;
+
       const uuidPattern =
         /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.(pdf|jpg|jpeg|png|webp)$/i;
+
       const actualFilename =
         typeof storageKey === "string" ? storageKey.slice(expectedPrefix.length) : "";
 
@@ -906,7 +972,9 @@ exports.parseFacilityPermitUpload = async function parseFacilityPermitUpload(req
         mimeType,
         sizeBytes,
       });
+
       req.cleanupFacilityPermitUpload = cleanup;
+
       req.commitFacilityPermitUpload = () => {
         if (cleanupPromise) {
           throw facilityPermitUploadError(
@@ -915,20 +983,26 @@ exports.parseFacilityPermitUpload = async function parseFacilityPermitUpload(req
             409
           );
         }
+
         committed = true;
       };
 
       const cleanupIfUncommitted = () => {
-        if (committed) return;
+        if (committed) {
+          return;
+        }
+
         cleanup().catch(() => {
           // Do not log private file references or sensitive documents.
           console.error("Private facility-permit upload cleanup failed.");
         });
       };
+
       res.once("finish", cleanupIfUncommitted);
       res.once("close", cleanupIfUncommitted);
 
       req.file.buffer = null;
+
       return next();
     } catch (error) {
       try {
@@ -936,6 +1010,7 @@ exports.parseFacilityPermitUpload = async function parseFacilityPermitUpload(req
       } catch (cleanupError) {
         error.cleanupError = cleanupError;
       }
+
       return next(error);
     }
   });
@@ -944,7 +1019,9 @@ exports.parseFacilityPermitUpload = async function parseFacilityPermitUpload(req
 /* ─────────────────────────────── OVERTIME EVIDENCE ─────────────────────────────── */
 
 const OVERTIME_EVIDENCE_MAX_FILES = 3;
+
 const OVERTIME_EVIDENCE_MAX_FILE_BYTES = 20 * 1024 * 1024;
+
 const OVERTIME_EVIDENCE_MAX_DESCRIPTION_LENGTH = 500;
 
 const OVERTIME_EVIDENCE_MIME_TYPES = Object.freeze({
@@ -967,8 +1044,11 @@ const OVERTIME_EVIDENCE_VIDEO_EXTENSIONS = Object.freeze([".mp4", ".webm"]);
 
 const OVERTIME_EVIDENCE_ALLOWED_EXTENSIONS = Object.freeze({
   image: OVERTIME_EVIDENCE_IMAGE_EXTENSIONS,
+
   screenshot: OVERTIME_EVIDENCE_IMAGE_EXTENSIONS,
+
   video: OVERTIME_EVIDENCE_VIDEO_EXTENSIONS,
+
   document: OVERTIME_EVIDENCE_DOCUMENT_EXTENSIONS,
 
   message: [...OVERTIME_EVIDENCE_IMAGE_EXTENSIONS, ...OVERTIME_EVIDENCE_DOCUMENT_EXTENSIONS],
@@ -1034,6 +1114,7 @@ function normalizeOvertimeEvidenceMulterError(error) {
 
 function overtimeEvidenceFileFilter(req, file, cb) {
   const extension = path.extname(file.originalname || "").toLowerCase();
+
   const expectedMimeType = OVERTIME_EVIDENCE_MIME_TYPES[extension];
 
   if (!expectedMimeType) {
@@ -1129,6 +1210,7 @@ function isWebmBuffer(buffer) {
 
 function validateOvertimeEvidenceBuffer(file) {
   const extension = path.extname(file?.originalname || "").toLowerCase();
+
   const buffer = file?.buffer;
 
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
@@ -1207,6 +1289,7 @@ function parseOvertimeEvidenceManifest(value, fileCount) {
     const type = String(item.type || "")
       .trim()
       .toLowerCase();
+
     const description = String(item.description || "").trim();
 
     if (!OCCURRENCE_EVIDENCE_TYPES.includes(type)) {
@@ -1287,6 +1370,7 @@ function getOvertimeEvidenceOccurrenceId(req) {
 
 function requireOvertimeEvidenceProfessionalContext(req) {
   const userId = req.user?._id || req.session?.user?._id;
+
   const professionalProfileId = req.professionalProfile?._id;
 
   if (!userId || !professionalProfileId) {
@@ -1339,26 +1423,6 @@ function createOvertimeEvidenceCleanup(storedFiles) {
   };
 }
 
-function attachOvertimeEvidenceCleanupOnFailure(res, cleanup) {
-  function cleanupSilently() {
-    cleanup().catch((error) => {
-      console.error("Overtime evidence cleanup failed:", error);
-    });
-  }
-
-  res.once("finish", function () {
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      cleanupSilently();
-    }
-  });
-
-  res.once("close", function () {
-    if (!res.writableEnded) {
-      cleanupSilently();
-    }
-  });
-}
-
 /**
  * Parse uploaded evidence on the existing professional checkout route.
  *
@@ -1369,10 +1433,16 @@ function attachOvertimeEvidenceCleanupOnFailure(res, cleanup) {
  * - location: JSON-encoded browser geolocation data
  * - normal checkout fields, including PIN and overtime statement
  *
- * The middleware builds req.body.requestEvidence for ShiftAttendanceService.
+ * Trusted evidence metadata is exposed through req.professionalOvertimeEvidenceUploads.
+ *
+ * The controller owns cleanup decisions after service invocation.
+ * HTTP response completion or disconnection does not establish
+ * whether persisted evidence is safe to delete.
+ *
  * Authorization and overtime approval remain the responsibility of their
  * existing domain services.
  */
+
 exports.parseProfessionalOvertimeEvidenceUpload = function parseProfessionalOvertimeEvidenceUpload(
   req,
   res,
@@ -1382,6 +1452,20 @@ exports.parseProfessionalOvertimeEvidenceUpload = function parseProfessionalOver
   req.cleanupProfessionalOvertimeEvidenceUpload = null;
 
   if (!req.is("multipart/form-data")) {
+    if (
+      Object.prototype.hasOwnProperty.call(
+        req.body || {},
+        "requestEvidence"
+      )
+    ) {
+      return next(
+        createOvertimeEvidenceUploadError({
+          message: "Overtime evidence references must be generated from uploaded files.",
+          code: "OVERTIME_EVIDENCE_REFERENCE_NOT_ALLOWED",
+        })
+      );
+    }
+
     return next();
   }
 
@@ -1394,6 +1478,7 @@ exports.parseProfessionalOvertimeEvidenceUpload = function parseProfessionalOver
       }
 
       const files = Array.isArray(req.files) ? req.files : [];
+
       const storedFiles = [];
 
       const cleanup = createOvertimeEvidenceCleanup(storedFiles);
@@ -1403,7 +1488,12 @@ exports.parseProfessionalOvertimeEvidenceUpload = function parseProfessionalOver
       try {
         requireOvertimeEvidenceProfessionalContext(req);
 
-        if (Object.prototype.hasOwnProperty.call(req.body, "requestEvidence")) {
+        if (
+          Object.prototype.hasOwnProperty.call(
+            req.body || {},
+            "requestEvidence"
+          )
+        ) {
           throw createOvertimeEvidenceUploadError({
             message: "Overtime evidence references must be generated from uploaded files.",
             code: "OVERTIME_EVIDENCE_REFERENCE_NOT_ALLOWED",
@@ -1463,17 +1553,7 @@ exports.parseProfessionalOvertimeEvidenceUpload = function parseProfessionalOver
           }
         }
 
-        req.body.requestEvidence = req.professionalOvertimeEvidenceUploads.map((item) => ({
-          type: item.type,
-          reference: item.reference,
-          description: item.description,
-        }));
-
         delete req.body.overtimeEvidenceManifest;
-
-        attachOvertimeEvidenceCleanupOnFailure(res, cleanup);
-
-        return next();
       } catch (error) {
         try {
           await cleanup();
@@ -1483,6 +1563,9 @@ exports.parseProfessionalOvertimeEvidenceUpload = function parseProfessionalOver
 
         return next(error);
       }
+
+      // Upload processing is complete. The controller now owns cleanup.
+      return next();
     }
   );
 };

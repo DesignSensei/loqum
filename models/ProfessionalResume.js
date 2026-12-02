@@ -2,6 +2,12 @@
 
 const mongoose = require("mongoose");
 
+const {
+  PROFESSIONAL_RESUME_MIME_TYPES,
+  PROFESSIONAL_RESUME_MAX_LABEL_LENGTH,
+  PROFESSIONAL_RESUME_MAX_FILENAME_LENGTH,
+} = require("../constants/professionalResume");
+
 /**
  * PROFESSIONAL RESUME:
  *
@@ -20,12 +26,6 @@ const mongoose = require("mongoose");
  * or by the application service while creating the immutable resume snapshot.
  */
 
-const ALLOWED_RESUME_MIME_TYPES = [
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-];
-
 const professionalResumeSchema = new mongoose.Schema(
   {
     professional: {
@@ -38,7 +38,7 @@ const professionalResumeSchema = new mongoose.Schema(
     label: {
       type: String,
       trim: true,
-      maxlength: 120,
+      maxlength: PROFESSIONAL_RESUME_MAX_LABEL_LENGTH,
       default: "CV",
     },
 
@@ -46,13 +46,13 @@ const professionalResumeSchema = new mongoose.Schema(
       type: String,
       trim: true,
       required: true,
-      maxlength: 255,
+      maxlength: PROFESSIONAL_RESUME_MAX_FILENAME_LENGTH,
       immutable: true,
     },
 
     mimeType: {
       type: String,
-      enum: ALLOWED_RESUME_MIME_TYPES,
+      enum: PROFESSIONAL_RESUME_MIME_TYPES,
       required: true,
       immutable: true,
     },
@@ -106,7 +106,7 @@ const professionalResumeSchema = new mongoose.Schema(
   }
 );
 
-// --- INDEXES ---
+// ───────────────────── INDEXES ─────────────────────
 
 professionalResumeSchema.index({
   professional: 1,
@@ -128,7 +128,7 @@ professionalResumeSchema.index(
   }
 );
 
-// --- VALIDATION / AUTO-CLEANUP ---
+// ───────────────────── VALIDATION ─────────────────────
 
 professionalResumeSchema.pre("validate", function validateProfessionalResume() {
   if (this.status === "archived") {

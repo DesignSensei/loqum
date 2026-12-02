@@ -271,7 +271,7 @@ function noEmployerAccess(req, res) {
     });
   }
 
-  return res.status(403).render("auth/not-found", {
+  return res.status(403).render("errors/not-found", {
     layout: "layouts/auth-layout-no-index",
     title: "Forbidden",
   });
@@ -284,7 +284,7 @@ exports.attachEmployerProfile = async (req, res, next) => {
     }
 
     if (req.user.role !== "employer") {
-      return res.status(403).render("auth/not-found", {
+      return res.status(403).render("errors/not-found", {
         layout: "layouts/auth-layout-no-index",
         title: "Forbidden",
       });
@@ -343,9 +343,11 @@ exports.attachEmployerContext = async (req, res, next) => {
     if (
       req.employerProfile.accountStatus === "closing" &&
       !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
-      !(req.method === "POST" &&
+      !(
+        req.method === "POST" &&
         req.baseUrl === "/employer" &&
-        req.path === "/business-profile/closure")
+        req.path === "/business-profile/closure"
+      )
     ) {
       return res.status(409).json({
         success: false,
@@ -579,6 +581,21 @@ exports.canManageWallet = (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: "You do not have permission to manage the employer wallet.",
+      });
+    }
+
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
+exports.canViewRefunds = (req, res, next) => {
+  try {
+    if (req.employerContext?.canViewRefunds !== true) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have permission to view employer refunds.",
       });
     }
 

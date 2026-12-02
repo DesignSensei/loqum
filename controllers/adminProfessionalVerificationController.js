@@ -1,5 +1,10 @@
 // controllers/adminProfessionalVerificationController.js
 
+const {
+  getLicenceReviewToken,
+  isLicenceReviewToken,
+} = require("../utils/licenceReviewToken");
+
 const AdminProfessionalVerificationService = require("../services/adminProfessionalVerificationService");
 const { pipeline } = require("stream/promises");
 const ProfessionalProfile = require("../models/ProfessionalProfile");
@@ -247,6 +252,22 @@ exports.viewLicenceDocument = async (req, res) => {
       );
     }
 
+    if (
+      documentKind === "pending" &&
+      req.query?.reviewToken !== undefined
+    ) {
+      if (
+        !isLicenceReviewToken(req.query.reviewToken) ||
+        getLicenceReviewToken(fileUrl) !== req.query.reviewToken
+      ) {
+        throw documentError(
+          "The pending licence changed. Refresh the professional record before downloading it.",
+          "PROFESSIONAL_LICENCE_REVIEW_STALE",
+          409
+        );
+      }
+    }
+
     const extension = match[3].toLowerCase();
     const mimeType = LICENCE_MIME_TYPES[extension];
 
@@ -308,6 +329,16 @@ exports.reviewLicence = async (req, res) => {
   setNoStoreHeaders(res);
 
   try {
+    const expectedLicenceReviewToken = req.body?.expectedLicenceReviewToken;
+
+    if (!isLicenceReviewToken(expectedLicenceReviewToken)) {
+      throw documentError(
+        "Refresh the professional record and review its pending licence.",
+        "PROFESSIONAL_LICENCE_REVIEW_TOKEN_REQUIRED",
+        400
+      );
+    }
+
     const result = await AdminProfessionalVerificationService.reviewLicence({
       adminUserId: req.user?._id,
       professionalProfileId: req.params.professionalProfileId,
@@ -319,6 +350,7 @@ exports.reviewLicence = async (req, res) => {
       licensingYear: req.body?.licensingYear,
       councilReviewed: req.body?.councilReviewed,
       councilSource: req.body?.councilSource,
+      expectedLicenceReviewToken,
     });
 
     return res.status(200).json({

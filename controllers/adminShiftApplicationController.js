@@ -210,7 +210,7 @@ function handleJsonError({ res, error: failure, logContext, fallbackMessage, fal
  * The view service prepares the presentation data returned below.
  *
  * Mount behind authentication/admin middleware. Page handlers require
- * req.csrfToken(); the referenced templates still need implementation.
+ * req.csrfToken(); templates use the shared shift presentation contracts.
  * Application oversight is read-only. Hiring decisions remain with employers.
  */
 
@@ -247,6 +247,23 @@ exports.getApplications = async (req, res, next) => {
       csrfToken: req.csrfToken(),
 
       applicationsView,
+      pageControls: ShiftViewService.buildAdminPageControls(
+        queryInput,
+        applicationsView.pagination,
+        `/admin/shifts/${applicationsView.shift.id}/applications`,
+        [
+          "status",
+          "applicationType",
+          "professionalProfileId",
+          "occurrenceId",
+          "slotNumber",
+          "applicationRound",
+          "replacementForAssignmentId",
+          "employerProfileId",
+          "branchId",
+          "pageSize",
+        ]
+      ),
     });
   } catch (error) {
     logger.error(

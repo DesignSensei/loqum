@@ -1,3 +1,5 @@
+// public/js/admin/financial-obligations.js
+
 (function () {
   "use strict";
 
@@ -8,8 +10,38 @@
     const feedback = document.getElementById("financialActionFeedback");
     const forms = [...root.querySelectorAll("form[data-financial-action]")];
 
+    const csrfToken = root.dataset.csrfToken || "";
+
+    const obligationMatch =
+      /^\/admin\/financial-obligations\/([a-f0-9]{24})\/?$/i.exec(
+        window.location.pathname
+      );
+
+    const obligationId = obligationMatch?.[1] || null;
+
     let busy = false;
     let refreshRequired = false;
+
+    if (!feedback || !csrfToken || !obligationId) {
+      forms.forEach((form) => {
+        const button = form.querySelector('button[type="submit"]');
+
+        if (button) button.disabled = true;
+
+        form.addEventListener("submit", (event) => {
+          event.preventDefault();
+        });
+      });
+
+      if (feedback) {
+        feedback.textContent =
+          "Financial controls are unavailable. Refresh this page.";
+
+        feedback.className = "alert alert-warning mb-6";
+      }
+
+      return;
+    }
 
     function validate(form) {
       const confirmation = form.querySelector("[data-confirmation]");
@@ -18,8 +50,7 @@
         busy ||
         refreshRequired ||
         !form.checkValidity() ||
-        Boolean(confirmation &&
-          confirmation.value !== confirmation.dataset.confirmation);
+        Boolean(confirmation && confirmation.value !== confirmation.dataset.confirmation);
     }
 
     function validateAll() {
@@ -28,21 +59,20 @@
 
     function message(text, error = false) {
       feedback.textContent = text;
-      feedback.className = "alert mb-6 " +
-        (error ? "alert-danger" : "alert-info");
+      feedback.className = "alert mb-6 " + (error ? "alert-danger" : "alert-info");
       feedback.scrollIntoView({ block: "nearest" });
     }
 
     function clearOtp() {
-      root.querySelectorAll('input[name="otp"]').forEach(input => {
+      root.querySelectorAll('input[name="otp"]').forEach((input) => {
         input.value = "";
       });
     }
 
-    forms.forEach(form => {
+    forms.forEach((form) => {
       form.addEventListener("input", () => validate(form));
 
-      form.addEventListener("submit", async event => {
+      form.addEventListener("submit", async (event) => {
         event.preventDefault();
 
         if (busy || refreshRequired) return;
@@ -53,8 +83,18 @@
 
         const url = new URL(form.action, window.location.origin);
 
-        if (url.origin !== window.location.origin ||
-            !/^\/admin\/financial-obligations\/[a-f0-9]{24}\/(refund|reconcile|recover-refund|payout|reconcile-payout|retry-payout|payout-otp)$/i.test(url.pathname)) {
+        const actionMatch =
+          /^\/admin\/financial-obligations\/([a-f0-9]{24})\/(refund|reconcile|recover-refund|payout|reconcile-payout|retry-payout|payout-otp)$/i.exec(
+            url.pathname
+          );
+
+        if (
+          url.origin !== window.location.origin ||
+          url.search ||
+          url.hash ||
+          !actionMatch ||
+          actionMatch[1].toLowerCase() !== obligationId.toLowerCase()
+        ) {
           message("Invalid financial action.", true);
           return;
         }
@@ -80,10 +120,11 @@
             method: "POST",
             credentials: "same-origin",
             cache: "no-store",
+            redirect: "error",
             headers: {
               Accept: "application/json",
               "Content-Type": "application/json",
-              "X-CSRF-Token": root.dataset.csrfToken,
+              "X-CSRF-Token": csrfToken,
             },
             body: JSON.stringify(body),
           });
@@ -94,20 +135,36 @@
 
           const result = await response.json();
 
-          if (!response.ok || result.success !== true) {
-            throw new Error(result.message || "Financial action could not be confirmed.");
+          if (!response.ok || result?.success !== true) {
+            const error = new Error(
+              "The financial action could not be confirmed."
+            );
+
+            if (
+              response.status >= 400 &&
+              response.status < 500 &&
+              result?.success === false &&
+              typeof result.message === "string"
+            ) {
+              error.clientMessage = result.message;
+            }
+
+            throw error;
           }
 
           refreshRequired = true;
-          message("Request completed. Reloading obligation.");
-          window.location.reload();
 
+          message(
+            "Request processed. Reloading the current obligation status."
+          );
+          window.location.reload();
         } catch (error) {
           refreshRequired = true;
 
           message(
-            error.message +
-            " Refresh the obligation before performing another financial action.",
+            (error.clientMessage ||
+              "The financial action outcome could not be confirmed.") +
+              " Refresh the obligation before performing another financial action.",
             true
           );
 
@@ -118,7 +175,6 @@
           button.addEventListener("click", () => window.location.reload());
 
           feedback.appendChild(button);
-
         } finally {
           busy = false;
           clearOtp();

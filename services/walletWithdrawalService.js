@@ -18,6 +18,7 @@ const { normalizeFieldCode } = require("./helpers/serviceValidationHelpers");
 const { runWithOptionalTransaction } = require("./helpers/transactionHelper");
 
 const money = require("../utils/money");
+const { lockPayoutBankAccount } = require("./helpers/payoutBankAccountLock");
 
 const WITHDRAWAL_OWNER_TYPES = ["employer", "professional"];
 
@@ -922,6 +923,11 @@ class WalletWithdrawalService {
         },
         { session }
       );
+
+      // Serialize payout bank replacement against the reservation below.
+      // The shared write lock prevents a pending withdrawal from pinning an
+      // account concurrently deactivated by a billing page.
+      await lockPayoutBankAccount(bankAccount, session);
 
       const wallet = await WalletWithdrawalService.getOrCreateOwnerWallet(
         {

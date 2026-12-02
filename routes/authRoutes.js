@@ -181,7 +181,7 @@ router.get(
 
       let authenticatedUser = req.user;
 
-      let redirectUrl = getPostAuthRedirect(authenticatedUser);
+      let redirectUrl = getPostAuthRedirect(authenticatedUser, req);
 
       // ───────────────────── EMPLOYER INVITATION ─────────────────────
 
@@ -196,7 +196,7 @@ router.get(
         redirectUrl =
           inviteResult.redirectTo ||
           inviteResult.redirectUrl ||
-          getPostAuthRedirect(authenticatedUser);
+          getPostAuthRedirect(authenticatedUser, req);
       }
 
       // ───────────────────── ESTABLISH LOGIN SESSION ─────────────────────

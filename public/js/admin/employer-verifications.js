@@ -130,7 +130,7 @@ var AdminEmployerVerifications = (function () {
   }
 
   function formatStatus(value) {
-    return clean(value || "pending")
+    return clean(value || "not_recorded")
       .replace(/[_:-]/g, " ")
       .replace(/\b\w/g, function (letter) {
         return letter.toUpperCase();
@@ -156,7 +156,7 @@ var AdminEmployerVerifications = (function () {
 
   function setBadge(element, status) {
     if (!element) return;
-    var value = clean(status || "pending").toLowerCase();
+    var value = clean(status).toLowerCase() || "not_recorded";
     element.className = "badge " + badgeClass(value);
     element.textContent = formatStatus(value);
   }
@@ -213,6 +213,31 @@ var AdminEmployerVerifications = (function () {
 
   function errorMessage(error, fallback) {
     return error?.response?.data?.message || error?.message || fallback;
+  }
+
+  function requiresFreshVerificationRecord(error) {
+    var status = error?.response?.status;
+    var data = error?.response?.data;
+
+    return (
+      !Number.isInteger(status) ||
+      status < 400 ||
+      status >= 500 ||
+      status === 409 ||
+      data?.success !== false
+    );
+  }
+
+  function verificationMutationMessage(error, fallback) {
+    if (requiresFreshVerificationRecord(error)) {
+      return "The operation could not be confirmed. Refresh the record and review its current status before retrying.";
+    }
+
+    var message = error?.response?.data?.message;
+
+    return typeof message === "string" && message.trim()
+      ? message.trim()
+      : fallback;
   }
 
   function notify(message, icon) {
@@ -561,11 +586,29 @@ var AdminEmployerVerifications = (function () {
           var details = response.data || {};
           var style = details.providerFailure || details.requiresReview ? "warning" : "success";
           if (details.skipped || details.stagingOnly) style = "info";
-          showFeedback(response.message || "CAC verification check completed.", style);
-          return Promise.all([loadEmployers(), selectEmployer(id)]);
+          var message =
+            response.message || "CAC verification check completed.";
+
+          return Promise.all([
+            loadEmployers(),
+            selectEmployer(id),
+          ]).then(function () {
+            showFeedback(message, style);
+          });
         })
         .catch(function (error) {
-          notify(errorMessage(error, "Unable to recheck CAC registration."), "error");
+          var message = verificationMutationMessage(
+            error,
+            "Unable to recheck CAC registration."
+          );
+
+          clearEmployerSelection();
+          showFeedback(message, "warning");
+
+          return notify(
+            message,
+            "warning"
+          );
         })
         .finally(function () {
           setActionPending(false);
@@ -920,7 +963,20 @@ var AdminEmployerVerifications = (function () {
           return loadPermits();
         })
         .catch(function (error) {
-          notify(errorMessage(error, "Unable to save permit review."), "error");
+          var message = verificationMutationMessage(
+            error,
+            "Unable to save permit review."
+          );
+
+          if (requiresFreshVerificationRecord(error)) {
+            clearPermitSelection();
+            showFeedback(message, "warning");
+          }
+
+          return notify(
+            message,
+            requiresFreshVerificationRecord(error) ? "warning" : "error"
+          );
         })
         .finally(function () {
           setActionPending(false);
@@ -967,7 +1023,20 @@ var AdminEmployerVerifications = (function () {
           return loadPermits();
         })
         .catch(function (error) {
-          notify(errorMessage(error, "Unable to revoke permit."), "error");
+          var message = verificationMutationMessage(
+            error,
+            "Unable to revoke permit."
+          );
+
+          if (requiresFreshVerificationRecord(error)) {
+            clearPermitSelection();
+            showFeedback(message, "warning");
+          }
+
+          return notify(
+            message,
+            requiresFreshVerificationRecord(error) ? "warning" : "error"
+          );
         })
         .finally(function () {
           setActionPending(false);
@@ -1061,6 +1130,14 @@ var AdminEmployerVerifications = (function () {
       updateEmployerPagination();
       updatePermitPagination();
       loadEmployers();
+
+      var focusedEmployer = new URLSearchParams(
+        window.location.search
+      ).get("employer");
+
+      if (/^[a-f0-9]{24}$/i.test(focusedEmployer || "")) {
+        selectEmployer(focusedEmployer);
+      }
     },
   };
 })();

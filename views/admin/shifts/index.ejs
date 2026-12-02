@@ -1,0 +1,8 @@
+<!-- views/admin/shifts/index.ejs -->
+
+<section class="card">
+  <div class="card-body">
+    <h1 class="mb-5"><%= shiftsView.pageTitle %></h1>
+    <%- include('partials/navigation') %> <%- include('partials/filters', {pageControls}) %> <%- include('partials/shifts-table', {items:shiftsView.items}) %> <%- include('../../partials/job-pagination', {pagination:pageControls.pagination}) %>
+  </div>
+</section>

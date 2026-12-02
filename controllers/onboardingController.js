@@ -1,5 +1,7 @@
 // controllers/onboardingController.js
 
+const { getJobIntentReturnUrl } = require("../utils/jobIntent");
+
 const OnboardingService = require("../services/onboardingService");
 const PreOnboardingCACVerificationService = require("../services/preOnboardingCACVerificationService");
 const PreOnboardingNINVerificationService = require("../services/preOnboardingNINVerificationService");
@@ -646,7 +648,7 @@ exports.postProfessionalOnboarding = async (req, res, next) => {
       return res.status(200).json({
         success: true,
         message: "Professional profile completed successfully!",
-        redirectUrl: "/professional/dashboard",
+        redirectUrl: getJobIntentReturnUrl(req, req.user) || "/professional/dashboard",
       });
     });
   } catch (error) {

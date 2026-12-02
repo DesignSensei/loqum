@@ -1,0 +1,248 @@
+<!-- views/admin/jobs/index.ejs -->
+
+<!-- ───────────────────── READ-ONLY NOTICE ───────────────────── -->
+
+<% if (jobsView.readOnlyNotice.visible) { %>
+  <div class="alert alert-info mb-6">
+    <%= jobsView.readOnlyNotice.message %>
+  </div>
+<% } %>
+
+<!-- ───────────────────── JOB FILTERS ───────────────────── -->
+
+<div class="card card-flush mb-6 mb-xl-8">
+  <div class="card-header">
+    <div class="card-title">
+      <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+        Job Filters
+      </h3>
+    </div>
+
+    <% if (jobsView.filters.clearAction.visible) { %>
+      <div class="card-toolbar">
+        <a
+          href="<%= jobsView.filters.clearAction.url %>"
+          class="btn btn-sm btn-light-primary"
+        >
+          <%= jobsView.filters.clearAction.label %>
+        </a>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="card-body pt-3">
+    <div class="row g-5 mb-6">
+      <div class="col-12 col-lg-6">
+        <form
+          method="GET"
+          action="<%= jobsView.filters.searchForm.action %>"
+        >
+          <% jobsView.filters.searchForm.hiddenFields.forEach(function (field) { %>
+            <input
+              type="hidden"
+              name="<%= field.name %>"
+              value="<%= field.value %>"
+            />
+          <% }); %>
+
+          <label class="form-label fw-bold" for="job-search">
+            Search Jobs
+          </label>
+
+          <div class="d-flex align-items-center gap-3">
+            <input
+              type="search"
+              id="job-search"
+              name="search"
+              class="form-control form-control-solid"
+              value="<%= jobsView.filters.search.value %>"
+              placeholder="<%= jobsView.filters.search.placeholder %>"
+            />
+
+            <button type="submit" class="btn btn-primary">
+              Search
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="col-12 col-lg-6">
+        <form
+          method="GET"
+          action="<%= jobsView.filters.employerForm.action %>"
+        >
+          <% jobsView.filters.employerForm.hiddenFields.forEach(function (field) { %>
+            <input
+              type="hidden"
+              name="<%= field.name %>"
+              value="<%= field.value %>"
+            />
+          <% }); %>
+
+          <label class="form-label fw-bold" for="job-employer">
+            Employer ID (Optional)
+          </label>
+
+          <div class="d-flex align-items-center gap-3">
+            <input
+              type="text"
+              id="job-employer"
+              name="employer"
+              class="form-control form-control-solid"
+              value="<%= jobsView.filters.employer.value || '' %>"
+              placeholder="Enter employer ID"
+            />
+
+            <button type="submit" class="btn btn-light-primary">
+              Apply
+            </button>
+          </div>
+
+          <div class="form-text">
+            Applying an employer filter resets the branch selection.
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="separator separator-dashed my-6"></div>
+
+    <div class="fw-bold text-gray-700 mb-3">
+      Recruitment Status
+    </div>
+
+    <%- include("../../partials/job-filter-links", {
+      label: "Recruitment status",
+      filters: jobsView.filters.recruitment
+    }) %>
+
+    <div class="fw-bold text-gray-700 mb-3">
+      Publication Status
+    </div>
+
+    <%- include("../../partials/job-filter-links", {
+      label: "Publication status",
+      filters: jobsView.filters.publication
+    }) %>
+
+    <div class="fw-bold text-gray-700 mb-3">
+      Branch
+    </div>
+
+    <%- include("../../partials/job-filter-links", {
+      label: "Branch",
+      filters: jobsView.filters.branches
+    }) %>
+  </div>
+</div>
+
+<!-- ───────────────────── JOB RESULTS ───────────────────── -->
+
+<div class="card card-flush">
+  <div class="card-header">
+    <div class="card-title flex-column align-items-start">
+      <h3 class="fw-bold text-gray-900 fs-5 mb-1">
+        <%= jobsView.resultsHeader.title %>
+      </h3>
+
+      <div class="text-gray-500 fs-7">
+        <%= jobsView.resultsHeader.subtitle %>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-body pt-3">
+    <% if (jobsView.hasJobs) { %>
+      <div class="table-responsive">
+        <table class="table align-middle table-row-dashed fs-6 gy-5">
+          <thead>
+            <tr class="text-gray-500 fw-bold fs-7 text-uppercase">
+              <th class="min-w-175px">Job</th>
+              <th class="min-w-150px">Employer</th>
+              <th class="min-w-125px">Location</th>
+              <th class="min-w-125px">Recruitment</th>
+              <th class="min-w-125px">Publication</th>
+              <th class="text-end min-w-100px">Details</th>
+            </tr>
+          </thead>
+
+          <tbody class="fw-semibold text-gray-600">
+            <% jobsView.jobs.forEach(function (job) { %>
+              <tr>
+                <td>
+                  <a
+                    href="<%= job.detailsUrl %>"
+                    class="fw-bold text-gray-800 text-hover-primary"
+                  >
+                    <%= job.roleTitle || "Job details" %>
+                  </a>
+                </td>
+
+                <td>
+                  <%= job.employer?.businessName || "Unavailable" %>
+                </td>
+
+                <td>
+                  <%= job.locationLabel || "Not specified" %>
+                </td>
+
+                <td>
+                  <span class="badge <%= job.recruitmentStatusBadgeClass %>">
+                    <%= job.recruitmentStatusLabel %>
+                  </span>
+                </td>
+
+                <td>
+                  <span class="badge <%= job.publicationStatusBadgeClass %>">
+                    <%= job.publicationStatusLabel %>
+                  </span>
+                </td>
+
+                <td class="text-end">
+                  <a
+                    href="<%= job.detailsUrl %>"
+                    class="btn btn-sm btn-light-primary"
+                  >
+                    View Job
+                  </a>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div class="text-center py-15">
+        <div class="symbol symbol-75px mb-5">
+          <span class="symbol-label bg-light-primary">
+            <i class="ki-duotone ki-briefcase fs-3x text-primary">
+              <span class="path1"></span>
+              <span class="path2"></span>
+            </i>
+          </span>
+        </div>
+
+        <h3 class="fw-bold text-gray-900 fs-5 mb-3">
+          <%= jobsView.emptyState.title %>
+        </h3>
+
+        <p class="text-gray-600 mb-5">
+          <%= jobsView.emptyState.message %>
+        </p>
+
+        <% if (jobsView.emptyState.action.visible) { %>
+          <a
+            href="<%= jobsView.emptyState.action.url %>"
+            class="btn btn-light-primary"
+          >
+            <%= jobsView.emptyState.action.label %>
+          </a>
+        <% } %>
+      </div>
+    <% } %>
+
+    <%- include("../../partials/job-pagination", {
+      pagination: jobsView.pagination
+    }) %>
+  </div>
+</div>

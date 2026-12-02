@@ -64,6 +64,8 @@ class AdminUserQueryService {
 
   static createError(message, statusCode = 400) {
     const error = new Error(message);
+    error.name = "AdminUserQueryServiceError";
+    error.code = "ADMIN_USER_QUERY_INVALID";
     error.statusCode = statusCode;
     return error;
   }
@@ -96,6 +98,14 @@ class AdminUserQueryService {
   // ───────── Normalization ─────────
 
   static normalizeRole(value) {
+    if (
+      value !== undefined &&
+      value !== null &&
+      typeof value !== "string"
+    ) {
+      throw this.createError("Invalid directory filter.");
+    }
+
     const role = String(value || "employer")
       .trim()
       .toLowerCase();
@@ -108,6 +118,14 @@ class AdminUserQueryService {
   }
 
   static normalizeVerificationFilter(value, role) {
+    if (
+      value !== undefined &&
+      value !== null &&
+      typeof value !== "string"
+    ) {
+      throw this.createError("Invalid directory filter.");
+    }
+
     const status = String(value || "all")
       .trim()
       .toLowerCase();
@@ -124,6 +142,14 @@ class AdminUserQueryService {
   }
 
   static normalizeAccountFilter(value) {
+    if (
+      value !== undefined &&
+      value !== null &&
+      typeof value !== "string"
+    ) {
+      throw this.createError("Invalid directory filter.");
+    }
+
     const status = String(value || "all")
       .trim()
       .toLowerCase();
@@ -145,6 +171,16 @@ class AdminUserQueryService {
 
   static normalizePositiveInteger(value, fallback, maximum) {
     if (value === undefined || value === null || value === "") {
+      return fallback;
+    }
+
+    if (
+      typeof value !== "number" &&
+      (
+        typeof value !== "string" ||
+        !/^[0-9]+$/.test(value)
+      )
+    ) {
       return fallback;
     }
 
@@ -203,7 +239,10 @@ class AdminUserQueryService {
       licenceNumber: 1,
       licenceVerificationStatus: 1,
       licenceExpiryDate: 1,
-      identityVerificationStatus: 1,
+      licenceValidityType: 1,
+      licenceLicensingYear: 1,
+      licencePendingDocumentSubmittedAt: 1,
+      "upcomingLicence.validFrom": 1,
       professionalApprovalStatus: 1,
       accountStatus: 1,
       marketplaceStatus: 1,
@@ -265,14 +304,10 @@ class AdminUserQueryService {
       "licenceLastCheckedAt",
       "licenceVerificationNote",
 
-      "identityVerificationStatus",
-      "identityVerificationMethod",
-      "identityVerificationSource",
-      "identityNameOnDocument",
-      "identityDocumentType",
-      "identityVerifiedAt",
-      "identityLastCheckedAt",
-      "identityVerificationNote",
+      "licenceValidityType",
+      "licenceLicensingYear",
+      "licencePendingDocumentSubmittedAt",
+      "upcomingLicence.validFrom",
 
       "bvnVerification.status",
       "bvnVerification.verifiedAt",
@@ -296,115 +331,276 @@ class AdminUserQueryService {
   // Employers: CAC only. Professionals: identity and licence.
   // Branch permits, payout KYC and account restrictions are separate.
 
-  static getCoreVerificationFields(role) {
-    if (role === "employer") {
-      return ["cacVerificationStatus"];
+  static getNigeriaDateBoundaries(now = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Africa/Lagos",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(now);
+
+    const getPart = (type) =>
+      parts.find((part) => part.type === type)?.value;
+
+    const today = new Date(
+      getPart("year") + "-" +
+      getPart("month") + "-" +
+      getPart("day") + "T00:00:00.000Z"
+    );
+
+    if (!Number.isFinite(today.getTime())) {
+      throw new Error("The current licence assessment date is unavailable.");
     }
 
-    return ["identityVerificationStatus", "licenceVerificationStatus"];
+    const tomorrow = new Date(today);
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+
+    return { today, tomorrow };
+  }
+
+  static isValidDate(value) {
+    return value instanceof Date &&
+      Number.isFinite(value.getTime());
+  }
+
+  static hasPendingLicenceSubmission(profile) {
+    return this.isValidDate(
+      profile?.licencePendingDocumentSubmittedAt
+    );
+  }
+
+  static hasDueUpcomingLicence(profile, now = new Date()) {
+    const validFrom = profile?.upcomingLicence?.validFrom;
+
+    if (!this.isValidDate(validFrom)) return false;
+
+    return validFrom < this.getNigeriaDateBoundaries(now).tomorrow;
+  }
+
+  static hasValidRecordedLicenceConfiguration(profile) {
+    if (!profile) return false;
+
+    const mode = profile.licenceValidityType;
+    const expiry = profile.licenceExpiryDate;
+    const year = profile.licenceLicensingYear;
+
+    if (mode === "life") {
+      return expiry == null && year == null;
+    }
+
+    if (!this.isValidDate(expiry)) return false;
+
+    if (mode === "expiry_date") {
+      return year == null;
+    }
+
+    if (mode === "licensing_year") {
+      return Number.isInteger(year) &&
+        expiry.toISOString().slice(0, 10) ===
+          String(year) + "-12-31";
+    }
+
+    return false;
   }
 
   static isLicenceExpired(profile, now = new Date()) {
-    if (!profile || !profile.licenceExpiryDate) {
+    if (
+      profile?.licenceVerificationStatus !== "verified" ||
+      !this.hasValidRecordedLicenceConfiguration(profile) ||
+      profile.licenceValidityType === "life"
+    ) {
       return false;
     }
 
-    const expiryDate = new Date(profile.licenceExpiryDate);
-
-    if (Number.isNaN(expiryDate.getTime())) {
-      return false;
-    }
-
-    return expiryDate < now;
+    return profile.licenceExpiryDate <
+      this.getNigeriaDateBoundaries(now).today;
   }
 
   static deriveVerificationStatus(role, profile, now = new Date()) {
-    if (!profile) {
-      return "not_onboarded";
+    if (!profile) return "not_onboarded";
+
+    if (role === "employer") {
+      const status = profile.cacVerificationStatus;
+
+      return ["pending", "needs_review", "verified", "rejected"]
+        .includes(status)
+        ? status
+        : "pending";
     }
 
-    const fields = this.getCoreVerificationFields(role);
+    const status = profile.licenceVerificationStatus;
 
-    const statuses = fields.map((field) => profile[field] || "pending");
+    if (status === "rejected") return "rejected";
+    if (status === "needs_review") return "needs_review";
 
-    if (statuses.includes("rejected")) {
-      return "rejected";
-    }
+    if (status !== "verified") return "pending";
 
-    if (statuses.includes("needs_review")) {
+    if (
+      this.hasDueUpcomingLicence(profile, now) ||
+      !this.hasValidRecordedLicenceConfiguration(profile)
+    ) {
       return "needs_review";
     }
 
-    if (
-      role === "professional" &&
-      profile.licenceVerificationStatus === "verified" &&
-      this.isLicenceExpired(profile, now)
-    ) {
-      return "expired";
-    }
-
-    if (statuses.every((status) => status === "verified")) {
-      return "verified";
-    }
-
-    return "pending";
+    return this.isLicenceExpired(profile, now)
+      ? "expired"
+      : "verified";
   }
 
-  // ───────── Aggregation Verification ─────────
-
   static getVerificationStatusExpression(role, now = new Date()) {
-    const fields = this.getCoreVerificationFields(role).map((field) => `$profile.${field}`);
-
-    const anyStatus = (status) => ({
-      $or: fields.map((field) => ({
-        $eq: [field, status],
-      })),
-    });
-
-    const allVerified = {
-      $and: fields.map((field) => ({
-        $eq: [field, "verified"],
-      })),
-    };
-
     const branches = [
       {
-        case: {
-          $eq: ["$hasProfile", false],
-        },
+        case: { $eq: ["$hasProfile", false] },
         then: "not_onboarded",
-      },
-      {
-        case: anyStatus("rejected"),
-        then: "rejected",
-      },
-      {
-        case: anyStatus("needs_review"),
-        then: "needs_review",
       },
     ];
 
-    if (role === "professional") {
+    const statusField = role === "employer"
+      ? "$profile.cacVerificationStatus"
+      : "$profile.licenceVerificationStatus";
+
+    for (const status of ["rejected", "needs_review"]) {
       branches.push({
-        case: {
-          $and: [
-            {
-              $eq: ["$profile.licenceVerificationStatus", "verified"],
-            },
-            {
-              $ne: ["$profile.licenceExpiryDate", null],
-            },
-            {
-              $lt: ["$profile.licenceExpiryDate", now],
-            },
-          ],
-        },
-        then: "expired",
+        case: { $eq: [statusField, status] },
+        then: status,
       });
     }
 
+    if (role === "professional") {
+      const { today, tomorrow } =
+        this.getNigeriaDateBoundaries(now);
+
+      const expiry = "$profile.licenceExpiryDate";
+      const mode = "$profile.licenceValidityType";
+      const year = "$profile.licenceLicensingYear";
+
+      const validExpiry = {
+        $eq: [{ $type: expiry }, "date"],
+      };
+
+      const missingExpiry = {
+        $eq: [{ $ifNull: [expiry, null] }, null],
+      };
+
+      const missingYear = {
+        $eq: [{ $ifNull: [year, null] }, null],
+      };
+
+      const validLicensingYear = {
+        $cond: [
+          validExpiry,
+          {
+            $and: [
+              {
+                $in: [
+                  { $type: year },
+                  ["int", "long", "double", "decimal"],
+                ],
+              },
+              {
+                $eq: [
+                  {
+                    $dateToString: {
+                      date: expiry,
+                      format: "%Y-%m-%d",
+                      timezone: "UTC",
+                    },
+                  },
+                  {
+                    $concat: [
+                      {
+                        $convert: {
+                          input: year,
+                          to: "string",
+                          onError: "",
+                          onNull: "",
+                        },
+                      },
+                      "-12-31",
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          false,
+        ],
+      };
+
+      const validConfiguration = {
+        $or: [
+          {
+            $and: [
+              { $eq: [mode, "life"] },
+              missingExpiry,
+              missingYear,
+            ],
+          },
+          {
+            $and: [
+              { $eq: [mode, "expiry_date"] },
+              validExpiry,
+              missingYear,
+            ],
+          },
+          {
+            $and: [
+              { $eq: [mode, "licensing_year"] },
+              validLicensingYear,
+            ],
+          },
+        ],
+      };
+
+      const dueUpcomingLicence = {
+        $and: [
+          {
+            $eq: [
+              { $type: "$profile.upcomingLicence.validFrom" },
+              "date",
+            ],
+          },
+          {
+            $lt: [
+              "$profile.upcomingLicence.validFrom",
+              tomorrow,
+            ],
+          },
+        ],
+      };
+
+      branches.push(
+        {
+          case: {
+            $and: [
+              { $eq: [statusField, "verified"] },
+              {
+                $or: [
+                  dueUpcomingLicence,
+                  { $not: [validConfiguration] },
+                ],
+              },
+            ],
+          },
+          then: "needs_review",
+        },
+        {
+          case: {
+            $and: [
+              { $eq: [statusField, "verified"] },
+              validConfiguration,
+              { $ne: [mode, "life"] },
+              validExpiry,
+              { $lt: [expiry, today] },
+            ],
+          },
+          then: "expired",
+        }
+      );
+    }
+
     branches.push({
-      case: allVerified,
+      case: { $eq: [statusField, "verified"] },
       then: "verified",
     });
 
@@ -415,8 +611,6 @@ class AdminUserQueryService {
       },
     };
   }
-
-  // ───────── Profile Lookup ─────────
 
   static buildUserLookupPipeline(role, now = new Date()) {
     const ProfileModel = this.getProfileModel(role);
@@ -467,9 +661,32 @@ class AdminUserQueryService {
       },
       {
         $set: {
-          requiresAttention: {
-            $in: ["$verificationStatus", ATTENTION_STATUSES],
-          },
+          requiresAttention: role === "professional"
+            ? {
+                $or: [
+                  {
+                    $in: [
+                      "$verificationStatus",
+                      ATTENTION_STATUSES,
+                    ],
+                  },
+                  {
+                    $eq: [
+                      {
+                        $type:
+                          "$profile.licencePendingDocumentSubmittedAt",
+                      },
+                      "date",
+                    ],
+                  },
+                ],
+              }
+            : {
+                $in: [
+                  "$verificationStatus",
+                  ATTENTION_STATUSES,
+                ],
+              },
         },
       },
     ];
@@ -804,8 +1021,16 @@ class AdminUserQueryService {
     const verification = {
       status: verificationStatus,
 
-      requiresAttention: ATTENTION_STATUSES.includes(verificationStatus),
+      requiresAttention:
+        ATTENTION_STATUSES.includes(verificationStatus) ||
+        (
+          user.role === "professional" &&
+          this.hasPendingLicenceSubmission(profile)
+        ),
 
+      // Directory status describes recorded verification summaries.
+      // It does not establish trusted NIN evidence, review readiness,
+      // clinical eligibility or final platform approval.
       coreVerified: verificationStatus === "verified",
 
       userAccountStatus: user.accountStatus,
@@ -820,9 +1045,14 @@ class AdminUserQueryService {
         ? "not_available"
         : profile.professionalApprovalStatus || "pending";
 
-      verification.identityStatus = profile?.identityVerificationStatus || null;
+      verification.licenceStatus =
+        profile?.licenceVerificationStatus || null;
 
-      verification.licenceStatus = profile?.licenceVerificationStatus || null;
+      verification.pendingLicenceReview =
+        this.hasPendingLicenceSubmission(profile);
+
+      verification.upcomingLicenceDue =
+        this.hasDueUpcomingLicence(profile, now);
 
       verification.bvnStatus = profile?.bvnVerification?.status || "not_started";
 

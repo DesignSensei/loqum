@@ -27,7 +27,8 @@ const logger = require("../utils/logger");
  * req.professionalLicenceUpload value, cleanup and commit callbacks.
  * Only the domain service persists that reference to a pending licence.
  * After transaction success the controller commits the private upload,
- * before responding. A failed submission deletes the uncommitted upload.
+ * before responding. Only a definitely rejected submission permits
+ * cleanup of the new upload. Uncertain persistence outcomes preserve the file.
  * The professional router must mount the upload middleware before this handler.
  *
  * The router must enforce authentication, role/onboarding checks and CSRF
@@ -149,6 +150,7 @@ exports.submitLicenceDocument = async (req, res) => {
   // This distinguishes an uncommitted upload from a database write that has
   // already succeeded. Never remove a newly persisted document on a later
   // response/commit error, since that would leave a dangling DB reference.
+  let serviceInvoked = false;
   let persisted = false;
 
   try {
@@ -166,6 +168,8 @@ exports.submitLicenceDocument = async (req, res) => {
       throw error;
     }
 
+    serviceInvoked = true;
+
     const result = await ProfessionalVerificationService.submitLicenceDocument({
       professionalProfileId: req.params.professionalProfileId,
       userId,
@@ -180,13 +184,33 @@ exports.submitLicenceDocument = async (req, res) => {
       data: result,
     });
   } catch (error) {
-    if (!persisted && typeof req.cleanupProfessionalLicenceUpload === "function") {
+    const safeToDelete =
+      !persisted &&
+      (!serviceInvoked || error?.licenceUploadSafeToDelete === true);
+
+    if (
+      safeToDelete &&
+      typeof req.cleanupProfessionalLicenceUpload === "function"
+    ) {
       try {
         await req.cleanupProfessionalLicenceUpload();
       } catch (_cleanupError) {
         // Keep the original API error and avoid logging private file details.
         logger.error("Professional licence upload cleanup failed.");
       }
+    }
+
+    if (!safeToDelete && serviceInvoked) {
+      logger.error(
+        "Professional practising licence submission outcome could not be confirmed."
+      );
+
+      return res.status(503).json({
+        success: false,
+        code: "LICENCE_SUBMISSION_OUTCOME_UNCERTAIN",
+        message:
+          "Your submission outcome could not be confirmed. Refresh the verification page and check whether a document is awaiting review before uploading again.",
+      });
     }
 
     return sendError(res, error, "Submit professional practising licence");

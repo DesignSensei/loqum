@@ -30,40 +30,45 @@ function isOperationalServiceError(error) {
   ].includes(error?.name);
 }
 
-function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
-  const isOperationalError = isOperationalServiceError(error);
-
+function handleJsonError({
+  res,
+  error,
+  logContext,
+  fallbackMessage,
+  fallbackCode,
+}) {
+  const operational = isOperationalServiceError(error);
   const candidateStatusCode = Number(error?.statusCode);
 
   const statusCode =
-    isOperationalError &&
+    operational &&
     Number.isInteger(candidateStatusCode) &&
     candidateStatusCode >= 400 &&
     candidateStatusCode <= 599
       ? candidateStatusCode
-      : isOperationalError
-        ? 400
-        : 500;
+      : 500;
+
+  const expose = operational && statusCode < 500;
 
   if (statusCode >= 500) {
     logger.error(`${logContext}:`, error);
   } else {
-    logger.warn(`${logContext} rejected: ` + `${error.code || "UNKNOWN"} - ` + error.message);
-  }
-
-  const response = {
-    success: false,
-    message: isOperationalError ? error.message : fallbackMessage,
-    code: isOperationalError ? error.code : fallbackCode,
-  };
-
-  if (isOperationalError && error.details && typeof error.details === "object") {
-    response.details = error.details;
+    logger.warn(
+      `${logContext} rejected: ${error.code || "UNKNOWN"}`
+    );
   }
 
   setNoStoreHeaders(res);
 
-  return res.status(statusCode).json(response);
+  return res.status(statusCode).json({
+    success: false,
+    message: expose
+      ? error.message
+      : "The operation could not be confirmed. Refresh the relevant record and check its current status before retrying.",
+    code: expose
+      ? error.code || fallbackCode
+      : fallbackCode,
+  });
 }
 
 function getActorUserId(req) {

@@ -58,7 +58,10 @@ function choice(value, allowed, fallback = "") {
 }
 
 function id(value) {
-  if (!/^[a-f0-9]{24}$/i.test(value || "")) {
+  if (
+    typeof value !== "string" ||
+    !/^[a-f0-9]{24}$/i.test(value)
+  ) {
     fail("Invalid identifier.");
   }
   return new mongoose.Types.ObjectId(value);
@@ -68,9 +71,11 @@ function dateFilter(value) {
   const v = clean(value, 10);
   if (!v) return "";
   const d = new Date(v + "T00:00:00Z");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) ||
-      !Number.isFinite(d.getTime()) ||
-      d.toISOString().slice(0, 10) !== v) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(v) ||
+    !Number.isFinite(d.getTime()) ||
+    d.toISOString().slice(0, 10) !== v
+  ) {
     fail("Invalid date filter.");
   }
   return v;
@@ -78,7 +83,9 @@ function dateFilter(value) {
 
 function label(value) {
   return value
-    ? String(value).replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase())
+    ? String(value)
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase())
     : "-";
 }
 
@@ -91,9 +98,19 @@ function date(value) {
 }
 
 function money(value, currency) {
-  const raw = String(value ?? 0);
+  if (
+    value == null ||
+    typeof currency !== "string" ||
+    !/^[A-Z]{3}$/.test(currency) ||
+    (typeof value === "number" && !Number.isSafeInteger(value))
+  ) {
+    return "Unavailable";
+  }
+
+  const raw = String(value);
+
   if (!/^\d+(?:\.0+)?$/.test(raw)) {
-    return currency + " " + raw + " minor units";
+    return "Unavailable";
   }
 
   const n = BigInt(raw.split(".")[0]);
@@ -102,9 +119,9 @@ function money(value, currency) {
     return currency + " " + n.toLocaleString("en-GB") + " minor units";
   }
 
-  return currency + " " +
-    (n / 100n).toLocaleString("en-GB") + "." +
-    String(n % 100n).padStart(2, "0");
+  return (
+    currency + " " + (n / 100n).toLocaleString("en-GB") + "." + String(n % 100n).padStart(2, "0")
+  );
 }
 
 function mode() {
@@ -115,12 +132,16 @@ function mode() {
 
 function options(values, selected, emptyLabel = null) {
   const result = Object.entries(values).map(([value, text]) => ({
-    value, label: text, selected: value === selected,
+    value,
+    label: text,
+    selected: value === selected,
   }));
 
   if (emptyLabel) {
     result.unshift({
-      value: "", label: emptyLabel, selected: !selected,
+      value: "",
+      label: emptyLabel,
+      selected: !selected,
     });
   }
 
@@ -216,12 +237,16 @@ function buildQuery(f) {
       "payoutExecution.reference",
       "payoutExecutionHistory.reference",
       "settlement.reference",
-    ].map(key => ({ [key]: f.q }));
+    ].map((key) => ({ [key]: f.q }));
 
     if (/^[a-f0-9]{24}$/i.test(f.q)) {
       for (const key of [
-        "_id", "employer", "professional", "wallet",
-        "withdrawalTransaction", "commercialTransaction",
+        "_id",
+        "employer",
+        "professional",
+        "wallet",
+        "withdrawalTransaction",
+        "commercialTransaction",
       ]) {
         identities.push({ [key]: id(f.q) });
       }
@@ -252,21 +277,25 @@ function pageUrl(filters, cursor = {}) {
 /* ---------- Historical owners ---------- */
 
 async function ownersFor(records) {
-  const employerIds = records.filter(o => o.employer).map(o => o.employer);
-  const professionalIds = records.filter(o => o.professional).map(o => o.professional);
+  const employerIds = records.filter((o) => o.employer).map((o) => o.employer);
+  const professionalIds = records.filter((o) => o.professional).map((o) => o.professional);
 
   const [employers, professionals] = await Promise.all([
     EmployerProfile.find({ _id: { $in: employerIds } })
-      .select("_id businessName accountStatus").lean(),
+      .select("_id businessName accountStatus")
+      .lean(),
     ProfessionalProfile.find({ _id: { $in: professionalIds } })
-      .select("_id user type accountStatus").lean(),
+      .select("_id user type accountStatus")
+      .lean(),
   ]);
 
   const users = await User.find({
-    _id: { $in: professionals.map(p => p.user).filter(Boolean) },
-  }).select("_id firstName lastName").lean();
+    _id: { $in: professionals.map((p) => p.user).filter(Boolean) },
+  })
+    .select("_id firstName lastName")
+    .lean();
 
-  const userMap = new Map(users.map(u => [String(u._id), u]));
+  const userMap = new Map(users.map((u) => [String(u._id), u]));
   const result = new Map();
 
   for (const e of employers) {
@@ -305,9 +334,7 @@ function row(o, owners) {
     status: label(o.status),
     execution: label(state),
     createdAt: date(o.createdAt),
-    statusClass: o.status === "settled"
-      ? "badge-light-success"
-      : "badge-light-warning",
+    statusClass: o.status === "settled" ? "badge-light-success" : "badge-light-warning",
     url: BASE + "/" + String(o._id),
   };
 }
@@ -318,13 +345,12 @@ async function metrics(f) {
   const match = { providerMode: f.mode };
   if (f.currency) match.currency = f.currency;
 
-  const open = { $ne: ["$status", "settled"] };
+  const open = {
+    $in: ["$status", ["open", "review_required"]],
+  };
 
   const state = {
-    $ifNull: [
-      "$refundExecution.state",
-      { $ifNull: ["$payoutExecution.state", "none"] },
-    ],
+    $ifNull: ["$refundExecution.state", { $ifNull: ["$payoutExecution.state", "none"] }],
   };
 
   const awaiting = {
@@ -332,10 +358,7 @@ async function metrics(f) {
   };
 
   const attention = {
-    $and: [
-      { $eq: ["$status", "review_required"] },
-      { $not: [{ $in: [state, AWAITING] }] },
-    ],
+    $and: [{ $eq: ["$status", "review_required"] }, { $not: [{ $in: [state, AWAITING] }] }],
   };
 
   const settled = { $eq: ["$status", "settled"] };
@@ -343,7 +366,10 @@ async function metrics(f) {
   const group = { _id: "$currency" };
 
   for (const [key, condition] of Object.entries({
-    open, awaiting, attention, settled,
+    open,
+    awaiting,
+    attention,
+    settled,
   })) {
     group[key + "Count"] = {
       $sum: { $cond: [condition, 1, 0] },
@@ -362,7 +388,7 @@ async function metrics(f) {
     { $sort: { _id: 1 } },
   ]);
 
-  return result.map(g => ({
+  return result.map((g) => ({
     currency: g._id,
     cards: [
       ["open", "Total Outstanding"],
@@ -398,7 +424,7 @@ async function getListPage({ adminId, query = {} }) {
     FinancialObligation.find({ $and: clauses })
       .select(
         "_id ownerType employer professional type status amount currency " +
-        "providerReference createdAt refundExecution.state payoutExecution.state"
+          "providerReference createdAt refundExecution.state payoutExecution.state"
       )
       .sort({ _id: direction })
       .limit(LIMIT + 1)
@@ -442,20 +468,27 @@ async function getListPage({ adminId, query = {} }) {
   }
 
   const currencyOptions = Object.fromEntries(
-    [...new Set([...currencies, filters.currency].filter(Boolean))]
-      .sort().map(c => [c, c])
+    [...new Set([...currencies, filters.currency].filter(Boolean))].sort().map((c) => [c, c])
   );
 
   return {
     filters,
     summary,
-    rows: records.map(o => row(o, owners)),
+    rows: records.map((o) => row(o, owners)),
     filterOptions: [
       { name: "status", label: "Status", options: options(STATUSES, filters.status) },
       { name: "type", label: "Type", options: options(TYPES, filters.type, "All Types") },
-      { name: "ownerType", label: "Owner", options: options(OWNERS, filters.ownerType, "All Owners") },
+      {
+        name: "ownerType",
+        label: "Owner",
+        options: options(OWNERS, filters.ownerType, "All Owners"),
+      },
       { name: "mode", label: "Environment", options: options(MODES, filters.mode) },
-      { name: "currency", label: "Currency", options: options(currencyOptions, filters.currency, "All Currencies") },
+      {
+        name: "currency",
+        label: "Currency",
+        options: options(currencyOptions, filters.currency, "All Currencies"),
+      },
     ],
     previousUrl,
     nextUrl,
@@ -472,7 +505,10 @@ function actionsFor(o) {
 
   function add(key, title, confirmation = null, inputs = []) {
     actions.push({
-      key, title, confirmation, inputs,
+      key,
+      title,
+      confirmation,
+      inputs,
       url: BASE + "/" + String(o._id) + "/" + key,
     });
   }
@@ -489,9 +525,7 @@ function actionsFor(o) {
     }
 
     if (!o.refundExecution?.providerRefundId) {
-      add("recover-refund", "Recover Existing Refund", "RECOVER REFUND", [
-        "refundId", "reason",
-      ]);
+      add("recover-refund", "Recover Existing Refund", "RECOVER REFUND", ["refundId", "reason"]);
     }
 
     return actions;
@@ -559,8 +593,7 @@ function settlementFields(s) {
     "Transfer code": s.evidence?.transferCode,
     "Provider transaction ID": s.evidence?.transactionId,
     "Provider transfer ID": s.evidence?.providerTransferId,
-    "Original reference":
-      s.evidence?.originalReference || s.evidence?.originalTransferReference,
+    "Original reference": s.evidence?.originalReference || s.evidence?.originalTransferReference,
   });
 }
 

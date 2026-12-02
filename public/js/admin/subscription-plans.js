@@ -61,8 +61,9 @@ var AdminSubscriptionPlans = (function () {
   }
 
   function getErrorMessage(error) {
-    return error?.response?.data?.message ||
-      "The subscription plan request could not be completed.";
+    return (
+      error?.response?.data?.message || "The subscription plan request could not be completed."
+    );
   }
 
   function configureForm(mode, plan) {
@@ -97,10 +98,7 @@ var AdminSubscriptionPlans = (function () {
     if (mode === "edit") {
       title.textContent = "Edit draft subscription plan";
 
-      form.setAttribute(
-        "action",
-        baseUrl + "/" + encodeURIComponent(plan.id) + "/update"
-      );
+      form.setAttribute("action", baseUrl + "/" + encodeURIComponent(plan.id) + "/update");
 
       field("expectedRevision").value = plan.revision;
     } else {
@@ -122,12 +120,7 @@ var AdminSubscriptionPlans = (function () {
         try {
           var plan = JSON.parse(button.dataset.plan);
 
-          configureForm(
-            button.classList.contains("js-plan-edit")
-              ? "edit"
-              : "version",
-            plan
-          );
+          configureForm(button.classList.contains("js-plan-edit") ? "edit" : "version", plan);
         } catch (error) {
           showAlert("Unable to load plan details. Refresh the page.", "error");
         }
@@ -184,10 +177,7 @@ var AdminSubscriptionPlans = (function () {
         var command = button.dataset.command;
         var planId = button.dataset.planId;
 
-        if (
-          !["activate", "retire"].includes(command) ||
-          !/^[a-fA-F0-9]{24}$/.test(planId || "")
-        ) {
+        if (!["activate", "retire"].includes(command) || !/^[a-fA-F0-9]{24}$/.test(planId || "")) {
           return;
         }
 
@@ -195,10 +185,12 @@ var AdminSubscriptionPlans = (function () {
         setLoading(button, true);
 
         try {
-          var message = command === "activate"
-            ? "Activate " + button.dataset.planName + " for new purchases?"
-            : "Retire " + button.dataset.planName +
-              "? Existing purchased subscription terms will remain unchanged.";
+          var message =
+            command === "activate"
+              ? "Activate " + button.dataset.planName + " for new purchases?"
+              : "Retire " +
+                button.dataset.planName +
+                "? Existing purchased subscription terms will remain unchanged.";
 
           if (!(await confirmAction(message))) {
             busy = false;
@@ -219,9 +211,7 @@ var AdminSubscriptionPlans = (function () {
           }
 
           await showAlert(
-            command === "activate"
-              ? "Subscription plan activated."
-              : "Subscription plan retired.",
+            command === "activate" ? "Subscription plan activated." : "Subscription plan retired.",
             "success"
           );
 

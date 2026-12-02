@@ -2,6 +2,8 @@
 
 const ShiftAttendanceService = require("../services/shiftAttendanceService");
 
+const { createServiceError } = require("../services/helpers/serviceErrorHelper");
+
 const logger = require("../utils/logger");
 
 /* ─────────────────────────────── HELPERS ─────────────────────────────── */
@@ -15,13 +17,12 @@ function setNoStoreHeaders(res) {
 }
 
 function createControllerError({ message, code, statusCode = 500 }) {
-  const error = new Error(message);
-
-  error.name = "ProfessionalShiftAttendanceControllerError";
-  error.code = code;
-  error.statusCode = statusCode;
-
-  return error;
+  return createServiceError({
+    name: "ProfessionalShiftAttendanceControllerError",
+    message,
+    code,
+    statusCode,
+  });
 }
 
 function isOperationalServiceError(error) {
@@ -101,13 +102,15 @@ function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode
 
   const requestedStatusCode = Number(error?.statusCode);
 
-  const statusCode = operationalError
-    ? Number.isInteger(requestedStatusCode) &&
-      requestedStatusCode >= 400 &&
-      requestedStatusCode <= 599
+  const statusCode =
+    operationalError &&
+    Number.isInteger(requestedStatusCode) &&
+    requestedStatusCode >= 400 &&
+    requestedStatusCode <= 599
       ? requestedStatusCode
-      : 400
-    : 500;
+      : 500;
+
+  const expose = operationalError && statusCode < 500;
 
   if (statusCode >= 500) {
     logger.error(`${logContext}:`, error);
@@ -118,12 +121,12 @@ function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode
   const response = {
     success: false,
 
-    message: operationalError ? error.message : fallbackMessage,
+    message: expose ? error.message : fallbackMessage,
 
-    code: operationalError ? error.code || fallbackCode : fallbackCode,
+    code: expose ? error.code || fallbackCode : fallbackCode,
   };
 
-  if (operationalError && error.details && typeof error.details === "object") {
+  if (expose && error.details && typeof error.details === "object") {
     response.details = error.details;
   }
 
@@ -134,21 +137,56 @@ function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode
 
 /* ─────────────────────────────── CHECKOUT EVIDENCE ─────────────────────────────── */
 
-function assertCheckoutEvidenceProcessed(req) {
-  if (!req.is("multipart/form-data")) {
-    return;
+function getTrustedCheckoutEvidence(req) {
+  if (
+    Object.prototype.hasOwnProperty.call(
+      req.body || {},
+      "requestEvidence"
+    )
+  ) {
+    throw createControllerError({
+      message: "Overtime evidence references must be generated from uploaded files.",
+      code: "OVERTIME_EVIDENCE_REFERENCE_NOT_ALLOWED",
+      statusCode: 400,
+    });
   }
 
+  const uploads = req.professionalOvertimeEvidenceUploads;
+
+  const multipart = Boolean(req.is("multipart/form-data"));
+
   if (
-    !Array.isArray(req.professionalOvertimeEvidenceUploads) ||
-    !Array.isArray(req.body?.requestEvidence) ||
-    typeof req.cleanupProfessionalOvertimeEvidenceUpload !== "function"
+    !Array.isArray(uploads) ||
+    (
+      multipart &&
+      typeof req.cleanupProfessionalOvertimeEvidenceUpload !== "function"
+    ) ||
+    (!multipart && uploads.length > 0)
   ) {
     throw createControllerError({
       message: "Checkout evidence upload processing is unavailable.",
       code: "CHECKOUT_EVIDENCE_UPLOAD_PROCESSING_REQUIRED",
     });
   }
+
+  return uploads.map((item) => ({
+    type: item.type,
+    reference: item.reference,
+    description: item.description,
+  }));
+}
+
+function hasUnknownCheckoutCommitResult(error) {
+  return (
+    (
+      typeof error?.hasErrorLabel === "function" &&
+      error.hasErrorLabel("UnknownTransactionCommitResult")
+    ) ||
+    (
+      Array.isArray(error?.errorLabels) &&
+      error.errorLabels.includes("UnknownTransactionCommitResult")
+    )
+  );
 }
 
 async function cleanupFailedCheckoutEvidence(req, originalError) {
@@ -192,7 +230,13 @@ exports.checkIn = async (req, res) => {
 
       message: "You have checked in successfully.",
 
-      data: result,
+      data: {
+        shiftId: result.shiftId,
+        occurrenceId: result.occurrenceId,
+        checkedInAt: result.checkedInAt,
+        attendanceStatus: result.attendanceStatus,
+        occurrenceStatus: result.occurrenceStatus,
+      },
     });
   } catch (error) {
     return handleJsonError({
@@ -212,12 +256,13 @@ exports.checkIn = async (req, res) => {
 /* ─────────────────────────────── CHECKOUT ─────────────────────────────── */
 
 exports.checkOut = async (req, res) => {
-  let checkoutCommitted = false;
+  let serviceInvoked = false;
+  let checkoutReturned = false;
 
   try {
-    assertCheckoutEvidenceProcessed(req);
+    const requestEvidence = getTrustedCheckoutEvidence(req);
 
-    const result = await ShiftAttendanceService.checkOut({
+    const input = {
       shiftId: req.params.shiftId,
 
       occurrenceId: req.params.occurrenceId,
@@ -238,16 +283,20 @@ exports.checkOut = async (req, res) => {
 
       requestStatement: req.body.requestStatement,
 
-      requestEvidence: req.body.requestEvidence,
+      requestEvidence,
 
       requestedOvertimeMinutes: req.body.requestedOvertimeMinutes,
 
       requestedOvertimeHours: req.body.requestedOvertimeHours,
 
       currentTime: new Date(),
-    });
+    };
 
-    checkoutCommitted = true;
+    serviceInvoked = true;
+
+    const result = await ShiftAttendanceService.checkOut(input);
+
+    checkoutReturned = true;
 
     setNoStoreHeaders(res);
 
@@ -261,11 +310,54 @@ exports.checkOut = async (req, res) => {
 
       message,
 
-      data: result,
+      data: {
+        shiftId: result.shiftId,
+        occurrenceId: result.occurrenceId,
+        checkedInAt: result.checkedInAt,
+        checkedOutAt: result.checkedOutAt,
+        attendanceStatus: result.attendanceStatus,
+        occurrenceStatus: result.occurrenceStatus,
+        overtimeRequested: result.overtime?.requested === true,
+      },
     });
   } catch (error) {
-    if (!checkoutCommitted) {
+    const safeToDelete =
+      !serviceInvoked ||
+      (
+        !checkoutReturned &&
+        error?.checkoutEvidenceSafeToDelete === true &&
+        !hasUnknownCheckoutCommitResult(error)
+      );
+
+    if (safeToDelete) {
       await cleanupFailedCheckoutEvidence(req, error);
+    }
+
+    if (res.headersSent || res.destroyed) {
+      logger.error(
+        "Professional checkout response could not be completed:",
+        error
+      );
+
+      return;
+    }
+
+    if (serviceInvoked && !safeToDelete) {
+      logger.error(
+        "Professional checkout outcome could not be confirmed:",
+        error
+      );
+
+      setNoStoreHeaders(res);
+
+      return res.status(503).json({
+        success: false,
+        message:
+          "Your checkout outcome could not be confirmed. " +
+          "Refresh the shift page and check your recorded attendance " +
+          "before attempting checkout again.",
+        code: "CHECKOUT_OUTCOME_UNCERTAIN",
+      });
     }
 
     return handleJsonError({
@@ -307,7 +399,12 @@ exports.requestCheckoutFallback = async (req, res) => {
 
       message: "Your checkout review request has been submitted.",
 
-      data: result,
+      data: {
+        shiftId: result.shiftId,
+        occurrenceId: result.occurrenceId,
+        attendanceStatus: result.attendanceStatus,
+        requested: true,
+      },
     });
   } catch (error) {
     return handleJsonError({

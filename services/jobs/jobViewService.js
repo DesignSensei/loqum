@@ -21,6 +21,7 @@ const {
 const EMPLOYER_JOBS_URL = "/employer/jobs";
 const ADMIN_JOBS_URL = "/admin/jobs";
 const MARKETPLACE_JOBS_URL = "/jobs";
+const PROFESSIONAL_MARKETPLACE_JOBS_URL = "/professional/jobs";
 const PROFESSIONAL_SAVED_JOBS_URL = "/professional/jobs/saved";
 const PROFESSIONAL_JOB_PUBLICATIONS_URL = "/professional/job-publications";
 
@@ -1394,6 +1395,56 @@ class JobViewService {
         totalFilteredJobs: this.toNonNegativeSafeInteger(pagination?.totalItems, 0),
       },
       filters: {
+        searchForm: {
+          action: ADMIN_JOBS_URL,
+          hiddenFields: [
+            {
+              name: "employer",
+              value: selectedEmployerProfileId,
+            },
+            {
+              name: "recruitmentStatus",
+              value: selectedRecruitmentStatus,
+            },
+            {
+              name: "publicationStatus",
+              value: selectedPublicationStatus,
+            },
+            {
+              name: "branch",
+              value: selectedBranchId,
+            },
+          ].filter(
+            (field) =>
+              field.value != null &&
+              field.value !== "" &&
+              field.value !== "all"
+          ),
+        },
+
+        employerForm: {
+          action: ADMIN_JOBS_URL,
+          hiddenFields: [
+            {
+              name: "search",
+              value: selectedSearch,
+            },
+            {
+              name: "recruitmentStatus",
+              value: selectedRecruitmentStatus,
+            },
+            {
+              name: "publicationStatus",
+              value: selectedPublicationStatus,
+            },
+          ].filter(
+            (field) =>
+              field.value != null &&
+              field.value !== "" &&
+              field.value !== "all"
+          ),
+        },
+
         employer: {
           value: selectedEmployerProfileId || null,
           selectedEmployer: employerView,
@@ -1484,7 +1535,9 @@ class JobViewService {
       },
       actions: {
         jobsUrl: ADMIN_JOBS_URL,
-        applicationsUrl: null,
+        applicationsUrl: jobView?.id
+          ? `/admin/job-applications?job=${encodeURIComponent(jobView.id)}`
+          : null,
       },
     };
   }
@@ -1808,6 +1861,15 @@ class JobViewService {
           currentTime,
         })
       : null;
+
+    // Saved Jobs are viewed from the professional workspace.
+    if (marketplaceView?.publicationId) {
+      marketplaceView.detailsUrl =
+        PROFESSIONAL_MARKETPLACE_JOBS_URL +
+        "/" +
+        marketplaceView.publicationId;
+    }
+
     return {
       savedJobId: this.toId(savedJob),
       jobId,
@@ -1865,11 +1927,11 @@ class JobViewService {
           visible: true,
           label: "Browse Jobs",
           buttonClass: "btn-light-primary",
-          url: MARKETPLACE_JOBS_URL,
+          url: PROFESSIONAL_MARKETPLACE_JOBS_URL,
         },
       },
       actions: {
-        marketplaceUrl: MARKETPLACE_JOBS_URL,
+        marketplaceUrl: PROFESSIONAL_MARKETPLACE_JOBS_URL,
         savedJobsUrl: PROFESSIONAL_SAVED_JOBS_URL,
       },
     };

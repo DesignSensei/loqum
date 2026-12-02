@@ -1,0 +1,72 @@
+<!-- views/employer/job-appointments/schedule-fields.ejs -->
+
+<p class="alert alert-info" data-device-time-zone>
+  Dates and times use your device time zone. Check it before confirming.
+</p>
+<input type="hidden" name="timeZone" data-schedule-time-zone />
+<div class="row g-5 mb-5">
+  <div class="col-md-6">
+    <label class="form-label" for="interview-start">Starts (device time)</label
+    ><input
+      class="form-control"
+      type="datetime-local"
+      id="interview-start"
+      name="startAt"
+      data-date-time
+      data-initial-iso="<%= scheduleFields.startAtISO %>"
+      required
+    />
+  </div>
+  <div class="col-md-6">
+    <label class="form-label" for="interview-end">Ends (device time)</label
+    ><input
+      class="form-control"
+      type="datetime-local"
+      id="interview-end"
+      name="endAt"
+      data-date-time
+      data-initial-iso="<%= scheduleFields.endAtISO %>"
+      required
+    />
+  </div>
+</div>
+<label class="form-label" for="interview-format">Format</label>
+<select class="form-select mb-5" id="interview-format" name="format" data-interview-format required>
+  <% scheduleFields.formats.forEach(function(option) { %>
+    <option value="<%= option.value %>" <%= option.selected ? 'selected' : '' %>><%= option.label %></option>
+  <% }); %>
+</select>
+<div data-format-fields="onsite" class="mb-5">
+  <label class="form-label" for="interview-location">On-site location</label
+  ><textarea
+    class="form-control"
+    id="interview-location"
+    name="onsiteLocation"
+    maxlength="500"
+    rows="3"
+  >
+<%= scheduleFields.onsiteLocation %></textarea>
+</div>
+<div data-format-fields="video" class="mb-5">
+  <label class="form-label" for="interview-link">Video meeting URL</label
+  ><input
+    class="form-control"
+    id="interview-link"
+    name="meetingLink"
+    type="url"
+    maxlength="1000"
+    value="<%= scheduleFields.meetingLink %>"
+    placeholder="https://"
+  />
+</div>
+<div data-format-fields="phone" class="mb-5">
+  <label class="form-label" for="interview-phone">Interview phone number</label
+  ><input
+    class="form-control"
+    id="interview-phone"
+    name="phoneNumber"
+    type="tel"
+    maxlength="30"
+    value="<%= scheduleFields.phoneNumber %>"
+  />
+</div>

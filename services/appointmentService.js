@@ -1,3 +1,5 @@
+// services/appointmentService.js
+
 const mongoose = require("mongoose");
 
 const Appointment = require("../models/Appointment");
@@ -16,11 +18,11 @@ const {
   JOB_APPOINTMENT_NO_SHOW_PARTIES,
 } = require("../constants/jobAppointment");
 
-const { JOB_APPLICATION_TERMINAL_STATUSES } = require("../constants/jobApplication");
+const { TERMINAL_JOB_APPLICATION_STATUSES } = require("../constants/jobApplication");
 
 const { generateReference } = require("../utils/reference");
 const { createServiceError } = require("./helpers/serviceErrorHelper");
-const { runWithOptionalTransaction } = require("./helpers/transactionHelper");
+const JobLifecycleNotificationService = require("./jobLifecycleNotificationService");
 
 function createAppointmentError(options) {
   return createServiceError({
@@ -215,7 +217,7 @@ function isTerminalAppointment(appointment) {
 }
 
 function assertApplicationCanInterview(application) {
-  if (JOB_APPLICATION_TERMINAL_STATUSES.includes(application.status)) {
+  if (TERMINAL_JOB_APPLICATION_STATUSES.includes(application.status)) {
     throw createAppointmentError({
       message: "A terminal job application cannot be scheduled or rescheduled for interview.",
       code: "TERMINAL_JOB_APPLICATION_INTERVIEW_NOT_ALLOWED",
@@ -407,143 +409,146 @@ class AppointmentService {
     });
 
     try {
-      return await runWithOptionalTransaction(options, async (transactionSession) => {
-        const application = await loadApplication(applicationId, transactionSession);
+      return await JobLifecycleNotificationService.runWithJobNotifications(
+        options,
+        async (transactionSession) => {
+          const application = await loadApplication(applicationId, transactionSession);
 
-        assertApplicationCanInterview(application);
+          assertApplicationCanInterview(application);
 
-        const job = await loadEmployerAuthorizedJob({
-          jobId: application.job,
-          employerProfileId: normalizedEmployerProfileId,
-          employerContext,
-          session: transactionSession,
-        });
-
-        await lockAppointmentParties({
-          application,
-          session: transactionSession,
-        });
-
-        const transition = await JobApplicationService.moveApplicationToInterview(
-          {
-            applicationId: application._id,
+          const job = await loadEmployerAuthorizedJob({
+            jobId: application.job,
             employerProfileId: normalizedEmployerProfileId,
             employerContext,
-            changedByUserId: normalizedCreatedBy,
-            currentTime: now,
-          },
-          { session: transactionSession }
-        );
+            session: transactionSession,
+          });
 
-        const lastAppointmentQuery = Appointment.findOne({
-          jobApplication: application._id,
-        })
-          .sort({
-            roundNumber: -1,
+          await lockAppointmentParties({
+            application,
+            session: transactionSession,
+          });
+
+          const transition = await JobApplicationService.moveApplicationToInterview(
+            {
+              applicationId: application._id,
+              employerProfileId: normalizedEmployerProfileId,
+              employerContext,
+              changedByUserId: normalizedCreatedBy,
+              currentTime: now,
+            },
+            { session: transactionSession }
+          );
+
+          const lastAppointmentQuery = Appointment.findOne({
+            jobApplication: application._id,
           })
-          .select("roundNumber")
-          .lean();
+            .sort({
+              roundNumber: -1,
+            })
+            .select("roundNumber")
+            .lean();
 
-        const lastAppointment = await applySession(lastAppointmentQuery, transactionSession);
+          const lastAppointment = await applySession(lastAppointmentQuery, transactionSession);
 
-        const roundNumber = (lastAppointment?.roundNumber || 0) + 1;
+          const roundNumber = (lastAppointment?.roundNumber || 0) + 1;
 
-        const appointment = new Appointment({
-          referenceCode: generateReference(),
+          const appointment = new Appointment({
+            referenceCode: generateReference(),
 
-          job: job._id,
+            job: job._id,
 
-          jobApplication: application._id,
+            jobApplication: application._id,
 
-          professional: application.professional,
+            professional: application.professional,
 
-          business: job.business,
+            business: job.business,
 
-          branch: job.branch,
+            branch: job.branch,
 
-          roundNumber,
+            roundNumber,
 
-          title,
+            title,
 
-          createdBy: normalizedCreatedBy,
+            createdBy: normalizedCreatedBy,
 
-          createdByRole: "employer",
+            createdByRole: "employer",
 
-          initialSchedule: normalizedSchedule,
+            initialSchedule: normalizedSchedule,
 
-          startAt: normalizedSchedule.startAt,
+            startAt: normalizedSchedule.startAt,
 
-          endAt: normalizedSchedule.endAt,
+            endAt: normalizedSchedule.endAt,
 
-          timeZone: normalizedSchedule.timeZone,
+            timeZone: normalizedSchedule.timeZone,
 
-          format: normalizedSchedule.format,
+            format: normalizedSchedule.format,
 
-          onsiteLocation: normalizedSchedule.onsiteLocation,
+            onsiteLocation: normalizedSchedule.onsiteLocation,
 
-          meetingLink: normalizedSchedule.meetingLink,
+            meetingLink: normalizedSchedule.meetingLink,
 
-          phoneNumber: normalizedSchedule.phoneNumber,
+            phoneNumber: normalizedSchedule.phoneNumber,
 
-          interviewers,
+            interviewers,
 
-          responseStatus: "pending",
+            responseStatus: "pending",
 
-          respondedAt: null,
+            respondedAt: null,
 
-          respondedBy: null,
+            respondedBy: null,
 
-          responseNote: null,
+            responseNote: null,
 
-          responseHistory: [],
+            responseHistory: [],
 
-          rescheduleHistory: [],
+            rescheduleHistory: [],
 
-          status: "scheduled",
+            status: "scheduled",
 
-          completedAt: null,
+            completedAt: null,
 
-          completedBy: null,
+            completedBy: null,
 
-          completedByRole: null,
+            completedByRole: null,
 
-          cancelledAt: null,
+            cancelledAt: null,
 
-          cancelledBy: null,
+            cancelledBy: null,
 
-          cancelledByRole: null,
+            cancelledByRole: null,
 
-          cancellationReason: null,
+            cancellationReason: null,
 
-          cancellationReasonDetails: null,
+            cancellationReasonDetails: null,
 
-          noShowAt: null,
+            noShowAt: null,
 
-          noShowRecordedBy: null,
+            noShowRecordedBy: null,
 
-          noShowRecordedByRole: null,
+            noShowRecordedByRole: null,
 
-          noShowParty: null,
+            noShowParty: null,
 
-          employerPrivateNote,
-        });
+            employerPrivateNote,
+          });
 
-        await appointment.save(saveOptions(transactionSession));
+          await appointment.save(saveOptions(transactionSession));
 
-        return {
-          appointment,
+          return {
+            appointment,
 
-          application: transition.application,
+            application: transition.application,
 
-          job,
+            job,
 
-          applicationTransitioned: transition.transitioned,
+            applicationTransitioned: transition.transitioned,
 
-          idempotent: false,
+            idempotent: false,
 
-          events: [buildEvent("job_interview_invited", appointment)],
-        };
-      });
+            events: [buildEvent("job_interview_invited", appointment)],
+          };
+        }
+      );
     } catch (error) {
       if (error?.code === 11000) {
         throw createAppointmentError({
@@ -588,106 +593,109 @@ class AppointmentService {
       requireFuture: true,
     });
 
-    return runWithOptionalTransaction(options, async (transactionSession) => {
-      const { appointment } = await loadPrivilegedAppointment({
-        appointmentId,
-        employerProfileId,
-        employerContext,
-        actorRole,
-        session: transactionSession,
-      });
-
-      if (isTerminalAppointment(appointment)) {
-        throw createAppointmentError({
-          message: "Terminal appointments cannot be rescheduled.",
-          code: "TERMINAL_APPOINTMENT_RESCHEDULE_NOT_ALLOWED",
-          statusCode: 409,
-          details: {
-            appointmentStatus: appointment.status,
-          },
+    return JobLifecycleNotificationService.runWithJobNotifications(
+      options,
+      async (transactionSession) => {
+        const { appointment } = await loadPrivilegedAppointment({
+          appointmentId,
+          employerProfileId,
+          employerContext,
+          actorRole,
+          session: transactionSession,
         });
-      }
 
-      const application = await loadApplication(appointment.jobApplication, transactionSession);
+        if (isTerminalAppointment(appointment)) {
+          throw createAppointmentError({
+            message: "Terminal appointments cannot be rescheduled.",
+            code: "TERMINAL_APPOINTMENT_RESCHEDULE_NOT_ALLOWED",
+            statusCode: 409,
+            details: {
+              appointmentStatus: appointment.status,
+            },
+          });
+        }
 
-      assertApplicationCanInterview(application);
+        const application = await loadApplication(appointment.jobApplication, transactionSession);
 
-      await lockAppointmentParties({ application, session: transactionSession });
+        assertApplicationCanInterview(application);
 
-      if (sameSchedule(appointment, normalizedSchedule)) {
+        await lockAppointmentParties({ application, session: transactionSession });
+
+        if (sameSchedule(appointment, normalizedSchedule)) {
+          return {
+            appointment,
+            application,
+            changed: false,
+            idempotent: true,
+            events: [],
+          };
+        }
+
+        appointment.rescheduleHistory.push({
+          fromSchedule: {
+            startAt: appointment.startAt,
+
+            endAt: appointment.endAt,
+
+            timeZone: appointment.timeZone,
+
+            format: appointment.format,
+
+            onsiteLocation: appointment.onsiteLocation ?? null,
+
+            meetingLink: appointment.meetingLink ?? null,
+
+            phoneNumber: appointment.phoneNumber ?? null,
+          },
+
+          toSchedule: normalizedSchedule,
+
+          changedAt: now,
+
+          changedBy: normalizedChangedBy,
+
+          actorRole,
+
+          reason,
+        });
+
+        appointment.startAt = normalizedSchedule.startAt;
+
+        appointment.endAt = normalizedSchedule.endAt;
+
+        appointment.timeZone = normalizedSchedule.timeZone;
+
+        appointment.format = normalizedSchedule.format;
+
+        appointment.onsiteLocation = normalizedSchedule.onsiteLocation;
+
+        appointment.meetingLink = normalizedSchedule.meetingLink;
+
+        appointment.phoneNumber = normalizedSchedule.phoneNumber;
+
+        appointment.responseStatus = "pending";
+
+        appointment.respondedAt = null;
+
+        appointment.respondedBy = null;
+
+        appointment.responseNote = null;
+
+        await appointment.save(saveOptions(transactionSession));
+
         return {
           appointment,
+
           application,
-          changed: false,
-          idempotent: true,
-          events: [],
+
+          changed: true,
+
+          idempotent: false,
+
+          events: [buildEvent("job_interview_rescheduled", appointment)],
         };
       }
-
-      appointment.rescheduleHistory.push({
-        fromSchedule: {
-          startAt: appointment.startAt,
-
-          endAt: appointment.endAt,
-
-          timeZone: appointment.timeZone,
-
-          format: appointment.format,
-
-          onsiteLocation: appointment.onsiteLocation ?? null,
-
-          meetingLink: appointment.meetingLink ?? null,
-
-          phoneNumber: appointment.phoneNumber ?? null,
-        },
-
-        toSchedule: normalizedSchedule,
-
-        changedAt: now,
-
-        changedBy: normalizedChangedBy,
-
-        actorRole,
-
-        reason,
-      });
-
-      appointment.startAt = normalizedSchedule.startAt;
-
-      appointment.endAt = normalizedSchedule.endAt;
-
-      appointment.timeZone = normalizedSchedule.timeZone;
-
-      appointment.format = normalizedSchedule.format;
-
-      appointment.onsiteLocation = normalizedSchedule.onsiteLocation;
-
-      appointment.meetingLink = normalizedSchedule.meetingLink;
-
-      appointment.phoneNumber = normalizedSchedule.phoneNumber;
-
-      appointment.responseStatus = "pending";
-
-      appointment.respondedAt = null;
-
-      appointment.respondedBy = null;
-
-      appointment.responseNote = null;
-
-      await appointment.save(saveOptions(transactionSession));
-
-      return {
-        appointment,
-
-        application,
-
-        changed: true,
-
-        idempotent: false,
-
-        events: [buildEvent("job_interview_rescheduled", appointment)],
-      };
-    });
+    );
   }
 
   static async respondToAppointment(
@@ -697,6 +705,7 @@ class AppointmentService {
       respondedByUserId,
       responseStatus,
       responseNote = null,
+      expectedScheduleRevision = null,
       currentTime = new Date(),
     },
     options = {}
@@ -720,113 +729,157 @@ class AppointmentService {
 
     const normalizedRespondedBy = normalizeObjectId(respondedByUserId, "respondedByUserId");
 
-    return runWithOptionalTransaction(options, async (transactionSession) => {
-      const appointment = await loadProfessionalAppointment({
-        appointmentId,
-        professionalProfileId,
-        session: transactionSession,
-      });
-
-      if (
-        responseStatus === "confirmed" &&
-        appointment.status === "scheduled" &&
-        appointment.responseStatus === "confirmed"
-      ) {
-        return {
-          appointment,
-          changed: false,
-          idempotent: true,
-          events: [],
-        };
-      }
-
-      if (
-        responseStatus === "declined" &&
-        appointment.status === "cancelled" &&
-        appointment.responseStatus === "declined" &&
-        appointment.cancellationReason === "candidate_declined"
-      ) {
-        return {
-          appointment,
-          changed: false,
-          idempotent: true,
-          events: [],
-        };
-      }
-
-      if (appointment.status !== "scheduled") {
-        throw createAppointmentError({
-          message: "Only scheduled appointments can receive a candidate response.",
-          code: "APPOINTMENT_RESPONSE_NOT_ALLOWED",
-          statusCode: 409,
-          details: {
-            appointmentStatus: appointment.status,
-          },
+    return JobLifecycleNotificationService.runWithJobNotifications(
+      options,
+      async (transactionSession) => {
+        const appointment = await loadProfessionalAppointment({
+          appointmentId,
+          professionalProfileId,
+          session: transactionSession,
         });
+
+        // Compare the displayed invitation with the current transactional record.
+        if (expectedScheduleRevision !== null) {
+          const currentScheduleRevision = Array.isArray(
+            appointment.rescheduleHistory
+          )
+            ? appointment.rescheduleHistory.length
+            : 0;
+
+          if (
+            !Number.isSafeInteger(expectedScheduleRevision) ||
+            expectedScheduleRevision < 0 ||
+            expectedScheduleRevision !== currentScheduleRevision
+          ) {
+            throw createAppointmentError({
+              message:
+                "This interview has been rescheduled. Refresh the page and review the updated invitation.",
+              code: "INTERVIEW_SCHEDULE_CHANGED",
+              statusCode: 409,
+            });
+          }
+        }
+
+        if (
+          responseStatus === "confirmed" &&
+          appointment.status === "scheduled" &&
+          appointment.responseStatus === "confirmed"
+        ) {
+          return {
+            appointment,
+            changed: false,
+            idempotent: true,
+            events: [],
+          };
+        }
+
+        if (
+          responseStatus === "declined" &&
+          appointment.status === "cancelled" &&
+          appointment.responseStatus === "declined" &&
+          appointment.cancellationReason === "candidate_declined"
+        ) {
+          return {
+            appointment,
+            changed: false,
+            idempotent: true,
+            events: [],
+          };
+        }
+
+        if (appointment.status !== "scheduled") {
+          throw createAppointmentError({
+            message: "Only scheduled appointments can receive a candidate response.",
+            code: "APPOINTMENT_RESPONSE_NOT_ALLOWED",
+            statusCode: 409,
+            details: {
+              appointmentStatus: appointment.status,
+            },
+          });
+        }
+
+        const application = await loadApplication(appointment.jobApplication, transactionSession);
+
+        assertApplicationCanInterview(application);
+
+        await lockAppointmentParties({
+          application,
+          userId: normalizedRespondedBy,
+          session: transactionSession,
+        });
+
+        // Preserve existing idempotent responses while rejecting stale browser actions.
+        if (expectedScheduleRevision !== null) {
+          const endTime = new Date(appointment.endAt).getTime();
+
+          if (
+            appointment.responseStatus !== "pending" ||
+            !appointment.endAt ||
+            !Number.isFinite(endTime) ||
+            now.getTime() >= endTime
+          ) {
+            throw createAppointmentError({
+              message:
+                "This invitation is no longer awaiting your response. Refresh the interview page.",
+              code: "INTERVIEW_RESPONSE_UNAVAILABLE",
+              statusCode: 409,
+            });
+          }
+        }
+
+        appointment.responseStatus = responseStatus;
+
+        appointment.respondedAt = now;
+
+        appointment.respondedBy = normalizedRespondedBy;
+
+        appointment.responseNote = responseNote;
+
+        appointment.responseHistory.push({
+          status: responseStatus,
+
+          respondedAt: now,
+
+          respondedBy: normalizedRespondedBy,
+
+          note: responseNote,
+        });
+
+        const events = [];
+
+        if (responseStatus === "confirmed") {
+          events.push(buildEvent("job_interview_confirmed", appointment));
+        } else {
+          appointment.status = "cancelled";
+
+          appointment.cancelledAt = now;
+
+          appointment.cancelledBy = normalizedRespondedBy;
+
+          appointment.cancelledByRole = "professional";
+
+          appointment.cancellationReason = "candidate_declined";
+
+          appointment.cancellationReasonDetails = null;
+
+          events.push(buildEvent("job_interview_declined", appointment));
+        }
+
+        await appointment.save(saveOptions(transactionSession));
+
+        return {
+          appointment,
+
+          application,
+
+          changed: true,
+
+          idempotent: false,
+
+          events,
+        };
       }
-
-      const application = await loadApplication(appointment.jobApplication, transactionSession);
-
-      assertApplicationCanInterview(application);
-
-      await lockAppointmentParties({
-        application,
-        userId: normalizedRespondedBy,
-        session: transactionSession,
-      });
-
-      appointment.responseStatus = responseStatus;
-
-      appointment.respondedAt = now;
-
-      appointment.respondedBy = normalizedRespondedBy;
-
-      appointment.responseNote = responseNote;
-
-      appointment.responseHistory.push({
-        status: responseStatus,
-
-        respondedAt: now,
-
-        respondedBy: normalizedRespondedBy,
-
-        note: responseNote,
-      });
-
-      const events = [];
-
-      if (responseStatus === "confirmed") {
-        events.push(buildEvent("job_interview_confirmed", appointment));
-      } else {
-        appointment.status = "cancelled";
-
-        appointment.cancelledAt = now;
-
-        appointment.cancelledBy = normalizedRespondedBy;
-
-        appointment.cancelledByRole = "professional";
-
-        appointment.cancellationReason = "candidate_declined";
-
-        appointment.cancellationReasonDetails = null;
-
-        events.push(buildEvent("job_interview_declined", appointment));
-      }
-
-      await appointment.save(saveOptions(transactionSession));
-
-      return {
-        appointment,
-
-        application,
-
-        changed: true,
-
-        idempotent: false,
-
-        events,
-      };
-    });
+    );
   }
 
   static async cancelAppointment(
@@ -881,63 +934,66 @@ class AppointmentService {
 
     const normalizedActorUserId = assertUserActor(actorRole, actorUserId, "actorUserId");
 
-    return runWithOptionalTransaction(options, async (transactionSession) => {
-      const { appointment } = await loadPrivilegedAppointment({
-        appointmentId,
-        employerProfileId,
-        employerContext,
-        actorRole,
-        session: transactionSession,
-      });
+    return JobLifecycleNotificationService.runWithJobNotifications(
+      options,
+      async (transactionSession) => {
+        const { appointment } = await loadPrivilegedAppointment({
+          appointmentId,
+          employerProfileId,
+          employerContext,
+          actorRole,
+          session: transactionSession,
+        });
 
-      if (appointment.status === "cancelled") {
+        if (appointment.status === "cancelled") {
+          return {
+            appointment,
+            changed: false,
+            idempotent: true,
+            events: [],
+          };
+        }
+
+        if (["completed", "no_show"].includes(appointment.status)) {
+          throw createAppointmentError({
+            message: "A completed or no-show appointment cannot be cancelled.",
+            code: "TERMINAL_APPOINTMENT_CANCEL_NOT_ALLOWED",
+            statusCode: 409,
+            details: {
+              appointmentStatus: appointment.status,
+            },
+          });
+        }
+
+        appointment.status = "cancelled";
+
+        appointment.cancelledAt = now;
+
+        appointment.cancelledBy = normalizedActorUserId;
+
+        appointment.cancelledByRole = actorRole;
+
+        appointment.cancellationReason = cancellationReason;
+
+        appointment.cancellationReasonDetails = cancellationReasonDetails;
+
+        await appointment.save(saveOptions(transactionSession));
+
         return {
           appointment,
-          changed: false,
-          idempotent: true,
-          events: [],
+
+          changed: true,
+
+          idempotent: false,
+
+          events: [
+            buildEvent("job_interview_cancelled", appointment, {
+              cancellationReason,
+            }),
+          ],
         };
       }
-
-      if (["completed", "no_show"].includes(appointment.status)) {
-        throw createAppointmentError({
-          message: "A completed or no-show appointment cannot be cancelled.",
-          code: "TERMINAL_APPOINTMENT_CANCEL_NOT_ALLOWED",
-          statusCode: 409,
-          details: {
-            appointmentStatus: appointment.status,
-          },
-        });
-      }
-
-      appointment.status = "cancelled";
-
-      appointment.cancelledAt = now;
-
-      appointment.cancelledBy = normalizedActorUserId;
-
-      appointment.cancelledByRole = actorRole;
-
-      appointment.cancellationReason = cancellationReason;
-
-      appointment.cancellationReasonDetails = cancellationReasonDetails;
-
-      await appointment.save(saveOptions(transactionSession));
-
-      return {
-        appointment,
-
-        changed: true,
-
-        idempotent: false,
-
-        events: [
-          buildEvent("job_interview_cancelled", appointment, {
-            cancellationReason,
-          }),
-        ],
-      };
-    });
+    );
   }
 
   static async completeAppointment(
@@ -968,55 +1024,58 @@ class AppointmentService {
       "completedByUserId"
     );
 
-    return runWithOptionalTransaction(options, async (transactionSession) => {
-      const { appointment } = await loadPrivilegedAppointment({
-        appointmentId,
-        employerProfileId,
-        employerContext,
-        actorRole,
-        session: transactionSession,
-      });
+    return JobLifecycleNotificationService.runWithJobNotifications(
+      options,
+      async (transactionSession) => {
+        const { appointment } = await loadPrivilegedAppointment({
+          appointmentId,
+          employerProfileId,
+          employerContext,
+          actorRole,
+          session: transactionSession,
+        });
 
-      if (appointment.status === "completed") {
+        if (appointment.status === "completed") {
+          return {
+            appointment,
+            changed: false,
+            idempotent: true,
+            events: [],
+          };
+        }
+
+        if (appointment.status !== "scheduled") {
+          throw createAppointmentError({
+            message: "Only scheduled appointments can be marked completed.",
+            code: "APPOINTMENT_COMPLETE_NOT_ALLOWED",
+            statusCode: 409,
+            details: {
+              appointmentStatus: appointment.status,
+            },
+          });
+        }
+
+        appointment.status = "completed";
+
+        appointment.completedAt = now;
+
+        appointment.completedBy = normalizedCompletedBy;
+
+        appointment.completedByRole = actorRole;
+
+        await appointment.save(saveOptions(transactionSession));
+
         return {
           appointment,
-          changed: false,
-          idempotent: true,
+
+          changed: true,
+
+          idempotent: false,
+
           events: [],
         };
       }
-
-      if (appointment.status !== "scheduled") {
-        throw createAppointmentError({
-          message: "Only scheduled appointments can be marked completed.",
-          code: "APPOINTMENT_COMPLETE_NOT_ALLOWED",
-          statusCode: 409,
-          details: {
-            appointmentStatus: appointment.status,
-          },
-        });
-      }
-
-      appointment.status = "completed";
-
-      appointment.completedAt = now;
-
-      appointment.completedBy = normalizedCompletedBy;
-
-      appointment.completedByRole = actorRole;
-
-      await appointment.save(saveOptions(transactionSession));
-
-      return {
-        appointment,
-
-        changed: true,
-
-        idempotent: false,
-
-        events: [],
-      };
-    });
+    );
   }
 
   static async recordNoShow(
@@ -1051,61 +1110,64 @@ class AppointmentService {
 
     const normalizedRecordedBy = assertUserActor(actorRole, recordedByUserId, "recordedByUserId");
 
-    return runWithOptionalTransaction(options, async (transactionSession) => {
-      const { appointment } = await loadPrivilegedAppointment({
-        appointmentId,
-        employerProfileId,
-        employerContext,
-        actorRole,
-        session: transactionSession,
-      });
+    return JobLifecycleNotificationService.runWithJobNotifications(
+      options,
+      async (transactionSession) => {
+        const { appointment } = await loadPrivilegedAppointment({
+          appointmentId,
+          employerProfileId,
+          employerContext,
+          actorRole,
+          session: transactionSession,
+        });
 
-      if (appointment.status === "no_show" && appointment.noShowParty === noShowParty) {
+        if (appointment.status === "no_show" && appointment.noShowParty === noShowParty) {
+          return {
+            appointment,
+            changed: false,
+            idempotent: true,
+            events: [],
+          };
+        }
+
+        if (appointment.status !== "scheduled") {
+          throw createAppointmentError({
+            message: "Only scheduled appointments can be marked as no-show.",
+            code: "APPOINTMENT_NO_SHOW_NOT_ALLOWED",
+            statusCode: 409,
+            details: {
+              appointmentStatus: appointment.status,
+            },
+          });
+        }
+
+        appointment.status = "no_show";
+
+        appointment.noShowAt = now;
+
+        appointment.noShowRecordedBy = normalizedRecordedBy;
+
+        appointment.noShowRecordedByRole = actorRole;
+
+        appointment.noShowParty = noShowParty;
+
+        await appointment.save(saveOptions(transactionSession));
+
         return {
           appointment,
-          changed: false,
-          idempotent: true,
-          events: [],
+
+          changed: true,
+
+          idempotent: false,
+
+          events: [
+            buildEvent("job_interview_no_show", appointment, {
+              noShowParty,
+            }),
+          ],
         };
       }
-
-      if (appointment.status !== "scheduled") {
-        throw createAppointmentError({
-          message: "Only scheduled appointments can be marked as no-show.",
-          code: "APPOINTMENT_NO_SHOW_NOT_ALLOWED",
-          statusCode: 409,
-          details: {
-            appointmentStatus: appointment.status,
-          },
-        });
-      }
-
-      appointment.status = "no_show";
-
-      appointment.noShowAt = now;
-
-      appointment.noShowRecordedBy = normalizedRecordedBy;
-
-      appointment.noShowRecordedByRole = actorRole;
-
-      appointment.noShowParty = noShowParty;
-
-      await appointment.save(saveOptions(transactionSession));
-
-      return {
-        appointment,
-
-        changed: true,
-
-        idempotent: false,
-
-        events: [
-          buildEvent("job_interview_no_show", appointment, {
-            noShowParty,
-          }),
-        ],
-      };
-    });
+    );
   }
 
   static async getEmployerAppointment(

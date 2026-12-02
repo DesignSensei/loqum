@@ -1,0 +1,32 @@
+<!-- views/professional/job-applications/index.ejs -->
+
+<div class="d-flex flex-wrap justify-content-between gap-4 mb-6">
+  <h1>My applications</h1>
+  <a class="btn btn-primary" href="/professional/jobs">Browse jobs</a>
+</div>
+<nav class="d-flex flex-wrap gap-3 mb-6" aria-label="Application statuses">
+  <% applicationsView.filters.status.forEach(function(filter) { %>
+    <a class="btn <%= filter.isActive ? 'btn-primary' : 'btn-light' %>" href="<%= filter.url %>" <%- filter.isActive ? 'aria-current="page"' : '' %>> <%= filter.label %> (<%= filter.count %>) </a>
+  <% }); %>
+</nav>
+<% if (!applicationsView.hasApplications) { %>
+  <section class="card card-body">
+    <h2><%= applicationsView.emptyState.title %></h2>
+    <p><%= applicationsView.emptyState.message %></p>
+  </section>
+<% } %>
+<div class="row g-5">
+  <% applicationsView.applications.forEach(function(application) { %>
+    <div class="col-md-6">
+      <article class="card h-100">
+        <div class="card-body">
+          <h2 class="fs-4"><a href="<%= application.detailsUrl %>"><%= application.publication ? application.publication.roleTitle : 'Job application' %></a></h2>
+          <span class="badge <%= application.statusBadgeClass %>"><%= application.statusLabel %></span>
+          <p class="mt-4">Submitted <%= application.audit.submittedAtDisplay %></p>
+          <a href="<%= application.detailsUrl %>" class="btn btn-light-primary">View application</a>
+        </div>
+      </article>
+    </div>
+  <% }); %>
+</div>
+<%- include('../../jobs/pagination', {pagination:applicationsView.pagination}) %>

@@ -21,7 +21,7 @@ const {
 
 const { createServiceError } = require("./helpers/serviceErrorHelper");
 const { normalizeObjectId, normalizeOptionalText } = require("./helpers/serviceValidationHelpers");
-const { runWithOptionalTransaction } = require("./helpers/transactionHelper");
+const JobLifecycleNotificationService = require("./jobLifecycleNotificationService");
 
 const { generateReference } = require("../utils/reference");
 const logger = require("../utils/logger");
@@ -54,8 +54,8 @@ const FIXED_PUBLICATION_ENTITLEMENT_SOURCES = ["free", "paid_single_post"];
  * entitlement grant but does not calculate subscription capacity, purchase
  * balances or payment state.
  *
- * Notifications are represented as post-commit events. This service does not
- * create Notification documents inside lifecycle transactions.
+ * JobLifecycleNotificationService persists returned lifecycle notifications
+ * in the same transaction before this service returns the domain result.
  *
  * Trusted admin employer support is limited to publication assistance:
  * publish/renew, pause/resume, application-deadline changes and early ending.
@@ -86,7 +86,7 @@ class JobPublicationService {
       });
     }
 
-    return runWithOptionalTransaction(options, callback);
+    return JobLifecycleNotificationService.runWithJobNotifications(options, callback);
   }
 
   static withSession(query, session = null) {

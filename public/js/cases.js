@@ -3,6 +3,8 @@
 "use strict";
 
 var Cases = (function () {
+  var submittingForms = new WeakSet();
+
   /* Messages */
 
   function showMessage(form, message, success) {
@@ -282,6 +284,145 @@ var Cases = (function () {
     });
   }
 
+  /* New claims and disputes */
+
+  function bindSubmissionIssues() {
+    document.querySelectorAll("[data-case-issue]").forEach(function (container) {
+      var checkbox = container.querySelector("[data-case-issue-selected]");
+      var fields = container.querySelector("[data-case-issue-fields]");
+      function synchronizeIssue() {
+        fields.disabled = !checkbox.checked;
+        fields.classList.toggle("d-none", !checkbox.checked);
+      }
+      checkbox.addEventListener("change", synchronizeIssue);
+      synchronizeIssue();
+    });
+  }
+
+  function parseCaseMajorAmount(value) {
+    var amountText = String(value).trim();
+
+    if (
+      amountText.length > 32 ||
+      !/^\d+(?:\.\d{1,2})?$/.test(amountText)
+    ) {
+      throw new Error(
+        "Enter a non-negative pay amount with no more than two decimal places."
+      );
+    }
+
+    var amountParts = amountText.split(".");
+
+    var minorAmount = BigInt(
+      amountParts[0] + (amountParts[1] || "").padEnd(2, "0")
+    );
+
+    if (minorAmount > BigInt(Number.MAX_SAFE_INTEGER)) {
+      throw new Error("The pay amount is too large.");
+    }
+
+    return Number(minorAmount);
+  }
+
+  function prepareProfessionalCounterPosition(form, formData) {
+    if (!form.hasAttribute("data-professional-dispute-response")) {
+      return;
+    }
+
+    form.querySelectorAll("[data-case-counter-input]").forEach(function (field) {
+      if (field.disabled) {
+        return;
+      }
+
+      var target = field.dataset.caseCounterInput;
+      var value = field.value.trim();
+
+      // Omitted counter-position fields remain optional.
+      if (!value) {
+        return;
+      }
+
+      if (
+        target === "counterPosition[correctedCheckInAt]" ||
+        target === "counterPosition[correctedCheckOutAt]"
+      ) {
+        if (field.type !== "datetime-local") {
+          throw new Error("The attendance correction field is invalid.");
+        }
+
+        var date = new Date(value);
+
+        if (!Number.isFinite(date.getTime())) {
+          throw new Error("Enter a valid corrected attendance time.");
+        }
+
+        // Convert the explicitly selected device-local time to UTC.
+        formData.set(target, date.toISOString());
+
+        return;
+      }
+
+      if (target === "counterPosition[proposedBaseProfessionalPay]") {
+        if (field.type !== "number") {
+          throw new Error("The proposed pay field is invalid.");
+        }
+
+        // Preserve the service contract of integer minor units.
+        formData.set(target, String(parseCaseMajorAmount(value)));
+
+        return;
+      }
+
+      throw new Error("The counter-position field is unsupported.");
+    });
+  }
+
+  function buildSubmissionPayload(form) {
+    var issues = [];
+    form.querySelectorAll("[data-case-issue]").forEach(function (container) {
+      if (!container.querySelector("[data-case-issue-selected]").checked) return;
+
+      var issue = {
+        type: container.dataset.caseIssue,
+        statement: container.querySelector("[data-case-statement]").value.trim(),
+        evidence: getEvidenceRows(container).map(function (row) {
+          return {
+            type: row.querySelector("[data-evidence-type]").value,
+            reference: row.querySelector("[data-evidence-reference]").value.trim(),
+            description: row.querySelector("[data-evidence-description]").value.trim(),
+          };
+        }),
+      };
+
+      if (issue.type === "attendance_correction") {
+        issue.attendanceCorrection = {};
+        container.querySelectorAll("[data-case-attendance]").forEach(function (field) {
+          if (field.value)
+            issue.attendanceCorrection[field.dataset.caseAttendance] = new Date(
+              field.value
+            ).toISOString();
+        });
+        if (!Object.keys(issue.attendanceCorrection).length) {
+          throw new Error("Enter at least one corrected attendance time.");
+        }
+      } else {
+        var amountField = container.querySelector("[data-case-amount]");
+        var amountText = amountField.value.trim();
+        if (amountText) {
+          issue[amountField.dataset.caseAmount] =
+            parseCaseMajorAmount(amountText);
+        }
+      }
+      issues.push(issue);
+    });
+    if (!issues.length) throw new Error("Select at least one issue to submit.");
+    return {
+      issues,
+      idempotencyKey: form.querySelector('[name="idempotencyKey"]').value,
+      _csrf: form.querySelector('[name="_csrf"]').value,
+    };
+  }
+
   /* Submission */
 
   function setSubmitting(submitButton, submitting, originalText) {
@@ -290,6 +431,8 @@ var Cases = (function () {
     }
 
     submitButton.disabled = submitting;
+    if (submitting) submitButton.setAttribute("data-kt-indicator", "on");
+    else submitButton.removeAttribute("data-kt-indicator");
 
     submitButton.textContent = submitting ? "Submitting…" : originalText;
   }
@@ -297,23 +440,42 @@ var Cases = (function () {
   async function readResponsePayload(response) {
     var contentType = response.headers.get("content-type") || "";
 
-    if (contentType.includes("application/json")) {
-      return response.json();
+    if (
+      response.redirected ||
+      !contentType.toLowerCase().includes("application/json")
+    ) {
+      throw new Error("The server did not return a valid case action response.");
     }
 
-    var text = await response.text();
+    var payload = await response.json();
 
-    return {
-      success: response.ok,
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      Array.isArray(payload) ||
+      typeof payload.success !== "boolean"
+    ) {
+      throw new Error("The server returned an invalid case action response.");
+    }
 
-      message: text || null,
-    };
+    return payload;
   }
 
   async function submitCaseAction(form) {
+    if (submittingForms.has(form)) {
+      return;
+    }
+
+    submittingForms.add(form);
+
     var submitButton = form.querySelector('[type="submit"]');
 
-    var originalButtonText = submitButton ? submitButton.textContent.trim() : "";
+    var originalButtonText = submitButton
+      ? submitButton.textContent.trim()
+      : "";
+
+    var requestStarted = false;
+    var confirmedRejection = false;
 
     clearMessage(form);
 
@@ -322,31 +484,74 @@ var Cases = (function () {
     try {
       var formData = new FormData(form);
 
+      prepareProfessionalCounterPosition(form, formData);
+
+      var submissionPayload = form.hasAttribute("data-case-submission")
+        ? buildSubmissionPayload(form)
+        : null;
+
+      requestStarted = true;
+
       var response = await fetch(form.action, {
         method: (form.method || "POST").toUpperCase(),
 
         headers: {
           Accept: "application/json",
+
+          "Content-Type": submissionPayload
+            ? "application/json"
+            : "application/x-www-form-urlencoded;charset=UTF-8",
         },
 
         credentials: "same-origin",
 
-        body: new URLSearchParams(formData),
+        body: submissionPayload
+          ? JSON.stringify(submissionPayload)
+          : new URLSearchParams(formData),
       });
 
       var payload = await readResponsePayload(response);
 
-      if (!response.ok || payload.success === false) {
-        throw new Error(payload.message || "The case action could not be completed.");
+      if (!response.ok || payload.success !== true) {
+        confirmedRejection =
+          response.status >= 400 &&
+          response.status < 500 &&
+          payload.success === false;
+
+        throw new Error(
+          confirmedRejection && typeof payload.message === "string"
+            ? payload.message
+            : "The case action could not be completed."
+        );
       }
 
-      showMessage(form, payload.message || "The case was updated.", true);
+      showMessage(
+        form,
+        typeof payload.message === "string"
+          ? payload.message
+          : "The case was updated.",
+        true
+      );
 
+      // Keep the form locked until navigation or refresh completes.
       window.setTimeout(function () {
-        window.location.reload();
+        if (form.dataset.successUrl) {
+          window.location.assign(form.dataset.successUrl);
+        } else {
+          window.location.reload();
+        }
       }, 700);
     } catch (error) {
-      showMessage(form, error.message || "The case action could not be completed.", false);
+      var message =
+        requestStarted && !confirmedRejection
+          ? "The case action outcome could not be confirmed. " +
+            "Refresh the page and check the current case status " +
+            "before submitting again."
+          : error.message || "The case action could not be completed.";
+
+      showMessage(form, message, false);
+
+      submittingForms.delete(form);
 
       setSubmitting(submitButton, false, originalButtonText);
     }
@@ -361,6 +566,15 @@ var Cases = (function () {
 
         submitCaseAction(form);
       });
+
+      // Professional response inputs require JavaScript conversion before submission.
+      if (form.hasAttribute("data-professional-dispute-response")) {
+        var submitButton = form.querySelector('[type="submit"]');
+
+        if (submitButton) {
+          submitButton.disabled = false;
+        }
+      }
     });
   }
 
@@ -368,6 +582,7 @@ var Cases = (function () {
 
   return {
     init: function () {
+      bindSubmissionIssues();
       bindEmployerDecisionFields();
       bindAdminDecisionFields();
       bindEvidenceCollections();

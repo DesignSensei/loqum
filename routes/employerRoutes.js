@@ -17,6 +17,7 @@ const {
   canPostShifts,
   canFundShifts,
   canViewWallet,
+  canViewRefunds,
   canManageWallet,
 } = require("../middleware/employerMiddleware");
 
@@ -29,6 +30,7 @@ const branchController = require("../controllers/branchController");
 const inviteController = require("../controllers/inviteController");
 const teamMemberController = require("../controllers/teamMemberController");
 const employerBillingController = require("../controllers/employerBillingController");
+const employerRefundRecoveryController = require("../controllers/employerRefundRecoveryController");
 
 const employerJobController = require("../controllers/employerJobController");
 const employerJobApplicationController = require("../controllers/employerJobApplicationController");
@@ -85,21 +87,13 @@ router.post(
   employerController.postUpdateBusinessDetails
 );
 
-// ───────────────────── BRANCHES ─────────────────────
-
-router.get("/branches", branchController.getBranches);
-router.get("/branches/new", branchController.getNewBranch);
-router.get("/branches/:branchId/edit", branchController.getEditBranch);
-router.get("/branches/:branchId/members", branchController.getBranchMembers);
+// ───────────────────── BRANCH MANAGEMENT ─────────────────────
 
 router.post("/branches", branchController.postNewBranch);
-router.post("/branches/:branchId/edit", branchController.postEditBranch);
+
 router.post("/branches/:branchId/update", branchController.postEditBranch);
 
-router.post("/business-profile/branches/update", branchController.postEditBranch);
-
-// Administrative branch activation/deactivation. The controller and service
-// enforce business-scoped owner/admin authority; permit readiness stays separate.
+// Administrative status is separate from facility permit readiness.
 router.post("/branches/:branchId/status", branchController.postSetBranchStatus);
 
 // ───────────────────── BRANCH FACILITY PERMITS ─────────────────────
@@ -151,26 +145,20 @@ router.post(
   teamMemberController.postRemoveTeamMember
 );
 
-// ───────────────────── INVITES ─────────────────────
+// ───────────────────── INVITATIONS ─────────────────────
 
-router.get("/invites", inviteController.getInvites);
 router.post("/invites", inviteController.postSendInvite);
 
+router.post("/invites/:inviteId/resend", inviteController.postResendInvite);
+
+router.post("/invites/:inviteId/update", inviteController.postUpdateInvite);
+
 router.post("/invites/:inviteId/revoke", inviteController.postRevokeInvite);
-
-router.post("/business-profile/invites", inviteController.postSendInvite);
-
-router.post("/business-profile/invites/:inviteId/resend", inviteController.postResendInvite);
-
-router.post("/business-profile/invites/:inviteId/update", inviteController.postUpdateInvite);
-
-router.post("/business-profile/invites/:inviteId/revoke", inviteController.postRevokeInvite);
-
-router.post("/business-profile/invites/revoke", inviteController.postRevokeInvite);
 
 // ───────────────────── PERMANENT JOB PAGES ─────────────────────
 
 router.get("/jobs", employerJobController.getJobs);
+
 router.get("/jobs/new", employerJobController.getCreateJob);
 
 router.get("/jobs/:jobId/applications", employerJobApplicationController.getApplications);
@@ -217,6 +205,16 @@ router.post("/jobs/:jobId/close-recruitment", employerJobController.closeRecruit
 // ───────────────────── JOB APPLICATION PAGES ─────────────────────
 
 router.get("/job-applications", employerJobApplicationController.getApplications);
+
+router.get(
+  "/job-applications/:applicationId/resume",
+  employerJobApplicationController.getApplicationResume
+);
+
+router.get(
+  "/job-applications/:applicationId/interviews/new",
+  employerJobAppointmentController.getInterviewInvitation
+);
 
 router.get("/job-applications/:applicationId", employerJobApplicationController.getApplication);
 
@@ -330,8 +328,6 @@ router.post(
   employerShiftAssignmentController.respondToAssignmentCase
 );
 
-// ───────────────────── SHIFT ASSIGNMENTS ─────────────────────
-
 router.post(
   "/shifts/assignments/:assignmentId/cases/:caseId/escalate",
   employerShiftAssignmentController.escalateAssignmentCase
@@ -366,6 +362,7 @@ router.get(
  * This route does not require canPostShifts or canFundShifts,
  * because it concerns an existing Shift obligation.
  */
+
 router.get(
   "/shifts/:shiftId/occurrences/:occurrenceId/overtime/evidence/:evidenceIndex",
   employerShiftOvertimeController.getOvertimeEvidence
@@ -440,15 +437,11 @@ router.post(
   employerShiftController.postActiveWorkCancellation
 );
 
-// ───────────────────── BILLING / WALLET ─────────────────────
+// ───────────────────── BILLING ─────────────────────
 
 router.get("/billing", canViewWallet, employerBillingController.getBilling);
 
-router.get("/billing/wallet", canViewWallet, (req, res) => {
-  return res.redirect("/employer/billing");
-});
-
-// ───────────────────── EMPLOYER MONETISATION ─────────────────────
+// ───────────────────── BILLING PLANS AND SUBSCRIPTION ─────────────────────
 
 router.get(
   "/billing/job-publication-plans",
@@ -482,7 +475,7 @@ router.post(
   employerBillingController.initializeJobPublicationCheckout
 );
 
-// ───────────────────── SUBSCRIPTION PURCHASES ─────────────────────
+// ───────────────────── SUBSCRIPTIONS ─────────────────────
 
 router.post(
   "/billing/subscriptions/purchase/wallet",
@@ -496,8 +489,6 @@ router.post(
   employerBillingController.initializeInitialSubscriptionCheckout
 );
 
-// ───────────────────── SUBSCRIPTION PLAN CHANGES ─────────────────────
-
 router.post(
   "/billing/subscriptions/:subscriptionId/plan-change/wallet",
   canManageWallet,
@@ -509,8 +500,6 @@ router.post(
   canManageWallet,
   employerBillingController.initializeSubscriptionPlanChangeCheckout
 );
-
-// ───────────────────── SUBSCRIPTION RENEWALS ─────────────────────
 
 router.post(
   "/billing/subscriptions/:subscriptionId/renew/wallet",
@@ -524,23 +513,17 @@ router.post(
   employerBillingController.initializeSubscriptionRenewalCheckout
 );
 
-// ───────────────────── SUBSCRIPTION PAYMENT RECOVERY ─────────────────────
-
 router.post(
   "/billing/subscription-payments/:paymentId/verify",
   canManageWallet,
   employerBillingController.verifySubscriptionPayment
 );
 
-// ───────────────────── AUTOMATIC RENEWAL ─────────────────────
-
 router.post(
   "/billing/subscriptions/:subscriptionId/automatic-renewal",
   canManageWallet,
   employerBillingController.updateSubscriptionAutomaticRenewal
 );
-
-// ───────────────────── SUBSCRIPTION CANCELLATION ─────────────────────
 
 router.post(
   "/billing/subscriptions/:subscriptionId/cancel",
@@ -571,5 +554,25 @@ router.post(
 );
 
 router.post("/billing/withdraw", canManageWallet, employerBillingController.initiateWithdrawal);
+
+// ───────────────────── EMPLOYER REFUND RECOVERY ─────────────────────
+
+router.get(
+  "/billing/refund-recovery",
+  canViewRefunds,
+  employerRefundRecoveryController.getRecoveryPage
+);
+
+router.post(
+  "/billing/refund-recovery/:batchId/lines/:lineId/consent",
+  canManageWallet,
+  employerRefundRecoveryController.confirmBankConsent
+);
+
+router.post(
+  "/billing/refund-recovery/:batchId/lines/:lineId/retry",
+  canManageWallet,
+  employerRefundRecoveryController.retryRefund
+);
 
 module.exports = router;

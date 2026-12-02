@@ -1,5 +1,7 @@
 // middleware/authMiddleware.js
 
+const { rememberJobIntent } = require("../utils/jobIntent");
+
 const User = require("../models/User");
 
 const {
@@ -56,7 +58,25 @@ function requireLogin(req, res) {
 // ───────────────────── AUTHENTICATION ─────────────────────
 
 exports.isAuthenticated = (req, res, next) => {
-  if (hasAuthenticatedUser(req)) {
+  const authenticated = hasAuthenticatedUser(req);
+
+  const requiresVacancyIntent =
+    !authenticated ||
+    (req.user.role === "professional" &&
+      req.user.accountStatus === "active" &&
+      (!req.user.isVerified || !req.user.isOnboarded));
+
+  if (requiresVacancyIntent && req.method === "GET") {
+    const vacancy = /^\/professional\/jobs\/([a-f0-9]{24})\/?(?:\?.*)?$/i.exec(
+      req.originalUrl || ""
+    );
+
+    if (vacancy) {
+      rememberJobIntent(req, vacancy[1]);
+    }
+  }
+
+  if (authenticated) {
     return next();
   }
 
@@ -70,7 +90,7 @@ exports.isGuest = (req, res, next) => {
     return next();
   }
 
-  return res.redirect(getPostAuthRedirect(req.user));
+  return res.redirect(getPostAuthRedirect(req.user, req));
 };
 
 // ───────────────────── ROLE AUTHORIZATION ─────────────────────
@@ -89,7 +109,7 @@ exports.hasRole = (...roles) => {
         });
       }
 
-      return res.status(403).render("auth/not-found", {
+      return res.status(403).render("errors/not-found", {
         layout: "layouts/auth-layout-no-index",
         title: "Forbidden",
       });
@@ -148,11 +168,7 @@ exports.hasPendingAuth = async (req, res, next) => {
         .trim()
         .toLowerCase();
 
-      if (
-        /^[a-f0-9]{24}$/i.test(userId) &&
-        email &&
-        !email.endsWith("@closed.loqum.invalid")
-      ) {
+      if (/^[a-f0-9]{24}$/i.test(userId) && email && !email.endsWith("@closed.loqum.invalid")) {
         const user = await User.findOne({
           _id: userId,
           email,
@@ -172,7 +188,7 @@ exports.hasPendingAuth = async (req, res, next) => {
     }
 
     if (hasAuthenticatedUser(req)) {
-      return res.redirect(getPostAuthRedirect(req.user));
+      return res.redirect(getPostAuthRedirect(req.user, req));
     }
 
     return requireLogin(req, res);

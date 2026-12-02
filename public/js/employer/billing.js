@@ -46,11 +46,7 @@ var EmployerBilling = (function () {
       return false;
     }
 
-    return (
-      result.paid === true ||
-      result.alreadyPaid === true ||
-      status === "paid"
-    );
+    return result.paid === true || result.alreadyPaid === true || status === "paid";
   }
 
   function getSubscriptionPaymentAlert(response, fallbackMessage) {
@@ -60,45 +56,34 @@ var EmployerBilling = (function () {
 
     if (!isPaymentCompleted(response)) {
       return {
-        text:
-          "Payment remains unresolved. Check its status before starting another purchase.",
+        text: "Payment remains unresolved. Check its status before starting another purchase.",
         icon: "warning",
       };
     }
 
     if (result.applicationError) {
       return {
-        text:
-          "Payment completed, but the subscription update is pending. Do not pay again for this purchase.",
+        text: "Payment completed, but the subscription update is pending. Do not pay again for this purchase.",
         icon: "info",
       };
     }
 
-    if (
-      result.applied === true ||
-      application.applied === true ||
-      Boolean(payment.appliedAt)
-    ) {
+    if (result.applied === true || application.applied === true || Boolean(payment.appliedAt)) {
       return {
         text: fallbackMessage || "Payment completed and subscription updated.",
         icon: "success",
       };
     }
 
-    if (
-      payment.paymentKind === "renewal" &&
-      application.reason === "billing_period_not_started"
-    ) {
+    if (payment.paymentKind === "renewal" && application.reason === "billing_period_not_started") {
       return {
-        text:
-          "Renewal payment completed. It will take effect when the current billing period ends.",
+        text: "Renewal payment completed. It will take effect when the current billing period ends.",
         icon: "success",
       };
     }
 
     return {
-      text:
-        "Payment completed. Your subscription update is still being processed. Do not pay again.",
+      text: "Payment completed. Your subscription update is still being processed. Do not pay again.",
       icon: "info",
     };
   }
@@ -550,9 +535,7 @@ var EmployerBilling = (function () {
     var message =
       "Confirm subscription payment of " +
       confirmedPrice +
-      (paymentFlow === "checkout"
-        ? " through Paystack?"
-        : " from your employer wallet?");
+      (paymentFlow === "checkout" ? " through Paystack?" : " from your employer wallet?");
 
     var confirmed;
 
@@ -590,7 +573,6 @@ var EmployerBilling = (function () {
       setButtonLoading(submitButton, false);
       return;
     }
-
 
     ensureIdempotencyKey(form, idempotencyPrefix);
     setButtonLoading(submitButton, true);
@@ -717,15 +699,11 @@ var EmployerBilling = (function () {
   }
 
   function handleSubscriptionAutomaticRenewal() {
-    var form = document.querySelector(
-      "#kt_subscription_automatic_renewal_form"
-    );
+    var form = document.querySelector("#kt_subscription_automatic_renewal_form");
 
     if (!form) return;
 
-    var submitButton = form.querySelector(
-      'button[type="submit"]'
-    );
+    var submitButton = form.querySelector('button[type="submit"]');
 
     if (!submitButton) return;
 
@@ -741,12 +719,9 @@ var EmployerBilling = (function () {
       setButtonLoading(submitButton, true);
 
       try {
-        var data = Object.fromEntries(
-          new FormData(form)
-        );
+        var data = Object.fromEntries(new FormData(form));
 
-        var enabling =
-          data.enabled === "true";
+        var enabling = data.enabled === "true";
 
         var message = enabling
           ? "Authorize LOQUM to deduct " +
@@ -764,9 +739,7 @@ var EmployerBilling = (function () {
 
         if (window.Swal) {
           var result = await Swal.fire({
-            title: enabling
-              ? "Enable automatic renewal?"
-              : "Disable automatic renewal?",
+            title: enabling ? "Enable automatic renewal?" : "Disable automatic renewal?",
 
             text: message,
 
@@ -774,12 +747,9 @@ var EmployerBilling = (function () {
 
             showCancelButton: true,
 
-            confirmButtonText: enabling
-              ? "Enable automatic renewal"
-              : "Disable automatic renewal",
+            confirmButtonText: enabling ? "Enable automatic renewal" : "Disable automatic renewal",
 
-            cancelButtonText:
-              "Cancel",
+            cancelButtonText: "Cancel",
 
             buttonsStyling: false,
 
@@ -796,15 +766,10 @@ var EmployerBilling = (function () {
 
         if (!confirmed) return;
 
-        var response = await axios.post(
-          form.action,
-          data
-        );
+        var response = await axios.post(form.action, data);
 
         await showAlert({
-          text:
-            response.data.message ||
-            "Automatic renewal preference updated.",
+          text: response.data.message || "Automatic renewal preference updated.",
 
           icon: "success",
         });
@@ -812,10 +777,7 @@ var EmployerBilling = (function () {
         window.location.reload();
       } catch (error) {
         await showAlert({
-          text: getErrorMessage(
-            error,
-            "Unable to update automatic renewal."
-          ),
+          text: getErrorMessage(error, "Unable to update automatic renewal."),
 
           icon: "error",
         });
@@ -975,17 +937,14 @@ var EmployerBilling = (function () {
       planIdInput.value = triggerButton.dataset.planId || "";
     }
 
-    subscriptionPlanChangeForm.elements.namedItem(
-      "expectedPriceMinor"
-    ).value = triggerButton.dataset.planPriceMinor || "";
+    subscriptionPlanChangeForm.elements.namedItem("expectedPriceMinor").value =
+      triggerButton.dataset.planPriceMinor || "";
 
-    subscriptionPlanChangeForm.elements.namedItem(
-      "expectedCurrency"
-    ).value = triggerButton.dataset.planCurrency || "";
+    subscriptionPlanChangeForm.elements.namedItem("expectedCurrency").value =
+      triggerButton.dataset.planCurrency || "";
 
-    subscriptionPlanChangeForm.elements.namedItem(
-      "expectedPlanId"
-    ).value = triggerButton.dataset.planId || "";
+    subscriptionPlanChangeForm.elements.namedItem("expectedPlanId").value =
+      triggerButton.dataset.planId || "";
 
     if (planName) {
       planName.textContent = triggerButton.dataset.planName || "Selected plan";
@@ -1098,10 +1057,7 @@ var EmployerBilling = (function () {
             setButtonLoading(submitButton, false);
 
             showAlert(
-              getSubscriptionPaymentAlert(
-                response,
-                "Subscription plan changed successfully."
-              )
+              getSubscriptionPaymentAlert(response, "Subscription plan changed successfully.")
             ).then(function () {
               window.location.href = response.data.redirectUrl || "/employer/billing#subscription";
             });
@@ -1179,61 +1135,57 @@ var EmployerBilling = (function () {
   }
 
   function handleSubscriptionPaymentRecovery() {
-    document
-      .querySelectorAll(".js-subscription-payment-verify-form")
-      .forEach(function (form) {
-        form.addEventListener("submit", function (event) {
-          event.preventDefault();
+    document.querySelectorAll(".js-subscription-payment-verify-form").forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
 
-          var button = form.querySelector('button[type="submit"]');
+        var button = form.querySelector('button[type="submit"]');
 
-          if (!button || button.disabled) return;
+        if (!button || button.disabled) return;
 
-          setButtonLoading(button, true);
+        setButtonLoading(button, true);
 
-          var data = Object.fromEntries(new FormData(form));
+        var data = Object.fromEntries(new FormData(form));
 
-          axios
-            .post(form.action, data)
-            .then(function (response) {
-              var result = getSubscriptionPaymentResult(response);
-              var status = result.payment?.paymentStatus;
+        axios
+          .post(form.action, data)
+          .then(function (response) {
+            var result = getSubscriptionPaymentResult(response);
+            var status = result.payment?.paymentStatus;
 
-              var alertConfig;
+            var alertConfig;
 
-              if (["failed", "cancelled", "refunded"].includes(status)) {
-                alertConfig = {
-                  text:
-                    response.data.message ||
-                    "Payment status updated.",
-                  icon: "info",
-                };
-              } else {
-                alertConfig = getSubscriptionPaymentAlert(
-                  response,
-                  "Payment verified and subscription updated."
-                );
-              }
+            if (["failed", "cancelled", "refunded"].includes(status)) {
+              alertConfig = {
+                text: response.data.message || "Payment status updated.",
+                icon: "info",
+              };
+            } else {
+              alertConfig = getSubscriptionPaymentAlert(
+                response,
+                "Payment verified and subscription updated."
+              );
+            }
 
-              // Keep the action disabled until the display is refreshed.
-              return showAlert(alertConfig).then(function () {
-                window.location.hash = "subscription-payments";
-                window.location.reload();
-              });
-            })
-            .catch(function (error) {
-              setButtonLoading(button, false);
-
-              showAlert({
-                text: getErrorMessage(
-                  error,
-                  "Unable to confirm the payment status. Do not make another payment until this attempt is resolved."
-                ),
-                icon: "warning",
-              });
+            // Keep the action disabled until the display is refreshed.
+            return showAlert(alertConfig).then(function () {
+              window.location.hash = "subscription-payments";
+              window.location.reload();
             });
-        });
+          })
+          .catch(function (error) {
+            setButtonLoading(button, false);
+
+            showAlert({
+              text: getErrorMessage(
+                error,
+                "Unable to confirm the payment status. Do not make another payment until this attempt is resolved."
+              ),
+              icon: "warning",
+            });
+          });
       });
+    });
   }
 
   function handleCopyTextButtons() {

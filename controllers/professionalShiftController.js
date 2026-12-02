@@ -19,7 +19,7 @@ const SHIFT_DETAILS_VIEW = "professional/shifts/show";
  *
  * Mount behind the existing authenticated-professional middleware. The query
  * service rechecks profile ownership; req.professionalProfile is only a hint.
- * Register /shifts/my before /shifts/:shiftId in the professional router.
+ * Register /shifts/my-shifts before /shifts/:shiftId in the professional router.
  *
  * EJS locals mirror the employer controllers: shiftsView or shiftDetailsView.
  * The matching professional templates/client scripts must be provided by the UI.
@@ -167,7 +167,7 @@ exports.getShifts = async (req, res, next) => {
       ],
       csrfToken: req.csrfToken(),
       shiftsView,
-      scripts: '<script src="/js/professional/shifts.js"></script>',
+      scripts: '<script src="/js/professional/shift.js"></script>',
     });
   } catch (error) {
     logger.error("Professional find shifts page error:", error);
@@ -229,7 +229,8 @@ exports.getShiftDetails = async (req, res, next) => {
       ],
       csrfToken: req.csrfToken(),
       shiftDetailsView,
-      scripts: '<script src="/js/professional/shift-details.js"></script>',
+      scripts:
+        '<script src="/js/professional/shift-details.js"></script><script src="/js/cases.js"></script>',
     });
   } catch (error) {
     logger.error("Professional shift details page error:", error);

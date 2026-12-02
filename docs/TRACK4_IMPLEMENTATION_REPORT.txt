@@ -1,0 +1,162 @@
+LOQUM - TRACK 4 IMPLEMENTATION REPORT
+29 November 2026
+
+Branch: track4-professional-frontend
+Base and current HEAD: b534995f4a094e986c35f78eb2b0593e5f5d6cc6
+Status: implementation and offline validation complete for the six identified gaps.
+All work is unstaged and uncommitted. The user will handle the push.
+
+SCOPE AND ASSESSMENT
+
+This report supersedes the earlier completion assessment. The earlier source validator checked
+literal render calls and missed view names supplied through constants and helpers. The resulting
+six workflow gaps have now been implemented and checked. This is development evidence, not a
+declaration that every MVP journey or production integration has passed acceptance.
+
+THE SIX GAPS
+
+1. Employer recruitment actions
+
+The applicant-detail controller now supplies the script markup
+expected by the existing application layout. Review, shortlist, interview-stage, offer, reject
+and hire controls can initialize. Added pause, resume, publication-end, application-deadline and
+recruitment-close forms using existing routes and domain services. The existing sidebar now
+links employer interviews.
+
+2. Employer CV review
+
+Application CV links now use an authenticated endpoint. It reuses the
+existing employer business/branch query authorization and serves the immutable application
+resume snapshot through UploadStorageService. The document owner, private category, MIME type,
+file size and response metadata are checked. Private storage references never become public
+links. No replacement lookup against a candidate's newer resume is performed.
+
+3. Employer interview scheduling
+
+Added the missing list and detail views, invitation form, and
+supported reschedule, cancellation, completion and no-show actions. Onsite, video and phone
+interviews, interviewers, time-zone conversion and service-controlled action visibility are
+supported. Corrected an existing appointment terminal-status constant import. Professional
+responses remain on the existing professional workflow.
+
+4. Admin shifts
+
+Added seven missing pages: shift list/detail, attention queue, cancellation
+list/detail and application list/detail. Filters, pagination, missing-record states and escaped
+evidence use the existing query/view contracts. Existing employer-assisted cancellation preview
+and confirmation actions are reachable with written instructions and stable request/evidence
+identity. Historical pending requests remain read-only; no new adjudication or intervention
+powers were invented.
+
+5. Claims, disputes and deadlines
+
+Added claim/dispute creation to the selected occurrence on
+professional/employer shift details. Users can include the supported issue types, corrected
+attendance, pay amounts and optional evidence references. Existing case JS handles feedback and
+evidence rows; existing command services retain ownership, authority, duplicate-controversy,
+financial and deadline checks. Professional DTOs retain safe case IDs and challenge-window
+evidence. Registered ShiftCaseDeadlineScheduler in the existing startup/shutdown registry so its
+already-implemented escalation methods can run with the application. The scheduler was not
+launched during this assignment.
+
+6. Financial recovery
+
+Added refund history/recovery pages and connected owner bank consent and
+retry/reconciliation to existing refund services. Consent binds to the displayed account. Refund
+history follows canViewRefunds, excluding branch managers; current business admins may retry
+with canManageRefundActions. Only the primary business owner can consent. Platform admins can
+retry persisted instructions but cannot manufacture consent. Employer account
+replacement/removal now shares the transactional payout-bank lock used by withdrawal reservation
+and refund consent/authorization. Unresolved withdrawals and consent-pinned refund attempts
+block account changes.
+
+RELATED RECRUITMENT INTEGRATION
+
+Application, interview and publication events now persist through the existing
+NotificationService inside their domain transactions. Recipient users come from stored
+relationships, with generic messages and safe internal links. Persistence failure aborts the
+corresponding mutation, and stable event keys deduplicate nested orchestration and retries. No
+external messages were sent. Employer notifications target the primary owner; team fanout,
+historical backfill and an interview-completed event are not part of the existing contract.
+
+EARLIER TRACK 4 WORK RETAINED
+
+Public vacancy discovery/details; professional saved jobs, applications/history/withdrawal,
+interview responses, private resume management, financial dashboard, payout setup and persisted
+withdrawal recovery; vacancy intent through authentication/onboarding; dashboard activity;
+shared navigation and denial-page fixes; account-closure navigation; uncertainty-safe
+application-upload retention; and current verified-licence readiness at clinical check-in.
+Checkout remains available for work already performed.
+
+READABILITY AND REUSE
+
+Navigation remains in app-sidebar.ejs. ProfessionalMarketplaceViewService remains directly under
+services/. Frontend modules follow the existing named IIFE, var, init and
+KTUtil.onDOMContentLoaded conventions. Backend CommonJS files have no newly introduced strict
+directives. Changed source/templates start with repository-relative filename comments. EJS
+control blocks, HTML attributes, backend code and all application browser scripts were
+formatted; descriptive service names replaced abbreviated fixture names.
+
+All 44 application scripts under public/js/ pass the formatting audit. A syntax-tree comparison
+confirms that the formatting-only pass preserves the logic of all 37 pre-existing browser
+scripts outside cases.js, whose case-submission behavior was intentionally extended. Vendor
+assets were not reformatted. All changed JS/CJS files pass the repository Prettier
+configuration. EJS was formatted with executable tokens protected, then compiled and
+fixture-rendered.
+
+Reused components include existing job/application/appointment query and view services,
+UploadStorageService, NotificationService, transactionHelper, money/status helpers, case
+evidence handling, challenge-window checks, refund consent/retry/reconciliation and withdrawal
+services. No package dependency, schema or database index changes were required.
+
+RETAINED VALIDATION
+
+Reusable regression tests and source checks remain in tests/ and scripts/. They are development
+tools and do not run with the application. Temporary formatter scripts, preview HTML and scratch
+fixtures are outside the repository and are not included in the deliverables.
+
+Run from the repository:
+  node scripts/validate-track4-source.cjs
+  node scripts/validate-track4-jobs.cjs
+  node scripts/validate-track4-application-upload.cjs
+  node scripts/validate-mvp-recruitment.cjs
+  node --test tests/auth/*.test.cjs tests/frontend/*.test.cjs
+  git diff --check
+
+RESULTS
+
+Source validation: 347 JavaScript files and 158 EJS templates compile, with 300 controller
+references, 123 view references and 52 browser-script references checked; zero errors. View
+checks now cover constant/helper view names as well as literal render calls. Background jobs are
+included in syntax validation.
+
+Node tests: 77 pass, zero failures. This includes 32 existing authentication tests, 9
+case-submission/scheduler tests, 5 clinical-readiness tests, 11 finance/dashboard tests, 9
+financial-recovery tests, 9 recruitment-notification tests, an admin suite containing 24
+full-layout controller renders, and an interview/resume suite containing 16 full-layout renders.
+
+Additional runners: 13 marketplace renders plus authentication-intent/session checks; 8
+application-upload controller checks; and 23 recruitment renders plus CV
+authorization/streaming, ATS script loading, appointment terminal guard and browser-handler
+checks. All pass. Source filename comments, frontend formatting, backend formatting and
+whitespace checks pass.
+
+VERIFICATION LIMITS
+
+Tests use fixtures, stubs and simulated transactions. No live MongoDB, OAuth, storage provider,
+bank verification, refund or transfer was exercised. Transaction concurrency was checked through
+code review and isolated orchestration tests, not a live replica-set stress test. Notification
+idempotency relies on the existing transactional domain writes and notification lookup; no new
+uniqueness index was added.
+
+Mobile/tablet and real-browser visual acceptance remain outstanding: the available browser could
+not reach the earlier loopback fixture preview. Rendering and browser-handler tests do not
+replace that acceptance. The tracker keeps 4I.05 open. No external deployment-trigger audit has
+been certified because the user reserved pushing for themselves.
+
+HANDOFF BOUNDARIES
+
+No commit, push, merge or deployment was performed for these fixes. HEAD remains at the starting
+commit. The earlier local commit had already been undone at the user's request, preserving its
+changes. No AWS, DNS, production database, hosting or deployment-pipeline change was made. Track
+4 implementation does not authorize LOQUM's production launch.

@@ -1,0 +1,130 @@
+<!-- views/admin/job-applications/index.ejs -->
+
+<!-- ───────────────────── READ-ONLY NOTICE ───────────────────── -->
+
+<% if (applicationsView.readOnlyNotice.visible) { %>
+  <div class="alert alert-info mb-6">
+    <%= applicationsView.readOnlyNotice.message %>
+  </div>
+<% } %>
+
+<!-- ───────────────────── APPLICATION FILTERS ───────────────────── -->
+
+<div class="card card-flush mb-6 mb-xl-8">
+  <div class="card-header">
+    <div class="card-title">
+      <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+        Application Filters
+      </h3>
+    </div>
+
+    <% if (applicationsView.filters.clearAction.visible) { %>
+      <div class="card-toolbar">
+        <a
+          href="<%= applicationsView.filters.clearAction.url %>"
+          class="btn btn-sm btn-light-primary"
+        >
+          Clear Filters
+        </a>
+      </div>
+    <% } %>
+  </div>
+
+  <div class="card-body pt-3">
+    <%- include("../../partials/job-filter-links", {
+      label: "Application status",
+      filters: applicationsView.filters.status
+    }) %>
+  </div>
+</div>
+
+<!-- ───────────────────── APPLICATION RESULTS ───────────────────── -->
+
+<div class="card card-flush">
+  <div class="card-header">
+    <div class="card-title">
+      <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+        <%= applicationsView.pageTitle %>
+      </h3>
+    </div>
+  </div>
+
+  <div class="card-body pt-3">
+    <% if (applicationsView.hasApplications) { %>
+      <div class="table-responsive">
+        <table class="table align-middle table-row-dashed fs-6 gy-5">
+          <thead>
+            <tr class="text-gray-500 fw-bold fs-7 text-uppercase">
+              <th class="min-w-175px">Candidate</th>
+              <th class="min-w-175px">Advertised Job</th>
+              <th class="min-w-125px">Status</th>
+              <th class="min-w-150px">Submitted</th>
+              <th class="text-end min-w-125px">Details</th>
+            </tr>
+          </thead>
+
+          <tbody class="fw-semibold text-gray-600">
+            <% applicationsView.applications.forEach(function (application) { %>
+              <tr>
+                <td>
+                  <a
+                    href="<%= application.detailsUrl %>"
+                    class="fw-bold text-gray-800 text-hover-primary"
+                  >
+                    <%= application.candidate?.name || "Candidate unavailable" %>
+                  </a>
+                </td>
+
+                <td>
+                  <%= application.publication?.roleTitle || "Publication title unavailable" %>
+                </td>
+
+                <td>
+                  <span class="badge <%= application.statusBadgeClass %>">
+                    <%= application.statusLabel %>
+                  </span>
+                </td>
+
+                <td>
+                  <%= application.audit.submittedAtDisplay %>
+                </td>
+
+                <td class="text-end">
+                  <a
+                    href="<%= application.detailsUrl %>"
+                    class="btn btn-sm btn-light-primary"
+                  >
+                    View Application
+                  </a>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div class="text-center py-15">
+        <div class="symbol symbol-75px mb-5">
+          <span class="symbol-label bg-light-primary">
+            <i class="ki-duotone ki-document fs-3x text-primary">
+              <span class="path1"></span>
+              <span class="path2"></span>
+            </i>
+          </span>
+        </div>
+
+        <h3 class="fw-bold text-gray-900 fs-5 mb-3">
+          No Applications Found
+        </h3>
+
+        <p class="text-gray-600 mb-0">
+          <%= applicationsView.emptyState.message %>
+        </p>
+      </div>
+    <% } %>
+
+    <%- include("../../partials/job-pagination", {
+      pagination: applicationsView.pagination
+    }) %>
+  </div>
+</div>

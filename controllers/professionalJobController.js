@@ -1,6 +1,8 @@
 // controllers/professionalJobController.js
 
 const SavedJobService = require("../services/savedJobService");
+const ProfessionalResumeService = require("../services/professionalResumeService");
+const ProfessionalMarketplaceViewService = require("../services/professionalMarketplaceViewService");
 
 const JobQueryService = require("../services/jobs/jobQueryService");
 const JobViewService = require("../services/jobs/jobViewService");
@@ -9,7 +11,7 @@ const logger = require("../utils/logger");
 
 const PROFESSIONAL_SAVED_JOBS_VIEW = "professional/jobs/saved";
 
-const MARKETPLACE_JOBS_URL = "/jobs";
+const MARKETPLACE_JOBS_URL = "/professional/jobs";
 
 const PROFESSIONAL_SAVED_JOBS_URL = "/professional/jobs/saved";
 
@@ -24,13 +26,18 @@ function setNoStoreHeaders(res) {
 }
 
 function isOperationalServiceError(error) {
-  return ["SavedJobServiceError"].includes(error?.name);
+  return error?.name === "SavedJobServiceError";
 }
 
-function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
+function handleJsonError({
+  res,
+  error,
+  logContext,
+  fallbackMessage,
+  fallbackCode,
+}) {
   const isOperationalError = isOperationalServiceError(error);
-
-  const candidateStatusCode = Number(error?.statusCode);
+  const candidateStatusCode = error?.statusCode;
 
   const statusCode =
     isOperationalError &&
@@ -38,25 +45,41 @@ function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode
     candidateStatusCode >= 400 &&
     candidateStatusCode <= 599
       ? candidateStatusCode
-      : isOperationalError
-        ? 400
-        : 500;
+      : 500;
+
+  const exposeError =
+    isOperationalError &&
+    statusCode >= 400 &&
+    statusCode < 500;
 
   if (statusCode >= 500) {
-    logger.error(`${logContext}:`, error);
+    logger.error(logContext + ":", error);
   } else {
-    logger.warn(`${logContext} rejected: ` + `${error.code || "UNKNOWN"} - ` + error.message);
+    logger.warn(
+      logContext +
+        " rejected: " +
+        (error.code || "UNKNOWN") +
+        " - " +
+        error.message
+    );
   }
 
   const response = {
     success: false,
-
-    message: isOperationalError ? error.message : fallbackMessage,
-
-    code: isOperationalError ? error.code : fallbackCode,
+    message: exposeError
+      ? error.message
+      : fallbackMessage,
+    code: exposeError
+      ? error.code || fallbackCode
+      : fallbackCode,
   };
 
-  if (isOperationalError && error.details && typeof error.details === "object") {
+  if (
+    exposeError &&
+    error.details &&
+    typeof error.details === "object" &&
+    !Array.isArray(error.details)
+  ) {
     response.details = error.details;
   }
 
@@ -218,5 +241,89 @@ exports.unsaveJob = async (req, res) => {
 
       fallbackCode: "JOB_UNSAVE_FAILED",
     });
+  }
+};
+
+// ───────────────────── PROFESSIONAL MARKETPLACE ─────────────────────
+
+exports.getJobs = async (req, res, next) => {
+  try {
+    const pageData = await JobQueryService.getMarketplaceJobsPageData({
+      ...getProfessionalReadContext(req),
+      search: req.query.search,
+      professionalType: req.query.professionalType,
+      employmentType: req.query.employmentType,
+      workplaceType: req.query.workplaceType,
+      state: req.query.state,
+      lga: req.query.lga,
+      page: req.query.page,
+      currentTime: new Date(),
+    });
+    const jobsView = ProfessionalMarketplaceViewService.prepareMarketplaceJobsPageView(
+      JobViewService.buildMarketplaceJobsPageView(pageData),
+      true
+    );
+    setNoStoreHeaders(res);
+    return res.render("jobs/index", {
+      layout: "layouts/app-layout",
+      title: "Jobs",
+      breadcrumbs: [{ label: "Jobs", url: null }],
+      csrfToken: getCsrfToken(req),
+      jobsView,
+      isProfessionalMarketplace: true,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+// ───────────────────── PROFESSIONAL VACANCY DETAIL ─────────────────────
+
+exports.getJob = async (req, res, next) => {
+  try {
+    const detailData = await JobQueryService.getMarketplaceJobDetailData({
+      publicationId: req.params.publicationId,
+      ...getProfessionalReadContext(req),
+      currentTime: new Date(),
+    });
+    const jobView = ProfessionalMarketplaceViewService.prepareMarketplaceJobDetailView(
+      JobViewService.buildMarketplaceJobDetailView(detailData),
+      true
+    );
+    const resumes = await ProfessionalResumeService.getResumes({
+      actorUser: req.user,
+      professionalProfile: req.professionalProfile,
+    });
+    if (req.session?.jobIntent?.publicationId === String(req.params.publicationId).toLowerCase())
+      delete req.session.jobIntent;
+    const resumeOptions = resumes.map((resume) => ({
+      id: resume.id,
+      label: resume.label || resume.fileName,
+      isDefault: resume.isDefault,
+    }));
+    // Presentation is advisory; the submission service rechecks trusted evidence in its transaction.
+    jobView.eligibilityMessage =
+      "Applications require matching professional type, approved profile, trusted NIN evidence and a current verified licence. Eligibility is checked on submission. The renewal grace period does not authorise clinical work.";
+    setNoStoreHeaders(res);
+    return res.render("jobs/show", {
+      layout: "layouts/app-layout",
+      title: jobView.pageTitle,
+      breadcrumbs: [
+        { label: "Jobs", url: "/professional/jobs" },
+        { label: jobView.pageTitle, url: null },
+      ],
+      csrfToken: getCsrfToken(req),
+      jobView,
+      resumeOptions,
+      isProfessionalMarketplace: true,
+    });
+  } catch (error) {
+    if (error.statusCode === 404 || error.statusCode === 400)
+      return res.status(error.statusCode).render("jobs/unavailable", {
+        layout: "layouts/app-layout",
+        title: "Vacancy unavailable",
+        breadcrumbs: [{ label: "Jobs", url: "/professional/jobs" }],
+      });
+    return next(error);
   }
 };

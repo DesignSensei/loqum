@@ -1,4 +1,4 @@
-// public/js/professional/shifts.js
+// public/js/professional/shift.js
 
 "use strict";
 

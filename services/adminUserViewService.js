@@ -285,7 +285,9 @@ class AdminUserViewService {
         label: "Verified",
         value: summary.verified,
         description:
-          role === "employer" ? "CAC identity verified" : "Identity and licence verified",
+          role === "employer"
+            ? "Recorded CAC verification"
+            : "Recorded current licence verification",
         filter: "verified",
         color: "success",
       },
@@ -434,16 +436,26 @@ class AdminUserViewService {
       ];
     }
 
-    return [
+    const components = [
       {
-        label: "Identity",
-        badge: this.badge(profile.identityVerificationStatus),
-      },
-      {
-        label: "Licence",
+        label: "Recorded licence",
         badge: this.badge(profile.licenceVerificationStatus),
       },
     ];
+
+    if (
+      profile.licencePendingDocumentSubmittedAt instanceof Date &&
+      Number.isFinite(
+        profile.licencePendingDocumentSubmittedAt.getTime()
+      )
+    ) {
+      components.push({
+        label: "Licence submission",
+        badge: this.badge("needs_review", "Awaiting Review"),
+      });
+    }
+
+    return components;
   }
 
   static buildDirectoryRow(role, user) {
@@ -608,7 +620,7 @@ class AdminUserViewService {
       verificationGuidance:
         role === "employer"
           ? "CAC verifies business identity. Each branch must separately satisfy its operating permit requirements."
-          : "Professional verification covers identity and licensing. Payout KYC and final approval are separate.",
+          : "The directory shows recorded licence verification and renewal status. Trusted NIN evidence and final approval must be assessed in the professional verification workspace. Payout KYC is separate.",
 
       refreshUrl: this.buildDirectoryUrl(role, {
         ...filters,
@@ -686,8 +698,6 @@ class AdminUserViewService {
   // ───────── Employer verification ─────────
 
   static buildCACSection(profile) {
-    const baseUrl = `/admin/employers/${encodeURIComponent(String(profile._id))}` + "/verification";
-
     return this.section(
       "CAC Verification",
       [
@@ -715,42 +725,12 @@ class AdminUserViewService {
             "Branch operating permits are reviewed separately.",
         },
 
-        action: {
-          id: "adminUserCACRecheck",
-          label: "Recheck CAC",
-          method: "POST",
-          url: `${baseUrl}/cac/recheck`,
-          confirmationTitle: "Recheck CAC Registration?",
-          confirmationText: "The platform will perform a controlled CAC verification check.",
-        },
+
       }
     );
   }
 
   // ───────── Professional verification ─────────
-
-  static buildIdentitySection(profile) {
-    return this.section(
-      "Identity Verification",
-      [
-        this.field("Verification Method", this.formatLabel(profile.identityVerificationMethod)),
-        this.field("Verification Source", this.formatLabel(profile.identityVerificationSource)),
-        this.field("Document Type", this.formatLabel(profile.identityDocumentType)),
-        this.field("Name on Document", profile.identityNameOnDocument),
-        this.field("Verified At", profile.identityVerifiedAt, { dateTime: true }),
-        this.field("Last Checked", profile.identityLastCheckedAt, { dateTime: true }),
-      ],
-      {
-        key: "identity",
-
-        badge: this.badge(profile.identityVerificationStatus),
-
-        notes: this.withoutEmptyNotes([
-          this.note("Identity Review Note", profile.identityVerificationNote),
-        ]),
-      }
-    );
-  }
 
   static buildLicenceSection(profile, verification) {
     const licenceExpired = Boolean(
@@ -763,7 +743,27 @@ class AdminUserViewService {
         this.field("Licence Number", profile.licenceNumber),
         this.field("Issuing Body", profile.licenceIssuingBody),
         this.field("Name on Record", profile.licenceNameOnRecord),
-        this.field("Expiry Date", profile.licenceExpiryDate, { date: true }),
+        this.field(
+          "Recorded Validity Type",
+          this.formatLabel(profile.licenceValidityType)
+        ),
+        this.field("Licensing Year", profile.licenceLicensingYear),
+        this.field(
+          "Recorded Expiry Date",
+          profile.licenceValidityType === "life"
+            ? "Lifetime licence"
+            : this.formatDate(profile.licenceExpiryDate)
+        ),
+        this.field(
+          "Pending Licence Submission",
+          profile.licencePendingDocumentSubmittedAt,
+          { dateTime: true }
+        ),
+        this.field(
+          "Upcoming Licence Effective Date",
+          profile.upcomingLicence?.validFrom,
+          { date: true }
+        ),
         this.field("Verification Method", this.formatLabel(profile.licenceVerificationMethod)),
         this.field("Verification Source", this.formatLabel(profile.licenceVerificationSource)),
         this.field("Verified At", profile.licenceVerifiedAt, { dateTime: true }),
@@ -772,20 +772,39 @@ class AdminUserViewService {
       {
         key: "licence",
 
-        badge: this.badge(licenceExpired ? "expired" : profile.licenceVerificationStatus),
+        badge: this.badge(verification.status),
 
         notes: this.withoutEmptyNotes([
           this.note("Licence Review Note", profile.licenceVerificationNote),
         ]),
 
-        notice: licenceExpired
+        notice: verification.upcomingLicenceDue
           ? {
-              color: "danger",
+              color: "warning",
               text:
-                "The recorded professional licence has expired. " +
-                "A previous verification does not establish current validity.",
+                "An upcoming licence is due. Effective credential " +
+                "validity must be reconciled in the verification workspace.",
             }
-          : null,
+          : licenceExpired
+            ? {
+                color: "danger",
+                text:
+                  "The recorded licence has expired. Renewal grace " +
+                  "does not authorise clinical work.",
+              }
+            : verification.pendingLicenceReview
+              ? {
+                  color: "info",
+                  text:
+                    "A licence submission is awaiting review. " +
+                    "Review it in the professional verification workspace.",
+                }
+              : {
+                  color: "info",
+                  text:
+                    "This is a recorded licence summary, not an " +
+                    "independent determination of clinical eligibility.",
+                },
       }
     );
   }
@@ -875,7 +894,6 @@ class AdminUserViewService {
         overviewSections.push(this.buildProfessionalOverview(profile));
 
         verificationSections.push(
-          this.buildIdentitySection(profile),
           this.buildLicenceSection(profile, verification),
           this.buildBVNSection(profile),
           this.buildProfessionalApprovalSection(profile, verification)
@@ -903,6 +921,14 @@ class AdminUserViewService {
       hasProfile,
 
       profileId: profile ? String(profile._id) : null,
+
+      verificationManagementUrl: profile
+        ? role === "employer"
+          ? "/admin/employer-verifications?employer=" +
+            encodeURIComponent(String(profile._id))
+          : "/admin/professional-verifications?professional=" +
+            encodeURIComponent(String(profile._id))
+        : null,
 
       headerBadges: [
         this.badge("not_available", metadata.singular),
@@ -973,15 +999,15 @@ class AdminUserViewService {
       verificationGuidance:
         role === "employer"
           ? "CAC confirms business identity. Branch operating permits determine facility readiness."
-          : "Identity and licence verification are separate from professional approval.",
+          : "Licence verification, trusted NIN onboarding evidence and final professional approval are assessed separately.",
 
       professionalReadOnlyNotice:
         role === "professional" && hasProfile
           ? {
               color: "info",
               text:
-                "Professional verification decisions will become available " +
-                "after the relevant review service and audit workflow are implemented.",
+                "This account overview is read-only. Open the professional " +
+                "verification workspace to inspect evidence and review credentials.",
             }
           : null,
 

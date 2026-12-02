@@ -7,6 +7,8 @@ const JobAppointmentQueryService = require("../services/jobs/appointments/jobApp
 const JobAppointmentViewService = require("../services/jobs/appointments/jobAppointmentViewService");
 
 const logger = require("../utils/logger");
+const JobApplicationQueryService = require("../services/jobs/applications/jobApplicationQueryService");
+const EmployerRecruitmentViewService = require("../services/employerRecruitmentViewService");
 
 const EMPLOYER_APPOINTMENTS_VIEW = "employer/job-appointments/index";
 
@@ -34,42 +36,41 @@ function isOperationalServiceError(error) {
   );
 }
 
-function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
-  const isOperationalError = isOperationalServiceError(error);
-
-  const candidateStatusCode = Number(error?.statusCode);
+function handleJsonError({
+  res,
+  error,
+  logContext,
+  fallbackMessage,
+  fallbackCode,
+}) {
+  const operational = isOperationalServiceError(error);
+  const requestedStatus = Number(error?.statusCode);
 
   const statusCode =
-    isOperationalError &&
-    Number.isInteger(candidateStatusCode) &&
-    candidateStatusCode >= 400 &&
-    candidateStatusCode <= 599
-      ? candidateStatusCode
-      : isOperationalError
-        ? 400
-        : 500;
+    operational &&
+    Number.isInteger(requestedStatus) &&
+    requestedStatus >= 400 &&
+    requestedStatus <= 599
+      ? requestedStatus
+      : 500;
+
+  const expose = operational && statusCode < 500;
 
   if (statusCode >= 500) {
     logger.error(`${logContext}:`, error);
   } else {
-    logger.warn(`${logContext} rejected: ` + `${error.code || "UNKNOWN"} - ` + error.message);
-  }
-
-  const response = {
-    success: false,
-
-    message: isOperationalError ? error.message : fallbackMessage,
-
-    code: isOperationalError ? error.code : fallbackCode,
-  };
-
-  if (isOperationalError && error.details && typeof error.details === "object") {
-    response.details = error.details;
+    logger.warn(
+      `${logContext} rejected: ${error.code || "UNKNOWN"}`
+    );
   }
 
   setNoStoreHeaders(res);
 
-  return res.status(statusCode).json(response);
+  return res.status(statusCode).json({
+    success: false,
+    message: expose ? error.message : fallbackMessage,
+    code: expose ? error.code || fallbackCode : fallbackCode,
+  });
 }
 
 function getEmployerServiceContext(req) {
@@ -279,6 +280,9 @@ exports.getAppointment = async (req, res, next) => {
       csrfToken: req.csrfToken(),
 
       appointmentView,
+      interviewManagementView:
+        EmployerRecruitmentViewService.buildInterviewManagementView(appointmentView),
+      scripts: '<script src="/js/employer/recruitment.js" defer></script>',
     });
   } catch (error) {
     logger.error("Employer Job appointment detail page error:", error);
@@ -507,5 +511,33 @@ exports.recordNoShow = async (req, res) => {
 
       fallbackCode: "JOB_APPOINTMENT_NO_SHOW_FAILED",
     });
+  }
+};
+
+// ───────────────────── INTERVIEW INVITATION FORM ─────────────────────
+
+exports.getInterviewInvitation = async (req, res, next) => {
+  try {
+    const applicationData = await JobApplicationQueryService.getEmployerApplicationDetailData({
+      ...getEmployerReadContext(req),
+      applicationId: req.params.applicationId,
+      currentTime: new Date(),
+    });
+    const invitationView =
+      EmployerRecruitmentViewService.buildInterviewInvitationView(applicationData);
+    setNoStoreHeaders(res);
+    return res.render("employer/job-appointments/new", {
+      layout: "layouts/app-layout",
+      title: "Schedule interview",
+      breadcrumbs: [
+        { label: "Application", url: invitationView.applicationUrl },
+        { label: "Schedule interview", url: null },
+      ],
+      csrfToken: req.csrfToken(),
+      invitationView,
+      scripts: '<script src="/js/employer/recruitment.js" defer></script>',
+    });
+  } catch (error) {
+    return next(error);
   }
 };

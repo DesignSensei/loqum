@@ -1,0 +1,380 @@
+<!-- views/admin/platform-settings/index.ejs -->
+
+<div
+  id="adminPlatformSettings"
+  data-csrf-token="<%= csrfToken %>"
+  data-revision="<%= page.revision ?? '' %>"
+  data-editable="<%= page.canEdit ? 'true' : 'false' %>"
+>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-4 mb-8">
+    <div>
+      <h1 class="fw-bold fs-2 mb-2">Platform Settings</h1>
+
+      <div class="text-muted">
+        Manage country configuration and platform-wide operational policies.
+      </div>
+    </div>
+
+    <a
+      href="<%= page.pageUrl %>"
+      class="btn btn-light-primary"
+      data-settings-refresh
+    >
+      <i class="ki-outline ki-arrows-circle fs-4"></i>
+      Refresh
+    </a>
+  </div>
+
+  <div
+    id="platformSettingsFeedback"
+    class="alert d-none mb-6"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+  <% if (!page.canEdit) { %>
+    <div class="alert alert-warning">
+      The configuration revision is unavailable. Settings are read-only.
+    </div>
+  <% } %>
+
+  <noscript>
+    <div class="alert alert-warning">
+      JavaScript is required to modify platform settings.
+    </div>
+  </noscript>
+
+  <section class="card card-flush mb-8">
+    <div class="card-header align-items-center flex-wrap gap-3">
+      <div class="card-title flex-column align-items-start">
+        <h2 class="fw-bold fs-4 mb-1">
+          Configured Countries
+        </h2>
+
+        <div class="text-muted fs-7">
+          Manage LOQUM's configured markets.
+        </div>
+      </div>
+
+      <% if (page.addCountryForm) { %>
+        <div class="card-toolbar">
+          <button
+            type="button"
+            class="btn btn-sm btn-light-primary"
+            data-settings-add-country
+            disabled
+          >
+            <i class="ki-outline ki-plus fs-4"></i>
+            Add Country
+          </button>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="card-body pt-3">
+      <% if (page.countries.length) { %>
+        <div class="table-responsive">
+          <table class="table table-row-dashed align-middle mb-0">
+            <thead>
+              <tr class="text-muted fw-semibold fs-7">
+                <th>Country</th>
+                <th>Currency</th>
+                <th>Status</th>
+                <th class="text-end">
+                  <span class="visually-hidden">Actions</span>
+                </th>
+              </tr>
+            </thead>
+
+            <tbody>
+              <% page.countries.forEach(function (country) { %>
+                <tr>
+                  <td>
+                    <div class="d-flex align-items-center gap-3">
+                      <span class="fw-bold fs-8">
+                        <%= country.code %>
+                      </span>
+
+                      <div>
+                        <div class="fw-semibold">
+                          <%= country.name %>
+                        </div>
+
+                        <% if (country.isDefault) { %>
+                          <div class="text-muted fs-7">
+                            Default country
+                          </div>
+                        <% } %>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td><%= country.currency %></td>
+
+                  <td>
+                    <span class="d-inline-flex align-items-center gap-2 rounded-pill bg-dark text-white px-3 py-2 fs-7">
+                      <span class="bullet bullet-dot <%= country.statusClass %>"></span>
+
+                      <%= country.status %>
+                    </span>
+                  </td>
+
+                  <td class="text-end">
+                    <div class="dropdown">
+                      <button
+                        type="button"
+                        class="btn btn-icon btn-sm btn-light"
+                        data-bs-toggle="dropdown"
+                        aria-expanded="false"
+                        aria-label="Country actions"
+                      >
+                        <i class="ki-outline ki-dots-horizontal fs-3"></i>
+                      </button>
+
+                      <div class="dropdown-menu dropdown-menu-end p-2">
+                        <a
+                          href="<%= country.editUrl %>"
+                          class="dropdown-item"
+                        >
+                          Edit Configuration
+                        </a>
+
+                        <% country.actions.forEach(function (action) { %>
+                          <form
+                            action="<%= action.url %>"
+                            method="post"
+                            data-settings-action
+                            data-method="<%= action.method %>"
+                            data-confirmation="<%= action.label %>"
+                          >
+                            <input
+                              type="hidden"
+                              name="_csrf"
+                              value="<%= csrfToken %>"
+                            />
+
+                            <button
+                              type="submit"
+                              class="dropdown-item"
+                              disabled
+                            >
+                              <%= action.label %>
+                            </button>
+                          </form>
+                        <% }); %>
+
+                        <% if (country.activationRestricted) { %>
+                          <button
+                            type="button"
+                            class="dropdown-item"
+                            disabled
+                          >
+                            Activation Restricted
+                          </button>
+                        <% } %>
+
+                        <% if (country.retirementRestricted) { %>
+                          <button
+                            type="button"
+                            class="dropdown-item"
+                            disabled
+                          >
+                            Retirement Procedure Required
+                          </button>
+                        <% } %>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div class="text-muted py-6">
+          No country settings have been configured.
+        </div>
+      <% } %>
+    </div>
+  </section>
+
+  <% if (page.addCountryForm) { %>
+    <%- include("./partials/settings-form", {
+      form: page.addCountryForm,
+      csrfToken: csrfToken
+    }) %>
+  <% } %>
+
+  <section id="country-configuration" class="mb-8">
+    <div class="card card-flush mb-6">
+      <div class="card-header">
+        <div class="card-title">
+          <h2 class="fw-bold fs-4 mb-0">
+            Country Configuration
+          </h2>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <form
+          method="get"
+          action="<%= page.pageUrl %>#country-configuration"
+          class="row g-4 align-items-end"
+        >
+          <div class="col-12 col-md-5">
+            <label class="form-label d-block">
+              Country
+
+              <select
+                name="country"
+                class="form-select mt-2"
+                required
+              >
+                <% page.countryOptions.forEach(function (option) { %>
+                  <option
+                    value="<%= option.value %>"
+                    <% if (option.selected) { %>
+                      selected
+                    <% } %>
+                  >
+                    <%= option.label %>
+                  </option>
+                <% }); %>
+              </select>
+            </label>
+          </div>
+
+          <div class="col-12 col-md-4">
+            <label class="form-label d-block">
+              Facility Type
+
+              <select
+                name="facility"
+                class="form-select mt-2"
+                required
+              >
+                <% page.facilityOptions.forEach(function (option) { %>
+                  <option
+                    value="<%= option.value %>"
+                    <% if (option.selected) { %>
+                      selected
+                    <% } %>
+                  >
+                    <%= option.label %>
+                  </option>
+                <% }); %>
+              </select>
+            </label>
+          </div>
+
+          <div class="col-12 col-md-3 pb-2">
+            <button
+              type="submit"
+              class="btn btn-light-primary w-100"
+            >
+              View Configuration
+            </button>
+          </div>
+        </form>
+
+        <% if (page.selectedCountryCode) { %>
+          <div class="separator my-5"></div>
+
+          <div class="d-flex flex-wrap gap-6">
+            <div>
+              <div class="text-muted fs-7">
+                Configured Currency
+              </div>
+
+              <div class="fw-bold">
+                <%= page.selectedCurrency %>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-muted fs-7">
+                Default Country
+              </div>
+
+              <div class="fw-bold">
+                <%= page.defaultCountryCode %>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-muted fs-7">
+                Default Currency
+              </div>
+
+              <div class="fw-bold">
+                <%= page.defaultCurrency %>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-text mt-4">
+            Existing currencies are protected against in-place changes.
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <% page.countryForms.forEach(function (form) { %>
+      <%- include("./partials/settings-form", {
+        form: form,
+        csrfToken: csrfToken
+      }) %>
+    <% }); %>
+  </section>
+
+  <section class="mb-8">
+    <h2 class="fw-bold fs-4 mb-5">
+      Platform Policies
+    </h2>
+
+    <% page.policies.forEach(function (form) { %>
+      <%- include("./partials/settings-form", {
+        form: form,
+        csrfToken: csrfToken
+      }) %>
+    <% }); %>
+  </section>
+
+  <section>
+    <h2 class="fw-bold fs-4 mb-5">
+      Protected Configuration
+    </h2>
+
+    <% page.readOnlyPolicies.forEach(function (policy) { %>
+      <div class="card card-flush mb-6">
+        <div class="card-header">
+          <div class="card-title">
+            <h3 class="fw-bold fs-5 mb-0">
+              <%= policy.title %>
+            </h3>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <div class="alert alert-light-info mb-5">
+            <%= policy.notice %>
+          </div>
+
+          <div class="row g-5">
+            <% policy.fields.forEach(function (field) { %>
+              <div class="col-12 col-md-4">
+                <div class="text-muted fs-7 mb-1">
+                  <%= field.label %>
+                </div>
+
+                <div class="fw-semibold">
+                  <%= field.value %>
+                </div>
+              </div>
+            <% }); %>
+          </div>
+        </div>
+      </div>
+    <% }); %>
+  </section>
+</div>

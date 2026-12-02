@@ -5,7 +5,6 @@ const JobPublication = require("../models/JobPublication");
 const JobApplication = require("../models/JobApplication");
 const Subscription = require("../models/Subscription");
 const ProfessionalProfile = require("../models/ProfessionalProfile");
-const ProfessionalResume = require("../models/ProfessionalResume");
 const User = require("../models/User");
 
 const JobService = require("./jobService");
@@ -14,6 +13,7 @@ const EmployerProfile = require("../models/EmployerProfile");
 const EmployerMember = require("../models/EmployerMember");
 const FacilityPermitVerificationService = require("./facilityPermitVerificationService");
 const ProfessionalVerificationService = require("./professionalVerificationService");
+const ProfessionalResumeService = require("./professionalResumeService");
 
 const {
   JOB_APPLICATION_STATUSES,
@@ -30,7 +30,7 @@ const {
 
 const { createServiceError } = require("./helpers/serviceErrorHelper");
 const { normalizeObjectId, normalizeOptionalText } = require("./helpers/serviceValidationHelpers");
-const { runWithOptionalTransaction } = require("./helpers/transactionHelper");
+const JobLifecycleNotificationService = require("./jobLifecycleNotificationService");
 
 const { generateReference } = require("../utils/reference");
 const logger = require("../utils/logger");
@@ -47,14 +47,6 @@ const EMPLOYER_PIPELINE_TARGETS = ["under_review", "shortlisted", "interview", "
 
 const FIXED_PUBLICATION_ENTITLEMENT_SOURCES = ["free", "paid_single_post"];
 const SUBSCRIPTION_PUBLICATION_ENTITLEMENT_SOURCE = "subscription_slot";
-
-const RESUME_MIME_TYPES = [
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-];
-
-const MAX_RESUME_LABEL_LENGTH = 120;
 
 /**
  * Permanent Job application authority.
@@ -91,7 +83,61 @@ class JobApplicationService {
       });
     }
 
-    return runWithOptionalTransaction(options, callback);
+    return JobLifecycleNotificationService.runWithJobNotifications(options, callback);
+  }
+
+  static async runSubmissionTransaction(options = {}, callback) {
+    let callbackCompleted = false;
+    let callbackError = null;
+
+    try {
+      return await this.runWithOptionalTransaction(
+        options,
+        async (session) => {
+          try {
+            const result = await callback(session);
+
+            callbackCompleted = true;
+
+            return result;
+          } catch (error) {
+            callbackError = error;
+
+            throw error;
+          }
+        }
+      );
+    } catch (error) {
+      const hasUnknownCommitResult =
+        (typeof error?.hasErrorLabel === "function" &&
+          error.hasErrorLabel("UnknownTransactionCommitResult")) ||
+        (Array.isArray(error?.errorLabels) &&
+          error.errorLabels.includes("UnknownTransactionCommitResult"));
+
+      const statusCode = error?.statusCode;
+
+      const isKnownValidationError =
+        (error?.name === ERROR_NAME &&
+          Number.isInteger(statusCode) &&
+          statusCode >= 400 &&
+          statusCode < 500) ||
+        error?.name === "ValidationError";
+
+      // Only mark an upload safe when an owned transaction failed
+      // during its domain callback without any completed callback attempt.
+      // Uncertain commits and externally managed transactions retain files.
+      if (
+        !options.session &&
+        !callbackCompleted &&
+        callbackError === error &&
+        !hasUnknownCommitResult &&
+        isKnownValidationError
+      ) {
+        error.applicationResumeUploadSafeToDelete = true;
+      }
+
+      throw error;
+    }
   }
 
   static withSession(query, session) {
@@ -210,6 +256,35 @@ class JobApplicationService {
       : DEFAULT_PAGE_SIZE;
   }
 
+  static translateResumeError(error) {
+    if (error?.name !== "ProfessionalResumeError") {
+      return error;
+    }
+
+    const errorCodes = {
+      INVALID_PROFESSIONAL_RESUME: "INVALID_JOB_APPLICATION_RESUME",
+
+      INCOMPLETE_PROFESSIONAL_RESUME: "INCOMPLETE_JOB_APPLICATION_RESUME",
+
+      UNSUPPORTED_PROFESSIONAL_RESUME_TYPE: "UNSUPPORTED_JOB_APPLICATION_RESUME_TYPE",
+
+      INVALID_PROFESSIONAL_RESUME_SIZE: "INVALID_JOB_APPLICATION_RESUME_SIZE",
+    };
+
+    return this.createError({
+      message:
+        error.code === "INVALID_PROFESSIONAL_RESUME"
+          ? "Resume must be a valid document snapshot."
+          : error.message,
+
+      code: errorCodes[error.code] || error.code,
+
+      statusCode: error.statusCode || 400,
+
+      details: error.details || null,
+    });
+  }
+
   /* ─────────────────────────────── LOADERS ─────────────────────────────── */
 
   static async getPublication(publicationId, session = null) {
@@ -291,35 +366,26 @@ class JobApplicationService {
   }
 
   static async getProfessionalResume({ resumeId, professionalProfileId, session = null }) {
-    const resume = await this.withSession(
-      ProfessionalResume.findOne({
-        _id: this.normalizeObjectId(resumeId, "professional resume ID"),
-        professional: this.normalizeObjectId(professionalProfileId, "professional profile ID"),
-        status: "active",
-      }).select("+fileUrl"),
-      session
-    );
-
-    if (!resume) {
-      throw this.createError({
-        message: "Professional resume was not found or is not available to you.",
-        code: "PROFESSIONAL_RESUME_NOT_FOUND",
-        statusCode: 404,
+    try {
+      return await ProfessionalResumeService.getProfessionalResume({
+        resumeId,
+        professionalProfileId,
+        session,
       });
+    } catch (error) {
+      throw this.translateResumeError(error);
     }
-
-    return resume;
   }
 
   static async getDefaultProfessionalResume(professionalProfileId, session = null) {
-    return this.withSession(
-      ProfessionalResume.findOne({
-        professional: this.normalizeObjectId(professionalProfileId, "professional profile ID"),
-        status: "active",
-        isDefault: true,
-      }).select("+fileUrl"),
-      session
-    );
+    try {
+      return await ProfessionalResumeService.getDefaultProfessionalResume(
+        professionalProfileId,
+        session
+      );
+    } catch (error) {
+      throw this.translateResumeError(error);
+    }
   }
 
   static async getApplication(applicationId, session = null) {
@@ -1012,70 +1078,24 @@ class JobApplicationService {
   }
 
   static normalizeResumeLabel(value, fallbackFileName = "CV") {
-    const fallback = String(fallbackFileName || "CV")
-      .trim()
-      .replace(/\.[^.]+$/, "")
-      .slice(0, MAX_RESUME_LABEL_LENGTH);
-
-    const label = String(value || "")
-      .trim()
-      .slice(0, MAX_RESUME_LABEL_LENGTH);
-
-    return label || fallback || "CV";
+    return ProfessionalResumeService.normalizeResumeLabel(value, fallbackFileName);
   }
 
   static normalizeResume(resume, capturedAt, metadata = {}) {
-    if (resume === null || resume === undefined || resume === "") {
+    let normalizedResume;
+
+    try {
+      normalizedResume = ProfessionalResumeService.normalizeResumeDocument(resume);
+    } catch (error) {
+      throw this.translateResumeError(error);
+    }
+
+    if (!normalizedResume) {
       return undefined;
     }
 
-    if (typeof resume !== "object" || Array.isArray(resume)) {
-      throw this.createError({
-        message: "Resume must be a valid document snapshot.",
-        code: "INVALID_JOB_APPLICATION_RESUME",
-      });
-    }
-
-    const documentUrl = String(resume.documentUrl || resume.fileUrl || "").trim();
-
-    const fileName = String(resume.fileName || "").trim();
-
-    const mimeType = String(resume.mimeType || "")
-      .trim()
-      .toLowerCase();
-
-    const sizeBytes = Number(
-      resume.sizeBytes === null || resume.sizeBytes === undefined
-        ? resume.fileSizeBytes
-        : resume.sizeBytes
-    );
-
-    if (!documentUrl || !fileName || !mimeType) {
-      throw this.createError({
-        message: "Resume documentUrl, fileName and mimeType are required.",
-        code: "INCOMPLETE_JOB_APPLICATION_RESUME",
-      });
-    }
-
-    if (!RESUME_MIME_TYPES.includes(mimeType)) {
-      throw this.createError({
-        message: "Resume must be a PDF, DOC or DOCX file.",
-        code: "UNSUPPORTED_JOB_APPLICATION_RESUME_TYPE",
-      });
-    }
-
-    if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1) {
-      throw this.createError({
-        message: "Resume sizeBytes must be a positive whole number.",
-        code: "INVALID_JOB_APPLICATION_RESUME_SIZE",
-      });
-    }
-
     const snapshot = {
-      documentUrl,
-      fileName,
-      mimeType,
-      sizeBytes,
+      ...normalizedResume,
       capturedAt,
     };
 
@@ -1114,44 +1134,15 @@ class JobApplicationService {
   }
 
   static async setDefaultProfessionalResume(resume, professionalProfileId, session = null) {
-    if (!resume?._id) {
-      throw this.createError({
-        message: "Professional resume is required before it can be set as default.",
-        code: "PROFESSIONAL_RESUME_REQUIRED",
-        statusCode: 500,
-      });
+    try {
+      return await ProfessionalResumeService.setDefaultProfessionalResume(
+        resume,
+        professionalProfileId,
+        session
+      );
+    } catch (error) {
+      throw this.translateResumeError(error);
     }
-
-    const professionalId = this.normalizeObjectId(professionalProfileId, "professional profile ID");
-
-    await ProfessionalResume.updateMany(
-      {
-        professional: professionalId,
-        status: "active",
-        isDefault: true,
-        _id: {
-          $ne: resume._id,
-        },
-      },
-      {
-        $set: {
-          isDefault: false,
-        },
-      },
-      {
-        session,
-      }
-    );
-
-    if (resume.isDefault !== true) {
-      resume.isDefault = true;
-
-      await resume.save({
-        session,
-      });
-    }
-
-    return resume;
   }
 
   static async saveUploadedResumeToProfile({
@@ -1161,63 +1152,29 @@ class JobApplicationService {
     makeDefault = false,
     session = null,
   }) {
-    const professionalId = this.normalizeObjectId(professionalProfileId, "professional profile ID");
-
-    const normalized = this.normalizeResume(uploadedResume, new Date());
-
-    if (makeDefault) {
-      await ProfessionalResume.updateMany(
-        {
-          professional: professionalId,
-          status: "active",
-          isDefault: true,
-        },
-        {
-          $set: {
-            isDefault: false,
-          },
-        },
-        {
-          session,
-        }
-      );
-    }
-
-    let savedResume;
-
     try {
-      [savedResume] = await ProfessionalResume.create(
-        [
-          {
-            professional: professionalId,
-            label: this.normalizeResumeLabel(label, normalized.fileName),
-            fileName: normalized.fileName,
-            mimeType: normalized.mimeType,
-            fileSizeBytes: normalized.sizeBytes,
-            fileUrl: normalized.documentUrl,
-            source: "application_upload",
-            isDefault: makeDefault === true,
-            status: "active",
-          },
-        ],
-        {
-          session,
-        }
-      );
+      return await ProfessionalResumeService.createStoredResume({
+        professionalProfileId,
+        uploadedResume,
+        label,
+        makeDefault,
+        source: "application_upload",
+        session,
+      });
     } catch (error) {
-      if (error?.code === 11000 && makeDefault) {
+      if (error?.code === 11000 && makeDefault === true) {
         throw this.createError({
           message:
             "Your default resume changed while this application was being submitted. Please try again.",
+
           code: "PROFESSIONAL_DEFAULT_RESUME_CONFLICT",
+
           statusCode: 409,
         });
       }
 
-      throw error;
+      throw this.translateResumeError(error);
     }
-
-    return savedResume;
   }
 
   static async resolveResumeForApplication({
@@ -1824,7 +1781,7 @@ class JobApplicationService {
   ) {
     const submittedAt = this.normalizeCurrentTime(currentTime);
 
-    return this.runWithOptionalTransaction(options, async (session) => {
+    return this.runSubmissionTransaction(options, async (session) => {
       const publication = await this.getPublication(publicationId, session);
 
       const job = await this.getJob(publication.job, session);

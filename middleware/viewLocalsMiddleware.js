@@ -85,6 +85,7 @@ module.exports = function attachViewLocals(req, res, next) {
   res.locals.userRoleBadge = getUserRoleBadge(currentUser);
   res.locals.userAccountUrl = getUserAccountUrl(currentUser);
 
+  res.locals.currentPath = req.path;
   res.locals.breadcrumbs = res.locals.breadcrumbs || [];
 
   next();

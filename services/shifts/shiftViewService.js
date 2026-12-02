@@ -3,6 +3,7 @@
 const money = require("../../utils/money");
 const { badgeClass, formatStatus } = require("../../utils/statusHelper");
 
+const ShiftCasePageService = require("../shiftCasePageService");
 const ShiftScheduleService = require("./shiftScheduleService");
 const ShiftPinAccessService = require("./shiftPinAccessService");
 
@@ -21,12 +22,14 @@ const {
 } = require("../../constants/shiftPresentation");
 
 const {
+  APPLICATION_STATUSES,
+  APPLICATION_TYPES,
   ACTIVE_APPLICATION_STATUSES,
   MAX_APPLICATION_NOTE_LENGTH,
   MAX_REASON_LENGTH,
 } = require("../../constants/shiftApplication");
 
-const { OCCURRENCE_EVIDENCE_TYPES } = require("../../constants/shiftLifecycle");
+const { SHIFT_STATUSES, OCCURRENCE_EVIDENCE_TYPES } = require("../../constants/shiftLifecycle");
 
 const { hasValidBranchLocation } = require("../helpers/branchValidationHelpers");
 
@@ -3437,6 +3440,15 @@ class ShiftViewService {
 
       challengeWindowClosedAtDisplay: challenge.closedAtDisplay,
 
+      caseSubmission: ShiftCasePageService.buildOccurrenceSubmissionView({
+        audience: "employer",
+        shiftId: String(shift._id),
+        occurrence,
+        canManage: resolvedPermissions.canManageDisputes,
+        currency,
+        currentTime,
+      }),
+
       challengeWindowOpen: challenge.isOpen,
 
       challengeableSettlementComponents: challenge.challengeableSettlementComponents,
@@ -5770,7 +5782,7 @@ class ShiftViewService {
   }
 
   static getProfessionalMyShiftsUrl() {
-    return "/professional/shifts/my";
+    return "/professional/shifts/my-shifts";
   }
 
   static professionalViewFields(source, fields) {
@@ -5805,14 +5817,22 @@ class ShiftViewService {
       : base;
   }
 
-  static buildProfessionalAmountView(amount, currency = DEFAULT_CURRENCY) {
-    // Unknown is different from a genuine zero. Never infer pay from employer charges.
-    const known = typeof amount === "number" && Number.isSafeInteger(amount) && amount >= 0;
+  static buildProfessionalAmountView(amount, currency = null) {
+    // Unknown amounts or currencies must not be presented as confirmed pay.
+    const currencyKnown =
+      typeof currency === "string" &&
+      /^[A-Z]{3}$/.test(currency);
+
+    const known =
+      typeof amount === "number" &&
+      Number.isSafeInteger(amount) &&
+      amount >= 0 &&
+      currencyKnown;
 
     return {
       value: known ? amount : null,
       display: known ? this.formatAmount(amount, currency) : "Not available",
-      currency,
+      currency: currencyKnown ? currency : null,
       known,
     };
   }
@@ -5927,7 +5947,7 @@ class ShiftViewService {
     return view;
   }
 
-  static buildProfessionalSettlementView(component, currency = DEFAULT_CURRENCY) {
+  static buildProfessionalSettlementView(component, currency = null) {
     if (!component) {
       return null;
     }
@@ -5965,7 +5985,7 @@ class ShiftViewService {
 
   static buildProfessionalOvertimeView(
     overtime,
-    currency = DEFAULT_CURRENCY,
+    currency = null,
     professionalPay = null
   ) {
     if (!overtime) {
@@ -6007,7 +6027,7 @@ class ShiftViewService {
     return view;
   }
 
-  static buildProfessionalOccurrenceView(occurrence, currency = DEFAULT_CURRENCY) {
+  static buildProfessionalOccurrenceView(occurrence, currency = null) {
     // Ownership was checked in the query layer. Require its explicit DTO marker as well.
     if (!occurrence || occurrence.assignedToProfessional !== true) {
       return null;
@@ -6408,7 +6428,11 @@ class ShiftViewService {
   }
 
   static buildProfessionalShiftView(shift) {
-    const currency = shift.currency || DEFAULT_CURRENCY;
+    const currency =
+      typeof shift.currency === "string" &&
+      /^[A-Z]{3}$/.test(shift.currency)
+        ? shift.currency
+        : null;
 
     const id = this.professionalViewId(shift);
 
@@ -6514,21 +6538,29 @@ class ShiftViewService {
       this.buildProfessionalShiftView(shift)
     );
 
+    // Preserve the query service's UTC date convention for native date inputs.
+    const dateInputValue = (value) =>
+      value instanceof Date && Number.isFinite(value.getTime())
+        ? value.toISOString().slice(0, 10)
+        : "";
+
     return {
       pageTitle: "Find Shifts",
       shifts,
       hasShifts: shifts.length > 0,
-      filters: this.professionalViewFields(data.filters, [
-        "page",
-        "state",
-        "lga",
-        "minHourlyRateMinor",
-        "maxHourlyRateMinor",
-        "dateFrom",
-        "dateTo",
-        "sortBy",
-        "maxDistanceKm",
-      ]),
+      filters: {
+        ...this.professionalViewFields(data.filters, [
+          "page",
+          "state",
+          "lga",
+          "minHourlyRateMinor",
+          "maxHourlyRateMinor",
+          "sortBy",
+          "maxDistanceKm",
+        ]),
+        dateFrom: dateInputValue(data.filters?.dateFrom),
+        dateTo: dateInputValue(data.filters?.dateTo),
+      },
       distanceAvailable: data.distanceAvailable === true,
       pagination: this.buildProfessionalPaginationView(data.pagination),
       emptyState: { message: "No available shifts match your filters." },
@@ -6594,6 +6626,20 @@ class ShiftViewService {
         ) ||
         ordered[ordered.length - 1] ||
         null;
+
+    if (selected) {
+      const selectedSource = data.shift.occurrences.find(
+        (occurrence) => this.professionalViewId(occurrence) === selected.id
+      );
+      selected.caseSubmission = ShiftCasePageService.buildOccurrenceSubmissionView({
+        audience: "professional",
+        shiftId: shift.id,
+        occurrence: selectedSource,
+        canManage: selectedSource?.assignedToProfessional === true,
+        currency: shift.currency,
+        currentTime,
+      });
+    }
 
     // An open replacement target is a schedule opportunity, not owned attendance data.
     const selectedOpportunity = selectedId
@@ -6676,6 +6722,75 @@ class ShiftViewService {
       totalPages,
       hasPrevious: page > 1,
       hasNext: page < totalPages,
+    };
+  }
+
+  // Reuse the shared pagination partial and retain only supported scalar filters.
+  static buildAdminPageControls(input, pagination, baseUrl, filterNames = []) {
+    const values = {};
+    const parameters = new URLSearchParams();
+    const definitions = {
+      employerProfileId: { label: "Employer profile ID" },
+      branchId: { label: "Branch ID" },
+      shiftId: { label: "Shift ID" },
+      occurrenceId: { label: "Occurrence ID" },
+      professionalProfileId: { label: "Professional profile ID" },
+      replacementForAssignmentId: { label: "Replaced assignment ID" },
+      referenceCode: { label: "Exact shift reference" },
+      startFrom: { label: "Starts on or after (00:00 UTC)", type: "date" },
+      startTo: { label: "Starts on or before (00:00 UTC)", type: "date" },
+      slotNumber: { label: "Slot number", type: "number" },
+      applicationRound: { label: "Application round", type: "number" },
+      pageSize: { label: "Results per page", options: ["10", "25", "50", "100"] },
+      applicationType: { label: "Application type", options: APPLICATION_TYPES },
+      category: {
+        label: "Attention category",
+        options: ["claims", "disputes", "refund_holds", "overdue_funding", "funding_integrity"],
+      },
+      status: {
+        label: "Status",
+        options: baseUrl.includes("/applications")
+          ? APPLICATION_STATUSES
+          : baseUrl.includes("/cancellations")
+            ? ["pending", "fulfilled", "withdrawn"]
+            : SHIFT_STATUSES,
+      },
+    };
+
+    const fields = filterNames.map((name) => {
+      const definition = definitions[name];
+      const value = typeof input[name] === "string" ? input[name] : "";
+      values[name] = value;
+      if (value) parameters.set(name, value);
+      return {
+        name,
+        ...definition,
+        value,
+        options: definition.options?.map((option) => ({
+          value: option,
+          label: formatStatus(option),
+          selected: value === option,
+        })),
+      };
+    });
+
+    const page = this.buildAdminPaginationView(pagination);
+    const pageUrl = (number) => {
+      const query = new URLSearchParams(parameters);
+      query.set("page", String(number));
+      return `${baseUrl}?${query.toString()}`;
+    };
+
+    return {
+      baseUrl,
+      fields,
+      values,
+      pagination: {
+        resultsText: `${page.totalItems} result${page.totalItems === 1 ? "" : "s"}`,
+        pageText: `Page ${page.page} of ${Math.max(1, page.totalPages)}`,
+        previous: { enabled: page.hasPrevious, url: pageUrl(page.page - 1) },
+        next: { enabled: page.hasNext, url: pageUrl(page.page + 1) },
+      },
     };
   }
 

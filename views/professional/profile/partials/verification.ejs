@@ -190,8 +190,11 @@
 
       <% if (verificationView.licence.current && verificationView.licence.expiryLabel) { %>
       <span class="text-gray-600 fs-7">
-        <% if (verificationView.licence.expiryLabel === "Lifetime") { %> Lifetime validity <% } else
-        { %> Valid until <%= verificationView.licence.expiryLabel %> <% } %>
+        <% if (verificationView.licence.expiryLabel === "Lifetime") { %>
+          Lifetime validity
+        <% } else { %>
+          Valid until <%= verificationView.licence.expiryLabel %>
+        <% } %>
       </span>
       <% } %>
     </div>
@@ -212,10 +215,14 @@
         <div class="fw-bold text-gray-900 fs-7 mb-1">Licence submission awaiting review</div>
 
         <div class="fw-semibold text-gray-600 fs-7">
-          Submitted: <%= verificationView.licence.pendingDateLabel || 'Recently' %>. <% if
-          (verificationView.licence.current) { %> Your existing approved licence remains current
-          until its expiry. <% } else { %> Submission does not authorise you to take on new work. <%
-          } %>
+          Submitted: <%= verificationView.licence.pendingDateLabel || "Recently" %>.
+
+          <% if (verificationView.licence.current) { %>
+            Your existing approved licence remains current.
+            All other work eligibility requirements continue to apply.
+          <% } else { %>
+            Submission does not authorise you to take on new work.
+          <% } %>
         </div>
       </div>
     </div>
@@ -289,12 +296,23 @@
         </div>
       </div>
 
-      <button type="submit" id="professionalLicenceUploadButton" class="btn btn-primary">
+      <button
+        type="submit"
+        id="professionalLicenceUploadButton"
+        class="btn btn-primary"
+        disabled
+      >
         <span id="professionalLicenceUploadButtonLabel">
           <%= verificationView.licence.uploadButtonLabel %>
         </span>
       </button>
     </form>
+
+    <noscript>
+      <div class="alert alert-warning mt-5">
+        Enable JavaScript to submit your practising-licence document.
+      </div>
+    </noscript>
 
     <% } else { %>
 
@@ -357,7 +375,13 @@
         <div class="flex-grow-1 min-w-0">
           <div class="fw-bold text-gray-900 fs-6 mb-2">Protected Identity and Licence Details</div>
 
-          <div class="fw-semibold text-gray-600 fs-7"><%= verificationView.supportMessage %></div>
+          <div class="fw-semibold text-gray-600 fs-7 mb-3">
+            <%= verificationView.ninEvidenceMessage %>
+          </div>
+
+          <div class="fw-semibold text-gray-600 fs-7">
+            <%= verificationView.supportMessage %>
+          </div>
         </div>
       </div>
     </div>

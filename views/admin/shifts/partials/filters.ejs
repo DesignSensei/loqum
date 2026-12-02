@@ -1,0 +1,32 @@
+<!-- views/admin/shifts/partials/filters.ejs -->
+
+<form method="get" action="<%= pageControls.baseUrl %>" class="row g-4 mb-7">
+  <% pageControls.fields.forEach(function(field) { %>
+    <div class="col-md-4 col-xl-3">
+      <label class="form-label" for="shift-filter-<%= field.name %>"><%= field.label %></label>
+      <% if (field.options) { %>
+        <select class="form-select" id="shift-filter-<%= field.name %>" name="<%= field.name %>">
+          <% if (field.name !== 'category') { %>
+            <option value="">All / default</option>
+          <% } %>
+          <% field.options.forEach(function(option) { %>
+            <option value="<%= option.value %>" <%= option.selected ? 'selected' : '' %>><%= option.label %></option>
+          <% }) %>
+        </select>
+      <% } else { %>
+        <input
+          class="form-control"
+          id="shift-filter-<%= field.name %>"
+          name="<%= field.name %>"
+          type="<%= field.type || 'text' %>"
+          value="<%= field.value %>"
+          <%= field.type === 'number' ? 'min=1 step=1' : '' %>
+        />
+      <% } %>
+    </div>
+  <% }) %>
+  <div class="col-12 d-flex gap-3">
+    <button class="btn btn-primary" type="submit">Apply filters</button>
+    <a class="btn btn-light" href="<%= pageControls.baseUrl %>">Clear filters</a>
+  </div>
+</form>

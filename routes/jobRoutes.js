@@ -24,6 +24,8 @@ router.get("/", jobMarketplaceController.getJobs);
  *
  * A public URL therefore points to one exact immutable publication cycle:
  */
+router.get("/:publicationId/apply", jobMarketplaceController.startApplication);
+
 router.get("/:publicationId", jobMarketplaceController.getJob);
 
 module.exports = router;

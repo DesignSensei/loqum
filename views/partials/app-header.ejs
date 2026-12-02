@@ -13,6 +13,7 @@
         class="btn btn-icon btn-color-white btn-active-color-primary-2 w-40px h-40px d-lg-none me-3"
         id="kt_app_sidebar_mobile_toggle"
         title="Show sidebar menu"
+        aria-label="Show sidebar menu"
       >
         <i class="ki-duotone ki-abstract-14 fs-2">
           <span class="path1"></span>
@@ -45,19 +46,18 @@
           </i>
 
           <% if (headerNotificationView.hasUnread) { %>
-          <span
-            class="position-absolute top-0 start-100 translate-middle badge badge-circle badge-danger w-15px h-15px fs-9"
-            data-notification-icon-badge
-          >
-            <span data-notification-unread-count-text>
-              <%= headerNotificationView.unreadCountText %>
+            <span
+              class="position-absolute top-0 start-100 translate-middle badge badge-circle badge-danger w-15px h-15px fs-9"
+              data-notification-icon-badge
+            >
+              <span data-notification-unread-count-text> <%= headerNotificationView.unreadCountText %> </span>
             </span>
-          </span>
           <% } %>
         </button>
 
         <div
           class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-800 menu-state-bg fw-semibold py-4 w-375px"
+          style="max-width: calc(100vw - 2rem)"
           data-kt-menu="true"
         >
           <div class="px-5 pb-3">
@@ -77,15 +77,98 @@
           <div class="separator my-2"></div>
 
           <% if (headerNotificationView.hasItems) { %>
-          <div class="scroll-y mh-400px">
-            <% headerNotificationView.items.forEach(function (notification) { %>
-            <div
-              class="d-flex align-items-start px-5 py-4 bg-hover-light"
-              data-notification-item="<%= notification.id %>"
-            >
-              <div class="symbol symbol-40px me-4">
+            <div class="scroll-y mh-400px">
+              <% headerNotificationView.items.forEach(function (notification) { %>
+                <div
+                  class="d-flex align-items-start px-5 py-4 bg-hover-light"
+                  data-notification-item="<%= notification.id %>"
+                >
+                  <div class="symbol symbol-40px me-4">
+                    <span class="symbol-label bg-light-primary">
+                      <i class="ki-duotone ki-notification-bing fs-2 text-primary">
+                        <span class="path1"></span>
+                        <span class="path2"></span>
+                        <span class="path3"></span>
+                      </i>
+                    </span>
+                  </div>
+
+                  <div class="flex-grow-1">
+                    <div class="d-flex align-items-start justify-content-between gap-3">
+                      <div class="fw-bold text-gray-900 fs-7"><%= notification.title %></div>
+
+                      <% if (notification.isUnread) { %>
+                        <span
+                          class="bullet bullet-dot bg-primary h-8px w-8px mt-2"
+                          data-notification-unread-dot
+                        ></span>
+                      <% } %>
+                    </div>
+
+                    <div class="text-muted fs-8 mt-1"><%= notification.message %></div>
+                    <% if (notification.actionUrl) { %>
+                      <a class="d-inline-block mt-2 fs-7" href="<%= notification.actionUrl %>">View details</a>
+                    <% } %>
+
+                    <div class="d-flex align-items-center justify-content-between mt-3">
+                      <% if (notification.createdAtDisplay) { %>
+                        <div class="text-muted fs-9"><%= notification.createdAtDisplay %></div>
+                      <% } %>
+                      <% if (notification.isUnread) { %>
+                        <form
+                          action="/notifications/<%= notification.id %>/read"
+                          method="POST"
+                          class="m-0"
+                          data-notification-read-form
+                        >
+                          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+                          <button
+                            type="submit"
+                            class="btn btn-link btn-color-primary btn-active-color-primary p-0 fs-8 fw-bold"
+                            data-notification-read-button
+                          >
+                            Mark as read
+                          </button>
+                        </form>
+                      <% } else { %>
+                        <span class="text-muted fs-8">Read</span>
+                      <% } %>
+                    </div>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+
+            <div class="separator my-2"></div>
+
+            <div class="px-5 pt-2">
+              <% if (headerNotificationView.hasUnread) { %>
+                <form
+                  action="/notifications/read-all"
+                  method="POST"
+                  class="m-0"
+                  data-notifications-read-all-form
+                >
+                  <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+                  <button
+                    type="submit"
+                    class="btn btn-light-primary btn-sm w-100"
+                    data-notifications-read-all-button
+                  >
+                    Mark all as read
+                  </button>
+                </form>
+              <% } else { %>
+                <button type="button" class="btn btn-light btn-sm w-100" disabled>All caught up</button>
+              <% } %>
+            </div>
+          <% } else { %>
+            <div class="px-5 py-8 text-center">
+              <div class="symbol symbol-55px mx-auto mb-4">
                 <span class="symbol-label bg-light-primary">
-                  <i class="ki-duotone ki-notification-bing fs-2 text-primary">
+                  <i class="ki-duotone ki-notification-bing fs-2x text-primary">
                     <span class="path1"></span>
                     <span class="path2"></span>
                     <span class="path3"></span>
@@ -93,89 +176,10 @@
                 </span>
               </div>
 
-              <div class="flex-grow-1">
-                <div class="d-flex align-items-start justify-content-between gap-3">
-                  <div class="fw-bold text-gray-900 fs-7"><%= notification.title %></div>
+              <div class="fw-bold text-gray-900 mb-1"><%= headerNotificationView.emptyTitle %></div>
 
-                  <% if (notification.isUnread) { %>
-                  <span
-                    class="bullet bullet-dot bg-primary h-8px w-8px mt-2"
-                    data-notification-unread-dot
-                  ></span>
-                  <% } %>
-                </div>
-
-                <div class="text-muted fs-8 mt-1"><%= notification.message %></div>
-
-                <div class="d-flex align-items-center justify-content-between mt-3">
-                  <% if (notification.createdAtDisplay) { %>
-                  <div class="text-muted fs-9"><%= notification.createdAtDisplay %></div>
-                  <% } %> <% if (notification.isUnread) { %>
-                  <form
-                    action="/notifications/<%= notification.id %>/read"
-                    method="POST"
-                    class="m-0"
-                    data-notification-read-form
-                  >
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-
-                    <button
-                      type="submit"
-                      class="btn btn-link btn-color-primary btn-active-color-primary p-0 fs-8 fw-bold"
-                      data-notification-read-button
-                    >
-                      Mark as read
-                    </button>
-                  </form>
-                  <% } else { %>
-                  <span class="text-muted fs-8">Read</span>
-                  <% } %>
-                </div>
-              </div>
+              <div class="text-muted fs-7"><%= headerNotificationView.emptyMessage %></div>
             </div>
-            <% }); %>
-          </div>
-
-          <div class="separator my-2"></div>
-
-          <div class="px-5 pt-2">
-            <% if (headerNotificationView.hasUnread) { %>
-            <form
-              action="/notifications/read-all"
-              method="POST"
-              class="m-0"
-              data-notifications-read-all-form
-            >
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
-
-              <button
-                type="submit"
-                class="btn btn-light-primary btn-sm w-100"
-                data-notifications-read-all-button
-              >
-                Mark all as read
-              </button>
-            </form>
-            <% } else { %>
-            <button type="button" class="btn btn-light btn-sm w-100" disabled>All caught up</button>
-            <% } %>
-          </div>
-          <% } else { %>
-          <div class="px-5 py-8 text-center">
-            <div class="symbol symbol-55px mx-auto mb-4">
-              <span class="symbol-label bg-light-primary">
-                <i class="ki-duotone ki-notification-bing fs-2x text-primary">
-                  <span class="path1"></span>
-                  <span class="path2"></span>
-                  <span class="path3"></span>
-                </i>
-              </span>
-            </div>
-
-            <div class="fw-bold text-gray-900 mb-1"><%= headerNotificationView.emptyTitle %></div>
-
-            <div class="text-muted fs-7"><%= headerNotificationView.emptyMessage %></div>
-          </div>
           <% } %>
         </div>
       </div>
@@ -263,108 +267,106 @@
 
       <!-- User menu -->
       <% if (currentUser) { %>
-      <div class="app-navbar-item" id="kt_header_user_menu_toggle">
-        <div
-          class="d-flex align-items-center bg-white bg-opacity-10 rounded-pill px-2 py-2 cursor-pointer"
-          data-kt-menu-trigger="{default: 'click', lg: 'hover'}"
-          data-kt-menu-attach="parent"
-          data-kt-menu-placement="bottom-end"
-        >
-          <div class="symbol symbol-35px">
-            <% if (userPhoto) { %>
-            <img src="<%= userPhoto %>" alt="<%= userDisplayName %>" />
-            <% } else { %>
-            <div class="symbol-label bg-light-primary text-primary fw-bold">
-              <%= userInitials || "U" %>
-            </div>
-            <% } %>
-          </div>
-
-          <div class="d-none d-lg-flex flex-column ms-3 me-2">
-            <span class="text-white fw-bold fs-7 lh-1"> <%= userDisplayName || "User" %> </span>
-            <span class="text-white opacity-75 fw-semibold fs-8 mt-1">
-              <%= userEmail || "" %>
-            </span>
-          </div>
-
-          <i class="ki-duotone ki-down fs-5 text-white opacity-75 d-none d-lg-inline-flex"></i>
-        </div>
-
-        <div
-          class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-800 menu-state-bg menu-state-color fw-semibold py-4 fs-6 w-300px"
-          data-kt-menu="true"
-        >
-          <!-- User summary -->
-          <div class="menu-item px-3">
-            <div class="menu-content d-flex align-items-center px-3">
-              <div class="symbol symbol-55px me-5">
-                <% if (userPhoto) { %>
+        <div class="app-navbar-item" id="kt_header_user_menu_toggle">
+          <div
+            class="d-flex align-items-center bg-white bg-opacity-10 rounded-pill px-2 py-2 cursor-pointer"
+            data-kt-menu-trigger="{default: 'click', lg: 'hover'}"
+            data-kt-menu-attach="parent"
+            data-kt-menu-placement="bottom-end"
+          >
+            <div class="symbol symbol-35px">
+              <% if (userPhoto) { %>
                 <img src="<%= userPhoto %>" alt="<%= userDisplayName %>" />
-                <% } else { %>
-                <div class="symbol-label bg-light-primary text-primary fw-bold fs-3">
-                  <%= userInitials || "U" %>
+              <% } else { %>
+                <div class="symbol-label bg-light-primary text-primary fw-bold"><%= userInitials || "U" %></div>
+              <% } %>
+            </div>
+
+            <div class="d-none d-lg-flex flex-column ms-3 me-2">
+              <span class="text-white fw-bold fs-7 lh-1"> <%= userDisplayName || "User" %> </span>
+              <span class="text-white opacity-75 fw-semibold fs-8 mt-1"> <%= userEmail || "" %> </span>
+            </div>
+
+            <i class="ki-duotone ki-down fs-5 text-white opacity-75 d-none d-lg-inline-flex"></i>
+          </div>
+
+          <div
+            class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-800 menu-state-bg menu-state-color fw-semibold py-4 fs-6 w-300px"
+            data-kt-menu="true"
+          >
+            <!-- User summary -->
+            <div class="menu-item px-3">
+              <div class="menu-content d-flex align-items-center px-3">
+                <div class="symbol symbol-55px me-5">
+                  <% if (userPhoto) { %>
+                    <img src="<%= userPhoto %>" alt="<%= userDisplayName %>" />
+                  <% } else { %>
+                    <div class="symbol-label bg-light-primary text-primary fw-bold fs-3">
+                      <%= userInitials || "U" %>
+                    </div>
+                  <% } %>
                 </div>
-                <% } %>
-              </div>
 
-              <div class="d-flex flex-column">
-                <div class="fw-bold fs-5 text-gray-900"><%= userDisplayName || "User" %></div>
+                <div class="d-flex flex-column">
+                  <div class="fw-bold fs-5 text-gray-900"><%= userDisplayName || "User" %></div>
 
-                <div class="fw-semibold text-muted fs-7 text-truncate mw-175px">
-                  <%= userEmail || "" %>
+                  <div class="fw-semibold text-muted fs-7 text-truncate mw-175px"><%= userEmail || "" %></div>
+
+                  <% if (userRoleBadge) { %>
+                    <span class="badge <%= userRoleBadge.className %> fw-bold fs-8 mt-2 align-self-start">
+                      <%= userRoleBadge.label %>
+                    </span>
+                  <% } %>
                 </div>
-
-                <% if (userRoleBadge) { %>
-                <span
-                  class="badge <%= userRoleBadge.className %> fw-bold fs-8 mt-2 align-self-start"
-                >
-                  <%= userRoleBadge.label %>
-                </span>
-                <% } %>
               </div>
             </div>
-          </div>
 
-          <div class="separator my-2"></div>
+            <div class="separator my-2"></div>
 
-          <!-- My Profile -->
-          <% if (userAccountUrl) { %>
-          <div class="menu-item px-5">
-            <a href="<%= userAccountUrl %>" class="menu-link px-5">
-              <span class="menu-icon">
-                <i class="ki-duotone ki-user fs-3 text-gray-600">
-                  <span class="path1"></span>
-                  <span class="path2"></span>
-                </i>
-              </span>
-              <span class="menu-title">Account Settings</span>
-            </a>
-          </div>
+            <% if (currentUser.role === "professional") { %>
+              <div class="menu-item px-5">
+                <a href="/professional/profile" class="menu-link px-5">My Profile</a>
+              </div>
+            <% } %>
 
-          <div class="separator my-2"></div>
-          <% } %>
+            <!-- Account Settings -->
+            <% if (userAccountUrl) { %>
+              <div class="menu-item px-5">
+                <a href="<%= userAccountUrl %>" class="menu-link px-5">
+                  <span class="menu-icon">
+                    <i class="ki-duotone ki-user fs-3 text-gray-600">
+                      <span class="path1"></span>
+                      <span class="path2"></span>
+                    </i>
+                  </span>
+                  <span class="menu-title">Account Settings</span>
+                </a>
+              </div>
 
-          <!-- Sign out -->
-          <div class="menu-item px-5">
-            <form action="/logout" method="POST" class="m-0">
-              <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+              <div class="separator my-2"></div>
+            <% } %>
 
-              <button
-                type="submit"
-                class="menu-link px-5 border-0 bg-transparent w-100 text-start text-danger"
-              >
-                <span class="menu-icon">
-                  <i class="ki-duotone ki-exit-right fs-3 text-danger">
-                    <span class="path1"></span>
-                    <span class="path2"></span>
-                  </i>
-                </span>
-                <span class="menu-title">Sign Out</span>
-              </button>
-            </form>
+            <!-- Sign out -->
+            <div class="menu-item px-5">
+              <form action="/logout" method="POST" class="m-0">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+
+                <button
+                  type="submit"
+                  class="menu-link px-5 border-0 bg-transparent w-100 text-start text-danger"
+                >
+                  <span class="menu-icon">
+                    <i class="ki-duotone ki-exit-right fs-3 text-danger">
+                      <span class="path1"></span>
+                      <span class="path2"></span>
+                    </i>
+                  </span>
+                  <span class="menu-title">Sign Out</span>
+                </button>
+              </form>
+            </div>
           </div>
         </div>
-      </div>
       <% } %>
     </div>
   </div>

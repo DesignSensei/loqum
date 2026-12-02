@@ -1,0 +1,50 @@
+<!-- views/admin/shifts/show.ejs -->
+
+<section class="card mb-7">
+  <div class="card-body">
+    <h1 class="mb-5"><%= shiftDetailsView.shift.roleTitle || shiftDetailsView.pageTitle %></h1>
+    <%- include('partials/navigation') %>
+    <div class="d-flex flex-wrap gap-3 mb-6">
+      <a class="btn btn-primary" href="/admin/shifts/<%= shiftDetailsView.shift.id %>/applications">Applications</a
+      ><a class="btn btn-light" href="/admin/shifts/cancellations?shiftId=<%= shiftDetailsView.shift.id %>"
+        >Cancellation history for shift</a
+      ><a class="btn btn-light" href="/admin/shifts/attention?shiftId=<%= shiftDetailsView.shift.id %>"
+        >Attention for shift</a
+      >
+    </div>
+    <dl class="row gy-3">
+      <dt class="col-md-3">Reference</dt>
+      <dd class="col-md-9"><%= shiftDetailsView.shift.referenceCode || shiftDetailsView.shift.id %></dd>
+      <dt class="col-md-3">Status</dt>
+      <dd class="col-md-9"><%- include('partials/status', {status:shiftDetailsView.shift.status}) %> <%- include('partials/status', {status:shiftDetailsView.shift.paymentStatus}) %></dd>
+      <dt class="col-md-3">Schedule</dt>
+      <dd class="col-md-9"><%= shiftDetailsView.shift.start.display %> – <%= shiftDetailsView.shift.end.display %> (<%= shiftDetailsView.shift.start.timeZone || 'UTC' %>)</dd>
+      <dt class="col-md-3">Schedule coverage</dt>
+      <dd class="col-md-9"><%= shiftDetailsView.shift.requiredProfessionals ?? 'Not recorded' %> professional slots · <%= shiftDetailsView.shift.totalOccurrenceCount ?? shiftDetailsView.shift.occurrenceCount ?? 'Not recorded' %> occurrences</dd>
+      <dt class="col-md-3">Employer / branch</dt>
+      <dd class="col-md-9 text-break"><%= shiftDetailsView.shift.employerProfileId || 'Not available' %> / <%= shiftDetailsView.shift.branchId || 'Not available' %></dd>
+      <dt class="col-md-3">Estimated professional pay</dt>
+      <dd class="col-md-9"><%= shiftDetailsView.shift.estimatedProfessionalPay.display %></dd>
+      <dt class="col-md-3">Estimated employer charge</dt>
+      <dd class="col-md-9"><%= shiftDetailsView.shift.estimatedEmployerCharge.display %></dd>
+      <dt class="col-md-3">Funded / refunded</dt>
+      <dd class="col-md-9"><%= shiftDetailsView.shift.fundedAmount.display %> / <%= shiftDetailsView.shift.refundedAmount.display %></dd>
+      <% if (shiftDetailsView.shift.cancellationAudit) { %>
+        <dt class="col-md-3">Cancellation</dt>
+        <dd class="col-md-9">
+          <%= shiftDetailsView.shift.cancellationAudit.label %>
+          <p><%= shiftDetailsView.shift.cancellationAudit.reason || 'No reason recorded' %></p>
+          <% if (shiftDetailsView.shift.cancellationAudit.requestReference) { %><a href="/admin/shifts/cancellations/<%= shiftDetailsView.shift.cancellationAudit.requestReference %>"
+              >View cancellation record</a
+            ><% } %>
+        </dd>
+      <% } %>
+    </dl>
+    <h2 class="mt-7 mb-5">Occurrences</h2>
+    <%- include('partials/filters', {pageControls}) %> <%- include('partials/occurrences-table', {items:shiftDetailsView.occurrences}) %> <%- include('../../partials/job-pagination', {pagination:pageControls.pagination}) %>
+  </div>
+</section>
+<% if (shiftDetailsView.shift.employerProfileId && shiftDetailsView.shift.status?.value !== 'cancelled') { %>
+  <%- include('partials/cancellation-form', {shiftDetailsView, csrfToken}) %>
+  <script defer src="/js/admin/shift-cancellation.js"></script>
+<% } %>

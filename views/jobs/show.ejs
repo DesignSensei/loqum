@@ -1,0 +1,201 @@
+<!-- views/jobs/show.ejs -->
+
+<a class="btn btn-light mb-6" href="<%= jobView.marketplaceUrl %>">Back to jobs</a>
+
+<% if (jobView.job) { %>
+  <article class="card mb-6">
+    <div class="card-body">
+      <p class="text-muted"><%= jobView.job.businessName || 'Healthcare employer' %></p>
+      <h1><%= jobView.job.roleTitle %></h1>
+      <p class="fs-5"><%= jobView.job.locationLabel %></p>
+      <p><%= jobView.job.employmentTypeLabel %> · <%= jobView.job.workplaceTypeLabel %> · <%= jobView.job.professionalTypeLabel %></p>
+      <p class="fw-bold"><%= jobView.job.compensationDisplay %></p>
+      <p>Apply by <%= jobView.job.deadline.display %></p>
+      <p class="fs-5"><%= jobView.job.listingSnapshot.summary %></p>
+      <div style="white-space: pre-line; overflow-wrap: anywhere"><%= jobView.job.listingSnapshot.description %></div>
+
+      <% jobView.job.sections.forEach(function(section) { %>
+
+        <% if (section.items.length) { %>
+          <h2 class="fs-4 mt-7"><%= section.title %></h2>
+          <ul>
+            <% section.items.forEach(function(item) { %>
+              <li><%= item %></li>
+            <% }); %>
+          </ul>
+        <% } %>
+
+      <% }); %>
+
+      <% if (jobView.job.hasApplied) { %>
+        <div class="alert alert-success mt-6">
+          You have already applied for this job.
+          <a href="/professional/job-applications">View your applications</a>
+          .
+        </div>
+      <% } else if (!jobView.job.acceptingApplications) { %>
+        <div class="alert alert-warning mt-6">Applications are closed for this vacancy.</div>
+      <% } %>
+
+      <% if (isProfessionalMarketplace) { %>
+        <form
+          class="mt-6"
+          data-job-action
+          method="post"
+          action="<%= jobView.job.saveUrl %>"
+          data-method="<%= jobView.job.isSaved ? 'DELETE' : 'POST' %>"
+        >
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <button class="btn btn-light-primary" type="submit">
+            <span class="indicator-label"><%= jobView.job.isSaved ? 'Remove saved job' : 'Save job' %></span>
+            <span class="indicator-progress">
+              Please wait…
+              <span class="spinner-border spinner-border-sm align-middle ms-2"></span>
+            </span>
+          </button>
+          <p data-feedback role="status" aria-live="polite" class="mt-3"></p>
+        </form>
+      <% } else if (jobView.job.canApply) { %>
+        <a class="btn btn-primary mt-6" href="<%= jobView.startApplicationUrl %>">Apply now</a>
+        <p class="text-muted mt-3">
+          Sign in or create a professional account to apply. We will keep this vacancy selected while
+          you complete onboarding.
+        </p>
+      <% } %>
+    </div>
+  </article>
+
+  <% if (isProfessionalMarketplace && jobView.job.canApply) { %>
+    <section id="apply" class="card">
+      <div class="card-body">
+        <h2>Apply for this role</h2>
+        <p>
+          <%= jobView.eligibilityMessage %>
+          <a href="/professional/profile?tab=verification">Review verification</a>
+          .
+        </p>
+        <form
+          data-job-action
+          data-application-form
+          method="post"
+          enctype="multipart/form-data"
+          action="<%= jobView.job.applyUrl %>"
+        >
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <div class="mb-5">
+            <label class="form-label" for="resume-id">Use a saved CV</label>
+            <select class="form-select" id="resume-id" name="resumeId">
+              <option value="">Upload a new CV below</option>
+              <% resumeOptions.forEach(function(resume) { %>
+                <option value="<%= resume.id %>" <%= resume.isDefault ? 'selected' : '' %>><%= resume.label %><%= resume.isDefault ? ' (default)' : '' %></option>
+              <% }); %>
+            </select>
+            <a class="d-inline-block mt-3" href="/professional/resumes">Manage and preview saved CVs</a>
+          </div>
+          <div class="mb-5">
+            <label class="form-label" for="resume-upload">Or upload a new CV</label>
+            <input
+              class="form-control"
+              type="file"
+              name="resume"
+              id="resume-upload"
+              accept=".pdf,.doc,.docx"
+            />
+            <div class="form-text">
+              A CV is required. PDF, DOC or DOCX, maximum 5 MB. Choose either a saved CV or a new file.
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label" for="resume-label">Label for saved upload</label>
+            <input
+              class="form-control"
+              id="resume-label"
+              name="resumeLabel"
+              maxlength="120"
+              value="CV"
+            />
+          </div>
+          <label class="d-block mb-3">
+            <input type="checkbox" name="saveResumeToProfile" value="true" />
+            Save uploaded CV to my profile
+          </label>
+          <label class="d-block mb-5">
+            <input type="checkbox" name="saveResumeAsDefault" value="true" />
+            Make uploaded CV my default
+          </label>
+          <div class="mb-6">
+            <label class="form-label" for="cover-note">Cover note (optional)</label>
+            <textarea
+              class="form-control"
+              rows="5"
+              id="cover-note"
+              name="coverNote"
+              maxlength="1000"
+            ></textarea>
+          </div>
+
+          <% jobView.job.listingSnapshot.screeningQuestions.forEach(function(question) { %>
+            <div class="mb-6" data-question="<%= question.questionId %>" data-question-type="<%= question.type %>">
+              <label class="form-label" for="question-<%= question.questionId %>"> <%= question.prompt %><%= question.isResponseRequired ? ' (required)' : ' (optional)' %> </label>
+
+              <% if (question.type === 'yes_no') { %>
+                <select class="form-select" id="question-<%= question.questionId %>" <%= question.isResponseRequired ? 'required' : '' %>>
+                  <option value="">Choose an answer</option>
+                  <option value="true">Yes</option>
+                  <option value="false">No</option>
+                </select>
+
+              <% } else if (question.type === 'single_select' || question.type === 'multi_select') { %>
+                <select class="form-select" id="question-<%= question.questionId %>" <%= question.type === 'multi_select' ? 'multiple' : '' %> <%= question.isResponseRequired ? 'required' : '' %>>
+                  <% if (question.type === 'single_select') { %>
+                    <option value="">Choose an answer</option>
+                  <% } %>
+
+                  <% question.options.forEach(function(option) { %>
+                    <option value="<%= option %>"><%= option %></option>
+                  <% }); %>
+                </select>
+                <% if (question.type === 'multi_select') { %>
+                  <p class="form-text">
+                    Select all that apply. On a keyboard, hold Ctrl or Command to select multiple options.
+                  </p>
+                <% } %>
+
+              <% } else if (question.type === 'number') { %>
+                <input
+                  class="form-control"
+                  id="question-<%= question.questionId %>"
+                  type="number"
+                  step="any"
+                  <%= question.isResponseRequired ? 'required' : '' %>
+                />
+
+              <% } else { %>
+                <textarea
+                  class="form-control"
+                  id="question-<%= question.questionId %>"
+                  maxlength="2000"
+                  <%= question.isResponseRequired ? 'required' : '' %>
+                ></textarea>
+              <% } %>
+            </div>
+          <% }); %>
+
+          <button class="btn btn-primary" type="submit">
+            <span class="indicator-label">Submit application</span>
+            <span class="indicator-progress">
+              Please wait…
+              <span class="spinner-border spinner-border-sm align-middle ms-2"></span>
+            </span>
+          </button>
+          <p data-feedback role="status" aria-live="polite" tabindex="-1" class="mt-4"></p>
+        </form>
+      </div>
+    </section>
+  <% } %>
+
+<% } %>
+
+<% if (isProfessionalMarketplace) { %>
+  <script src="/js/professional/jobs.js" defer></script>
+<% } %>

@@ -1,0 +1,203 @@
+<!-- views/admin/jobs/show.ejs -->
+
+<!-- ───────────────────── PAGE NAVIGATION ───────────────────── -->
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-6">
+  <a
+    href="<%= jobView.actions.jobsUrl %>"
+    class="btn btn-light"
+  >
+    All Jobs
+  </a>
+
+  <% if (jobView.actions.applicationsUrl) { %>
+    <a
+      href="<%= jobView.actions.applicationsUrl %>"
+      class="btn btn-light-primary"
+    >
+      Review Applications
+    </a>
+  <% } %>
+</div>
+
+<% if (jobView.readOnlyNotice.visible) { %>
+  <div class="alert alert-info mb-6">
+    <%= jobView.readOnlyNotice.message %>
+  </div>
+<% } %>
+
+<% if (jobView.job) { %>
+
+  <!-- ───────────────────── JOB OVERVIEW ───────────────────── -->
+
+  <div class="card card-flush mb-6 mb-xl-8">
+    <div class="card-header">
+      <div class="card-title">
+        <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+          Job Overview
+        </h3>
+      </div>
+    </div>
+
+    <div class="card-body pt-3">
+      <h2 class="fw-bold text-gray-900 fs-3 mb-3">
+        <%= jobView.job.roleTitle %>
+      </h2>
+
+      <div class="fw-semibold text-gray-600 mb-5">
+        <%= jobView.job.employer?.businessName || "Employer unavailable" %>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 mb-6">
+        <span class="badge <%= jobView.job.recruitmentStatusBadgeClass %>">
+          <%= jobView.job.recruitmentStatusLabel %>
+        </span>
+
+        <span class="badge <%= jobView.job.publicationStatusBadgeClass %>">
+          <%= jobView.job.publicationStatusLabel %>
+        </span>
+      </div>
+
+      <div class="separator separator-dashed my-6"></div>
+
+      <div class="row g-5">
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-2">Location</div>
+          <div class="fw-bold text-gray-800">
+            <%= jobView.job.locationLabel || "Not specified" %>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-2">Employment Type</div>
+          <div class="fw-bold text-gray-800">
+            <%= jobView.job.employmentTypeLabel %>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-2">Workplace Type</div>
+          <div class="fw-bold text-gray-800">
+            <%= jobView.job.workplaceTypeLabel %>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-2">Vacancies</div>
+          <div class="fw-bold text-gray-800">
+            <%= jobView.job.vacancyCount ?? "Not specified" %>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <div class="text-gray-500 fs-7 mb-2">
+            Application Deadline
+          </div>
+
+          <div class="fw-bold text-gray-800">
+            <%= jobView.job.applicationDeadlineDisplay || "Not available" %>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────────── PUBLICATION HISTORY ───────────────────── -->
+
+  <div class="card card-flush mb-6 mb-xl-8">
+    <div class="card-header">
+      <div class="card-title">
+        <h3 class="fw-bold text-gray-900 fs-5 mb-0">
+          Publication History
+        </h3>
+      </div>
+    </div>
+
+    <div class="card-body pt-3">
+      <% if (jobView.hasPublicationHistory) { %>
+        <div class="d-flex flex-column gap-5">
+          <% jobView.publications.forEach(function (publication) { %>
+            <article class="border border-gray-300 rounded p-5">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
+                <h4 class="fw-bold text-gray-900 fs-5 mb-0">
+                  Publication Cycle <%= publication.cycleNumber %>
+                </h4>
+
+                <span class="badge <%= publication.statusBadgeClass %>">
+                  <%= publication.statusLabel %>
+                </span>
+              </div>
+
+              <div class="row g-5 mb-5">
+                <div class="col-12 col-md-6">
+                  <div class="text-gray-500 fs-7 mb-1">Applications</div>
+                  <div class="fw-bold text-gray-800">
+                    <%= publication.applicationCount %>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                  <div class="text-gray-500 fs-7 mb-1">Created</div>
+                  <div class="fw-semibold text-gray-800">
+                    <%= publication.createdAtDisplay %>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                  <div class="text-gray-500 fs-7 mb-1">Ended</div>
+                  <div class="fw-semibold text-gray-800">
+                    <%= publication.endedAtDisplay || "Not recorded" %>
+                  </div>
+                </div>
+
+                <div class="col-12 col-md-6">
+                  <div class="text-gray-500 fs-7 mb-1">Initial Deadline</div>
+                  <div class="fw-semibold text-gray-800">
+                    <%= publication.initialApplicationDeadlineDisplay %>
+                  </div>
+                </div>
+              </div>
+
+              <% if (publication.deadlineHistory.length) { %>
+                <div class="separator separator-dashed my-5"></div>
+
+                <h5 class="fw-bold text-gray-800 fs-6 mb-4">
+                  Deadline Changes
+                </h5>
+
+                <% publication.deadlineHistory.forEach(function (entry) { %>
+                  <div class="bg-light rounded p-4 mb-3">
+                    <div class="text-gray-500 fs-7 mb-2">
+                      <%= entry.changedAtDisplay %>
+                    </div>
+
+                    <div class="fw-semibold text-gray-800 mb-2">
+                      <%= entry.fromDeadlineDisplay %>
+                      to
+                      <%= entry.toDeadlineDisplay %>
+                    </div>
+
+                    <% if (entry.reason) { %>
+                      <div class="text-gray-600 text-break">
+                        <%= entry.reason %>
+                      </div>
+                    <% } %>
+                  </div>
+                <% }); %>
+              <% } %>
+            </article>
+          <% }); %>
+        </div>
+      <% } else { %>
+        <div class="text-center text-gray-600 py-8">
+          No publication cycles have been recorded.
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+<% } else { %>
+  <div class="alert alert-warning">
+    This job is unavailable.
+  </div>
+<% } %>

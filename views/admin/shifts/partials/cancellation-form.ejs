@@ -1,0 +1,202 @@
+<!-- views/admin/shifts/partials/cancellation-form.ejs -->
+
+<section class="card" id="admin-shift-cancellation">
+  <div class="card-body">
+    <h2>Cancel on the employer's behalf</h2>
+    <p class="text-muted">
+      Record the authorised employer's written instruction, review the current consequences, then
+      confirm the cancellation.
+    </p>
+    <form
+      id="adminShiftCancellationForm"
+      action="/admin/employers/<%= shiftDetailsView.shift.employerProfileId %>/shifts/<%= shiftDetailsView.shift.id %>/cancel"
+      method="post"
+      data-preview-url="/admin/employers/<%= shiftDetailsView.shift.employerProfileId %>/shifts/<%= shiftDetailsView.shift.id %>/cancellation-preview"
+    >
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <fieldset data-cancellation-fields class="row g-5 mb-5">
+        <div class="col-md-6">
+          <label class="form-label" for="cancel-occurrence">Work to cancel</label
+          ><select class="form-select" name="occurrenceId" id="cancel-occurrence">
+            <option value="">Entire remaining engagement</option>
+            <% shiftDetailsView.occurrences.forEach(function(occurrence) { %>
+              <option value="<%= occurrence.id %>">Slot <%= occurrence.slotNumber ?? '–' %> · <%= occurrence.start.display %> · <%= occurrence.referenceCode || occurrence.id %></option>
+            <% }) %>
+          </select>
+          <div class="form-text">
+            Individual occurrences shown are from the current page. Eligibility is checked when
+            previewing.
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="cancel-requester">Employer requester user ID</label
+          ><input
+            class="form-control"
+            id="cancel-requester"
+            name="requestedBy"
+            required
+            pattern="[a-fA-F0-9]{24}"
+            maxlength="24"
+          />
+          <div class="form-text">
+            Use the authorised owner's or staff member's user ID. Their current authority is checked
+            before execution.
+          </div>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="cancel-requested-at"
+            >Request received at (your local time)</label
+          ><input
+            class="form-control"
+            id="cancel-requested-at"
+            name="requestedAt"
+            type="datetime-local"
+            required
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="cancel-confirmed-at"
+            >Written instruction confirmed at (your local time)</label
+          ><input
+            class="form-control"
+            id="cancel-confirmed-at"
+            name="confirmedAt"
+            type="datetime-local"
+            required
+          />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="cancel-reason-code">Cancellation reason</label
+          ><select
+            class="form-select"
+            id="cancel-reason-code"
+            name="cancellationReasonCode"
+            required
+          >
+            <option value="">Select reason</option>
+            <% shiftDetailsView.cancellationReasonOptions.forEach(function(option) { %>
+              <option value="<%= option.value %>"><%= option.label %></option>
+            <% }) %>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="cancel-evidence-type"
+            >Written instruction evidence type</label
+          ><select class="form-select" id="cancel-evidence-type" name="evidenceType" required>
+            <option value="message">Message</option>
+            <option value="document">Document</option>
+            <option value="screenshot">Screenshot</option>
+            <option value="image">Image</option>
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="cancel-reason">Employer's explanation</label
+          ><textarea
+            class="form-control"
+            id="cancel-reason"
+            name="cancellationReason"
+            minlength="10"
+            maxlength="500"
+            rows="3"
+            required
+          ></textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="cancel-evidence-reference"
+            >Written instruction reference</label
+          ><input
+            class="form-control"
+            id="cancel-evidence-reference"
+            name="evidenceReference"
+            maxlength="1000"
+            required
+          />
+          <div class="form-text">
+            Reference the existing support message or stored document containing the employer's
+            written instruction.
+          </div>
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="cancel-evidence-description"
+            >Evidence description (optional)</label
+          ><input
+            class="form-control"
+            id="cancel-evidence-description"
+            name="evidenceDescription"
+            maxlength="500"
+          />
+        </div>
+        <div class="col-12">
+          <label class="form-label" for="cancel-review-notes"
+            >Evidence and authority review notes</label
+          ><textarea
+            class="form-control"
+            id="cancel-review-notes"
+            name="evidenceReviewNotes"
+            minlength="10"
+            maxlength="2000"
+            rows="3"
+            required
+          ></textarea>
+        </div>
+        <div class="col-12">
+          <label class="form-check"
+            ><input
+              class="form-check-input"
+              type="checkbox"
+              name="evidenceReviewed"
+              required
+            /><span class="form-check-label"
+              >I reviewed the employer's authority and written instruction to cancel under the
+              cancellation policy.</span
+            ></label
+          >
+        </div>
+      </fieldset>
+      <div id="adminShiftCancellationFeedback" class="alert alert-danger" role="alert" hidden></div>
+      <div id="adminShiftCancellationPreview" class="alert alert-warning" aria-live="polite" hidden>
+        <h3>Cancellation consequences</h3>
+        <p data-cancellation-message></p>
+        <dl class="row">
+          <dt class="col-md-6">Affected occurrences</dt>
+          <dd class="col-md-6" data-cancellation-count></dd>
+          <dt class="col-md-6">Professional compensation</dt>
+          <dd class="col-md-6" data-cancellation-pay></dd>
+          <dt class="col-md-6">Retained platform fee</dt>
+          <dd class="col-md-6" data-cancellation-fee></dd>
+          <dt class="col-md-6">Employer refund</dt>
+          <dd class="col-md-6" data-cancellation-refund></dd>
+        </dl>
+        <p>The service recalculates these amounts when you confirm.</p>
+      </div>
+      <p id="adminShiftCancellationReference" class="text-muted text-break" hidden></p>
+      <div class="d-flex gap-3 flex-wrap">
+        <button
+          class="btn btn-light-primary"
+          id="adminShiftCancellationPreviewButton"
+          type="button"
+        >
+          <span class="indicator-label">Review cancellation</span
+          ><span class="indicator-progress"
+            >Loading… <span class="spinner-border spinner-border-sm ms-2"></span
+          ></span></button
+        ><button
+          class="btn btn-danger"
+          id="adminShiftCancellationConfirmButton"
+          type="submit"
+          disabled
+        >
+          <span class="indicator-label">Confirm cancellation</span
+          ><span class="indicator-progress"
+            >Saving… <span class="spinner-border spinner-border-sm ms-2"></span
+          ></span>
+        </button>
+      </div>
+      <noscript
+        ><p class="alert alert-info mt-5">
+          Enable JavaScript to preview and confirm a cancellation.
+        </p></noscript
+      >
+    </form>
+  </div>
+</section>

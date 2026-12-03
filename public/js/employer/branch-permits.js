@@ -2,6 +2,11 @@
 
 var EmployerBranchPermits = (function () {
   var permitPage = null;
+  var permitModal = null;
+  var permitModalElement = null;
+  var permitModalTitle = null;
+  var permitTriggerButton = null;
+  var permitSubmissionCompleted = false;
   var permitForm = null;
   var permitSubmitButton = null;
   var permitRequirementInput = null;
@@ -41,6 +46,14 @@ var EmployerBranchPermits = (function () {
 
   function setPermitSubmissionPending(isPending) {
     permitSubmissionPending = isPending;
+
+    if (permitModalElement) {
+      permitModalElement
+        .querySelectorAll('[data-bs-dismiss="modal"]')
+        .forEach(function (button) {
+          button.disabled = isPending;
+        });
+    }
 
     if (!permitSubmitButton) return;
 
@@ -121,34 +134,108 @@ var EmployerBranchPermits = (function () {
   /* ---------- Select permit requirement ---------- */
 
   function handlePermitRequirementSelection() {
-    if (!permitPage || !permitForm) return;
+    if (!permitPage || !permitForm || !permitModal) return;
 
     document.querySelectorAll(".js-select-permit-requirement").forEach(function (button) {
       button.addEventListener("click", function () {
-        if (permitSubmissionPending) return;
+        if (
+          permitSubmissionPending ||
+          permitSubmissionCompleted ||
+          readinessRefreshPending
+        ) return;
 
-        var requirementKey = String(button.getAttribute("data-requirement-key") || "").trim();
+        var requirementKey = String(
+          button.getAttribute("data-requirement-key") || ""
+        ).trim();
 
-        var requirementLabel = String(button.getAttribute("data-requirement-label") || "").trim();
+        var requirementLabel = String(
+          button.getAttribute("data-requirement-label") || ""
+        ).trim();
 
-        if (!permitRequirementInput || !permitRequirementLabel) return;
+        var actionLabel = String(
+          button.getAttribute("data-action-label") || "Submit Permit"
+        ).trim();
+
+        if (
+          !requirementKey ||
+          !permitRequirementInput ||
+          !permitRequirementLabel
+        ) return;
+
+        permitForm.reset();
 
         permitRequirementInput.value = requirementKey;
-        permitRequirementLabel.value = requirementLabel;
+        permitRequirementLabel.textContent = requirementLabel;
+
+        if (permitModalTitle) {
+          permitModalTitle.textContent = actionLabel;
+        }
+
+        permitTriggerButton = button;
 
         clearSubmissionMessage();
         setPermitSubmissionPending(false);
 
-        var submissionCard = document.querySelector("#branchPermitSubmissionCard");
-
-        if (submissionCard) {
-          submissionCard.scrollIntoView({
-            behavior: "smooth",
-            block: "start",
-          });
-        }
+        permitModal.show();
       });
     });
+  }
+
+  /* ---------- Initialise submission modal ---------- */
+
+  function initialisePermitModal() {
+    permitModalElement = document.querySelector(
+      "#branchPermitSubmissionModal"
+    );
+
+    permitModalTitle = document.querySelector(
+      "#branchPermitModalTitle"
+    );
+
+    if (!permitModalElement || !permitForm) return;
+
+    permitModal = new bootstrap.Modal(permitModalElement);
+
+    permitModalElement.addEventListener(
+      "hide.bs.modal",
+      function (event) {
+        if (permitSubmissionPending && !permitSubmissionCompleted) {
+          event.preventDefault();
+        }
+      }
+    );
+
+    permitModalElement.addEventListener(
+      "hidden.bs.modal",
+      function () {
+        if (permitSubmissionCompleted) return;
+
+        permitForm.reset();
+
+        if (permitRequirementInput) {
+          permitRequirementInput.value = "";
+        }
+
+        if (permitRequirementLabel) {
+          permitRequirementLabel.textContent = "";
+        }
+
+        clearSubmissionMessage();
+        setPermitSubmissionPending(false);
+
+        if (permitTriggerButton) {
+          permitTriggerButton.focus();
+          permitTriggerButton = null;
+        }
+      }
+    );
+
+    permitModalElement.addEventListener(
+      "shown.bs.modal",
+      function () {
+        permitForm.elements.permitNumber?.focus();
+      }
+    );
   }
 
   /* ---------- Submit facility permit ---------- */
@@ -159,7 +246,11 @@ var EmployerBranchPermits = (function () {
     permitForm.addEventListener("submit", function (event) {
       event.preventDefault();
 
-      if (permitSubmissionPending || permitSubmitButton.disabled) return;
+      if (
+        permitSubmissionPending ||
+        permitSubmissionCompleted ||
+        permitSubmitButton.disabled
+      ) return;
 
       clearSubmissionMessage();
 
@@ -204,42 +295,65 @@ var EmployerBranchPermits = (function () {
             throw new Error(response.data?.message || "Unable to submit the facility permit.");
           }
 
-          return Swal.fire({
-            text:
-              response.data.message ||
-              "Facility permit submitted successfully for administrative review.",
+          permitSubmissionCompleted = true;
 
-            icon: "success",
-            buttonsStyling: false,
-            confirmButtonText: "Ok, got it!",
+          return new Promise(function (resolve) {
+            function showSuccess() {
+              resolve(
+                Swal.fire({
+                  text:
+                    response.data.message ||
+                    "Facility permit submitted successfully for administrative review.",
+                  icon: "success",
+                  buttonsStyling: false,
+                  confirmButtonText: "Ok, got it!",
+                  customClass: {
+                    confirmButton: "btn btn-primary",
+                  },
+                }).then(function () {
+                  window.location.reload();
+                })
+              );
+            }
 
-            customClass: {
-              confirmButton: "btn btn-primary",
-            },
-          }).then(function () {
-            window.location.reload();
+            if (
+              permitModal &&
+              permitModalElement?.classList.contains("show")
+            ) {
+              permitModalElement.addEventListener(
+                "hidden.bs.modal",
+                showSuccess,
+                { once: true }
+              );
+
+              permitModal.hide();
+            } else {
+              showSuccess();
+            }
           });
         })
-        .catch(function (error) {
+
+  .catch(function (error) {
           var errorMessage =
             error.response?.data?.message ||
             error.message ||
             "Unable to submit the facility permit. Please try again.";
 
+          if (permitSubmissionCompleted) {
+            window.location.reload();
+            return;
+          }
+
           showSubmissionMessage(errorMessage, true);
 
-          Swal.fire({
-            text: errorMessage,
-            icon: "error",
-            buttonsStyling: false,
-            confirmButtonText: "Ok, got it!",
+          if (permitSubmissionMessage) {
+            permitSubmissionMessage.scrollIntoView({
+              behavior: "smooth",
+              block: "nearest",
+            });
+          }
 
-            customClass: {
-              confirmButton: "btn btn-primary",
-            },
-          });
-
-          setPermitSubmissionPending(false);
+  setPermitSubmissionPending(false);
         });
     });
   }
@@ -331,6 +445,7 @@ var EmployerBranchPermits = (function () {
 
     refreshReadinessButton = document.querySelector("#refreshBranchPermitReadiness");
 
+    initialisePermitModal();
     handlePermitRequirementSelection();
     handlePermitSubmission();
     handleReadinessRefresh();

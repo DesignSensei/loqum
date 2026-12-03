@@ -403,19 +403,9 @@ class CACVerificationService {
   }
 
   static assertProviderSupportsRegistration(provider, registration) {
-    /*
-     * Ninja currently supports the RC lookup flow.
-     *
-     * Do not assume BN support for Ninja until its
-     * provider contract has been confirmed.
-     *
-     * Dojah supports RC and BN in its configured
-     * CAC Basic lookup adapter.
-     */
-
     if (provider === "ninja" && registration.prefix === "BN") {
       throw this.createError({
-        message: "Automatic BN lookup is not confirmed for Ninja.",
+        message: "Automatic verification is currently unavailable for Business Name registrations.",
         code: "CAC_PROVIDER_UNSUPPORTED_REGISTRATION_TYPE",
         statusCode: 422,
       });

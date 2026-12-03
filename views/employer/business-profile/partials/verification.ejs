@@ -1,189 +1,204 @@
 <!-- views/employer/business-profile/partials/verification.ejs -->
 
-<div class="card mb-8">
-  <div class="card-header">
-    <div class="card-title">
-      <h3 class="fw-bold m-0">Verification</h3>
-    </div>
-  </div>
-
-  <div class="card-body">
-    <h4 class="fw-bold text-gray-900 mb-2">Business and Facility Verification</h4>
-
-    <p class="text-muted fw-semibold mb-4">
-      CAC confirms your registered business identity. Facility permits are assessed independently
-      for each branch and its current premises.
-    </p>
-
-    <% if (verificationView.supportMessage) { %>
-    <div class="notice d-flex bg-light-primary border border-primary border-dashed rounded p-5">
-      <i class="ki-duotone ki-information-5 fs-2 text-primary me-4"></i>
-      <span class="fw-semibold text-gray-700"> <%= verificationView.supportMessage %> </span>
-    </div>
-    <% } %>
-  </div>
-</div>
-
-<h4 class="fw-bold text-gray-900 mb-4">CAC Registration</h4>
+<!-- ───────────────────── CAC VERIFICATION ───────────────────── -->
 
 <div class="card card-flush mb-8">
-  <div class="card-body">
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-5">
-      <div>
-        <h5 class="fw-bold text-gray-900 mb-1"><%= verificationView.cac.title %></h5>
-        <div class="text-muted fw-semibold"><%= verificationView.cac.description %></div>
-      </div>
+  <div class="card-header">
+    <h3 class="card-title fw-bold">CAC Verification</h3>
 
+    <div class="card-toolbar">
       <span class="badge <%= verificationView.cac.badgeClass %>">
         <%= verificationView.cac.statusLabel %>
       </span>
     </div>
+  </div>
 
-    <div class="bg-light rounded p-5 mb-5">
+  <div class="card-body">
+    <div class="bg-light rounded p-5">
       <% verificationView.cac.details.forEach(function (detail) { %>
+
       <div class="d-flex flex-column flex-sm-row justify-content-between gap-2 mb-3">
-        <span class="text-muted fw-semibold"> <%= detail.label %> </span>
-        <span class="fw-bold text-gray-900 text-break"> <%= detail.value %> </span>
+        <span class="text-muted"> <%= detail.label %> </span>
+
+        <span class="fw-semibold text-gray-900 text-break"> <%= detail.value %> </span>
       </div>
-      <% }); %> <% if (verificationView.cac.identifierLocked) { %>
+
+      <% }); %> <% if (verificationView.cac.dateValue) { %>
+
+      <div class="d-flex flex-column flex-sm-row justify-content-between gap-2 mb-3">
+        <span class="text-muted"> <%= verificationView.cac.dateLabel %> </span>
+
+        <span class="fw-semibold text-gray-900"> <%= verificationView.cac.dateValue %> </span>
+      </div>
+
+      <% } %> <% if (verificationView.cac.identifierLocked) { %>
+
       <div class="separator separator-dashed my-4"></div>
-      <div class="text-muted fw-semibold">
-        <i class="ki-duotone ki-lock me-2"></i>
-        <%= verificationView.cac.identityNotice %>
+
+      <div class="d-flex align-items-start gap-2 text-muted fs-7">
+        <i class="ki-duotone ki-lock fs-4">
+          <span class="path1"></span>
+          <span class="path2"></span>
+        </i>
+
+        <span> <%= verificationView.cac.identityNotice %> </span>
       </div>
+
       <% } %>
     </div>
 
-    <% if (verificationView.cac.dateValue) { %>
-    <div class="d-flex justify-content-between gap-3 mb-4">
-      <span class="text-muted"> <%= verificationView.cac.dateLabel %> </span>
-      <span class="fw-semibold"> <%= verificationView.cac.dateValue %> </span>
-    </div>
-    <% } %> <% if (verificationView.cac.note) { %>
-    <div class="notice bg-light rounded p-4 text-gray-700 fw-semibold">
-      <%= verificationView.cac.note %>
-    </div>
+    <% if (verificationView.cac.note) { %>
+
+    <div class="text-muted fs-7 mt-4"><%= verificationView.cac.note %></div>
+
     <% } %>
   </div>
 </div>
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-5">
-  <div>
-    <h4 class="fw-bold text-gray-900 mb-2">Branch Facility Permits</h4>
+<!-- ───────────────────── BRANCH FACILITY PERMITS ───────────────────── -->
 
-    <div class="text-muted fw-semibold">
-      Each branch must meet its own regulatory requirements before new shifts or permanent Jobs can
-      be published from that branch.
-    </div>
-  </div>
-
-  <% if (verificationView.canViewBranches) { %>
-  <a href="/employer/business-profile?tab=branches" class="btn btn-light-primary">
-    View Branches
-  </a>
-  <% } %>
-</div>
-
-<% if (verificationView.hasBranches) { %>
-<div class="row g-6 g-xl-8">
-  <% verificationView.branches.forEach(function (branch) { %>
-  <div class="col-md-6">
-    <div class="card card-flush h-100">
-      <div class="card-body d-flex flex-column">
-        <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
-          <div>
-            <h5 class="fw-bold text-gray-900 mb-1"><%= branch.title %></h5>
-            <div class="text-muted fw-semibold"><%= branch.description %></div>
-          </div>
-
-          <span class="badge <%= branch.badgeClass %>"> <%= branch.statusLabel %> </span>
-        </div>
-
-        <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-          <span class="text-muted fw-semibold"> Branch status: </span>
-
-          <span class="badge <%= branch.branchStatusBadgeClass %>">
-            <%= branch.branchStatusLabel %>
-          </span>
-        </div>
-
-        <div class="d-flex flex-wrap align-items-center gap-3 mb-5">
-          <span class="text-muted fw-semibold"> Facility permit readiness: </span>
-
-          <span class="badge <%= branch.regulatoryReadinessBadgeClass %>">
-            <%= branch.regulatoryReadinessLabel %>
-          </span>
-        </div>
-
-        <% if (branch.hasDetails) { %>
-        <div class="bg-light rounded p-5 mb-5">
-          <h6 class="fw-bold text-gray-900 mb-3">Applicable Permit Requirements</h6>
-
-          <% branch.details.forEach(function (detail) { %>
-          <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
-            <span class="text-muted fw-semibold"> <%= detail.label %> </span>
-
-            <span class="fw-bold text-gray-900"> <%= detail.value %> </span>
-          </div>
-          <% }); %>
-        </div>
-        <% } %> <% if (branch.showRequirementsUnavailable) { %>
-        <div class="bg-light rounded p-5 mb-5 text-muted fw-semibold">
-          No applicable facility permit requirements are available for display.
-        </div>
-        <% } %> <% if (branch.note) { %>
-        <div class="notice bg-light rounded p-4 fw-semibold text-gray-700 mt-auto">
-          <%= branch.note %>
-        </div>
-        <% } %> <% if (branch.operationalNotice) { %>
-        <p class="text-muted fw-semibold mt-4 mb-0"><%= branch.operationalNotice %></p>
-        <% } %> <% if (branch.showManagePermitsAction) { %>
-        <a href="<%= branch.managePermitsUrl %>" class="btn btn-light-primary mt-5">
-          Manage Permits
-        </a>
-        <% } %>
-      </div>
-    </div>
-  </div>
-  <% }); %>
-</div>
-
-<% } else { %>
 <div class="card card-flush">
-  <div class="card-body py-10 text-center">
-    <h4 class="fw-bold text-gray-900 mb-3">No Branch Permit Information Available</h4>
-
-    <div class="text-muted fw-semibold">
-      <% if (verificationView.canViewBranches) { %> Permit information will appear here for branches
-      available to your account. <% } else { %> Your account does not have permission to view branch
-      permit details. <% } %>
-    </div>
+  <div class="card-header">
+    <h3 class="card-title fw-bold">Branch Facility Permits</h3>
   </div>
-</div>
-<% } %>
 
-<div class="card mt-8">
-  <div
-    class="card-body d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-5"
-  >
-    <div class="flex-grow-1">
-      <h4 class="fw-bold text-gray-900 mb-2">Business Details</h4>
+  <div class="card-body">
+    <% if (verificationView.hasBranches) { %>
 
-      <% if (verificationView.canManageBusinessDetails) { %>
-      <div class="text-muted fw-semibold">
-        Update permitted business contact details from the Business Details tab. Registered identity
-        fields remain protected.
+    <p class="text-muted fs-7 mb-6">
+      Each branch must meet its applicable permit requirements before publishing shifts or permanent
+      jobs.
+    </p>
+
+    <% if (verificationView.branches.every(branch => branch.policyUnavailable === true)) { %>
+
+    <div
+      class="notice bg-light-warning border border-warning border-dashed rounded p-4 mb-6"
+      role="alert"
+    >
+      <div class="text-gray-700 fs-7">
+        Permit requirements are currently unavailable. Contact Loqum Support if this continues.
       </div>
-      <% } else { %>
-      <div class="text-muted fw-semibold">
-        View business details. Only authorized owners and administrators may edit them.
-      </div>
-      <% } %>
     </div>
 
-    <a href="/employer/business-profile?tab=business-details" class="btn btn-light-primary">
-      <% if (verificationView.canManageBusinessDetails) { %> Manage Business Details <% } else { %>
-      View Business Details <% } %>
-    </a>
+    <% } %>
+
+    <div class="table-responsive">
+      <table class="table table-row-dashed align-middle gy-5 mb-0">
+        <thead>
+          <tr class="fw-bold text-muted fs-7 text-uppercase">
+            <th class="min-w-150px">Branch</th>
+            <th class="min-w-100px">Status</th>
+            <th class="min-w-120px">Permit Readiness</th>
+            <th class="min-w-120px text-end">Actions</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          <% verificationView.branches.forEach(function (branch) { %>
+
+          <tr>
+            <td>
+              <div class="fw-bold text-gray-900">
+                <%= branch.title.replace(/ — Facility Permits$/, "") %>
+              </div>
+
+              <% if ( branch.hasDetails || branch.showRequirementsUnavailable || (
+              !branch.policyUnavailable && (branch.note || branch.operationalNotice) ) ) { %>
+
+              <details class="mt-2">
+                <summary class="text-primary fs-7">Permit details</summary>
+
+                <% if (branch.hasDetails) { %>
+
+                <div class="mt-3">
+                  <% branch.details.forEach(function (detail) { %>
+
+                  <div class="d-flex flex-wrap justify-content-between gap-3 mb-2 fs-7">
+                    <span class="text-muted"> <%= detail.label %> </span>
+
+                    <span class="fw-semibold text-gray-800"> <%= detail.value %> </span>
+                  </div>
+
+                  <% }); %>
+                </div>
+
+                <% } %> <% if (branch.showRequirementsUnavailable) { %>
+
+                <div class="text-muted fs-7 mt-2">
+                  No applicable permit requirements are available.
+                </div>
+
+                <% } %> <% if (branch.note && !branch.policyUnavailable) { %>
+
+                <div class="text-muted fs-7 mt-3"><%= branch.note %></div>
+
+                <% } %> <% if (branch.operationalNotice && !branch.policyUnavailable) { %>
+
+                <div class="text-muted fs-7 mt-2"><%= branch.operationalNotice %></div>
+
+                <% } %>
+              </details>
+
+              <% } %>
+            </td>
+
+            <td>
+              <span class="badge <%= branch.branchStatusBadgeClass %>">
+                <%= branch.branchStatusLabel %>
+              </span>
+            </td>
+
+            <td>
+              <span class="badge <%= branch.regulatoryReadinessBadgeClass %>">
+                <%= branch.regulatoryReadinessLabel %>
+              </span>
+            </td>
+
+            <td class="text-end">
+              <% if (branch.showManagePermitsAction) { %>
+
+              <a
+                href="<%= branch.managePermitsUrl %>"
+                class="btn btn-sm btn-light-primary text-nowrap"
+              >
+                Manage Permits
+              </a>
+
+              <% } else { %>
+
+              <span class="text-muted fs-7">Read only</span>
+
+              <% } %>
+            </td>
+          </tr>
+
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+
+    <% } else { %>
+
+    <div class="text-center py-10">
+      <div class="symbol symbol-75px mb-5">
+        <span class="symbol-label bg-light-primary">
+          <i class="ki-duotone ki-shield-tick fs-3x text-primary">
+            <span class="path1"></span>
+            <span class="path2"></span>
+          </i>
+        </span>
+      </div>
+
+      <h4 class="fw-bold text-gray-900 mb-3">No Branch Permit Information</h4>
+
+      <div class="text-muted fs-7">
+        <% if (verificationView.canViewBranches) { %> Permit information will appear here for your
+        branches. <% } else { %> Your account does not have permission to view branch permit
+        details. <% } %>
+      </div>
+    </div>
+
+    <% } %>
   </div>
 </div>

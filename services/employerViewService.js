@@ -415,6 +415,7 @@ function getEmployerFacingVerificationNote(status) {
     pending:
       "CAC verification has not been completed. Contact Loqum Support if you have already finished onboarding.",
     verified: "Your CAC registration has been verified.",
+    sandbox: "Sandbox CAC registration confirmed. Local testing only.",
     needs_review:
       "Your CAC registration requires further review. Contact Loqum Support for assistance.",
     rejected: "Your CAC registration could not be verified. Contact Loqum Support for assistance.",
@@ -424,12 +425,15 @@ function getEmployerFacingVerificationNote(status) {
 }
 
 function buildVerificationView(employerProfile, branchItems = []) {
-  const cacVerificationStatus = employerProfile.cacVerificationStatus || "pending";
+  const cacVerificationStatus =
+    employerProfile.cacDisplayStatus || employerProfile.cacVerificationStatus || "pending";
 
   const trustedRegisteredName =
     cacVerificationStatus === "verified"
       ? employerProfile.cacNameOnRecord || "Not available"
-      : "Not yet verified";
+      : cacVerificationStatus === "sandbox"
+        ? employerProfile.businessName || "Not available"
+        : "Not yet verified";
 
   const cacItem = {
     key: "cac",
@@ -648,7 +652,7 @@ class EmployerViewService {
       employerContext?.isPrimaryEmployer === true &&
       ["active", "closing"].includes(employerProfile.accountStatus);
 
-    const showClosure = showOverview && showClosureLink;
+    const showClosure = activeTab === "closure" && showClosureLink;
     const showBusinessDetails = activeTab === "business-details";
     const showVerification = activeTab === "verification";
 
@@ -721,6 +725,7 @@ class EmployerViewService {
     const employerKycStatus = getEmployerKycStatus({
       ...employerProfile,
       cacVerificationStatus: access.cacVerificationStatus,
+      cacDisplayStatus: access.cacDisplayStatus,
       accountStatus: access.businessAccountStatus,
     });
 
@@ -911,13 +916,13 @@ class EmployerViewService {
       canManageWallet,
       canPostShifts,
 
-      postShiftLockedMessage: !employerKycStatus.cacVerified
-        ? "CAC registration must be verified before posting shifts."
-        : !employerKycStatus.accountActive
-          ? "Your business account must be active before posting shifts."
+      postShiftLockedMessage: !employerKycStatus.accountActive
+        ? "Your business account must be active."
+        : !employerKycStatus.isEligible
+          ? "Complete business verification to post shifts."
           : !preliminaryCanPostShifts
-            ? "Shift posting is currently unavailable for this account or team role."
-            : "At least one active branch with all required current facility permits is needed to post shifts.",
+            ? "Your account cannot currently post shifts."
+            : "At least one eligible branch is required.",
     };
   }
 
@@ -1054,6 +1059,8 @@ class EmployerViewService {
           cacLastCheckedAt: employerProfile.cacLastCheckedAt,
           accountStatus: access.businessAccountStatus,
           cacVerificationStatus: access.cacVerificationStatus,
+          cacDisplayStatus: access.cacDisplayStatus,
+          businessName: employerProfile.businessName,
         },
         branchVerificationItems
       ),
@@ -1117,7 +1124,8 @@ class EmployerViewService {
 
     const accountStatus = access.businessAccountStatus || "not_started";
 
-    const cacVerificationStatus = access.cacVerificationStatus || "pending";
+    const cacVerificationStatus =
+      access.cacDisplayStatus || access.cacVerificationStatus || "pending";
 
     const businessProfileSummary = {
       businessName: employerProfile.businessName || "Business Profile",

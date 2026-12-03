@@ -1,4 +1,5 @@
 // services/shiftFundingService.js
+const SandboxEligibility = require("./sandboxEligibilityService");
 
 const mongoose = require("mongoose");
 
@@ -321,7 +322,7 @@ class ShiftFundingService {
     // Serialize publication eligibility with concurrent business restrictions.
     const businessFilter = {
       _id: businessId,
-      cacVerificationStatus: "verified",
+      ...(await SandboxEligibility.cacFilter(businessId, session)),
       accountStatus: "active",
     };
     const business = session

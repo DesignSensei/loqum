@@ -441,6 +441,12 @@ router.post(
 
 router.get("/billing", canViewWallet, employerBillingController.getBilling);
 
+router.get(
+  "/billing/subscriptions",
+  canViewWallet,
+  employerBillingController.getSubscriptions
+);
+
 // ───────────────────── BILLING PLANS AND SUBSCRIPTION ─────────────────────
 
 router.get(

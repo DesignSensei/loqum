@@ -1,4 +1,5 @@
 // services/employerQueryService.js
+const SandboxEligibility = require("./sandboxEligibilityService");
 
 const mongoose = require("mongoose");
 const Shift = require("../models/Shift");
@@ -177,11 +178,14 @@ async function resolveEmployerDataAccess({ employerProfile, actorUserId, employe
 
   const canManageWallet = Boolean(isBusinessWide && employerContext.canManageWallet === true);
 
+  const cacDisplayStatus = await SandboxEligibility.getCACStatus(business);
+  const cacEligible = ["verified", "sandbox"].includes(cacDisplayStatus);
+
   const canPostShifts = Boolean(
     (isBusinessWide || isBranchManager) &&
     employerContext.canPostShifts === true &&
     business.accountStatus === "active" &&
-    business.cacVerificationStatus === "verified"
+    cacEligible
   );
 
   return {
@@ -189,6 +193,8 @@ async function resolveEmployerDataAccess({ employerProfile, actorUserId, employe
     businessId: business._id,
     businessAccountStatus: business.accountStatus,
     cacVerificationStatus: business.cacVerificationStatus,
+    cacDisplayStatus,
+    cacEligible,
 
     isPrimaryEmployer,
     isBusinessAdmin,

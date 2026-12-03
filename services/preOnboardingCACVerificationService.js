@@ -1,3 +1,5 @@
+const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
+
 // services/preOnboardingCACVerificationService.js
 
 const mongoose = require("mongoose");
@@ -346,7 +348,10 @@ class PreOnboardingCACVerificationService {
       record.status === "matched" && validResult && this.hasCompleteRegistryEvidence(record);
 
     const verified = production && matched;
-    const eligibleForOnboarding = verified;
+    const sandboxEligible =
+      matched && isSandboxOnboardingAllowed(record.providerEnvironment);
+
+    const eligibleForOnboarding = verified || sandboxEligible;
     let message;
     if (!validResult && COMPLETED_STATUSES.has(record.status)) {
       message = "CAC verification has expired. Please verify again.";
@@ -356,7 +361,9 @@ class PreOnboardingCACVerificationService {
           message = matched
             ? production
               ? "CAC registration confirmed. Please review the registered business name."
-              : "Sandbox CAC registration confirmed. Production verification is required."
+              : sandboxEligible
+                ? "Sandbox CAC confirmed. You can continue test onboarding."
+                : "Sandbox CAC registration confirmed. Production verification is required."
             : "CAC registry evidence requires additional review.";
           break;
         case "needs_review":
@@ -1434,7 +1441,10 @@ class PreOnboardingCACVerificationService {
 
     // ───────── PRODUCTION REQUIRED ─────────
 
-    if (evidence.providerEnvironment !== "production") {
+    if (
+      evidence.providerEnvironment !== "production" &&
+      !isSandboxOnboardingAllowed(evidence.providerEnvironment)
+    ) {
       throw this.createError({
         message: "Production CAC verification is required to continue.",
         code: "CAC_ONBOARDING_PRODUCTION_REQUIRED",
@@ -1543,7 +1553,7 @@ class PreOnboardingCACVerificationService {
         },
         lookupStartedAt: evidence.lookupStartedAt,
         provider: evidence.provider,
-        providerEnvironment: "production",
+        providerEnvironment: evidence.providerEnvironment,
         registrationNumber: evidence.registrationNumber,
         responseRegistrationNumber: evidence.registrationNumber,
         requestReference: evidence.requestReference,

@@ -864,7 +864,34 @@ class NinjaVerificationService {
 
     const entityName = this.normalizeRegistryName(data.name, 150);
 
-    const entityType = this.normalizeRegistryName(data.company_type, 150)?.toUpperCase();
+    let entityType = this.normalizeRegistryName(data.company_type, 150)?.toUpperCase();
+
+    const companyTypeMissing =
+      data.company_type == null ||
+      (typeof data.company_type === "string" &&
+        ["", "-", "—", "–"].includes(data.company_type.trim()));
+
+    const hasRegisteredCompanySuffix =
+      typeof entityName === "string" &&
+      /\s(?:LIMITED|LTD\.?|PLC\.?|UNLIMITED|ULTD\.?)$/i.test(entityName);
+
+    const hasRegisteredDirector =
+      Array.isArray(data.directors) &&
+      data.directors.some(
+        (director) =>
+          typeof director?.role === "string" &&
+          director.role.trim().toUpperCase() === "DIRECTOR"
+      );
+
+    // Derive only the general company category from registry evidence.
+    // Never invent a detailed company classification.
+    if (companyTypeMissing) {
+      entityType =
+        rawRegistrationNumber.startsWith("RC") ||
+        (hasRegisteredCompanySuffix && hasRegisteredDirector)
+          ? "COMPANY"
+          : null;
+    }
 
     const entityStatus = this.normalizeRegistryName(data.status, 100)?.toUpperCase();
 

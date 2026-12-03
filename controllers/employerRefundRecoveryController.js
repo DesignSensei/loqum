@@ -19,8 +19,7 @@ function sendRefundError(res, error) {
     logger.error("Refund recovery request failed", {
       name: error?.name || "Error",
       code:
-        typeof error?.code === "string" &&
-        /^[A-Z0-9_]{2,100}$/.test(error.code)
+        typeof error?.code === "string" && /^[A-Z0-9_]{2,100}$/.test(error.code)
           ? error.code
           : "REFUND_RECOVERY_ERROR",
       statusCode,
@@ -48,7 +47,7 @@ exports.getRecoveryPage = async (req, res, next) => {
       recovery,
       breadcrumbs: [
         {
-          label: recovery.isAdmin ? "Admin" : "Billing",
+          label: recovery.isAdmin ? "Admin" : "Billing & Wallet",
           url: recovery.isAdmin ? "/admin/dashboard" : "/employer/billing",
         },
         { label: "Refund recovery", url: null },

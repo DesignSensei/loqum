@@ -1,4 +1,5 @@
 // services/shifts/shiftQueryService.js
+const SandboxEligibility = require("../sandboxEligibilityService");
 
 const mongoose = require("mongoose");
 
@@ -795,10 +796,10 @@ class ShiftQueryService {
     return profile;
   }
 
-  static businessCanPostShifts(profile) {
+  static businessCanPostShifts(profile, cacEligible = profile?.cacVerificationStatus === "verified") {
     return Boolean(
       profile?._id &&
-      profile.cacVerificationStatus === "verified" &&
+      cacEligible === true &&
       profile.accountStatus === "active"
     );
   }
@@ -1193,7 +1194,9 @@ class ShiftQueryService {
 
     /* ─────────────────────────────── POST SHIFT FORM DATA ─────────────────────────────── */
 
-    const businessCanPostShifts = ShiftQueryService.businessCanPostShifts(profile);
+    const businessCanPostShifts = ShiftQueryService.businessCanPostShifts(
+      profile, await SandboxEligibility.hasEligibleCAC(profile)
+    );
 
     const hasPostingAuthority = Boolean(canPostShifts && businessCanPostShifts);
 

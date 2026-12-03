@@ -1,4 +1,5 @@
 // services/jobPublicationService.js
+const SandboxEligibility = require("./sandboxEligibilityService");
 
 const Job = require("../models/Job");
 const Branch = require("../models/Branch");
@@ -572,7 +573,7 @@ class JobPublicationService {
         statusCode: 404,
       });
     }
-    this.assertEmployerEligibleToPublish(business);
+    this.assertEmployerEligibleToPublish(business, await SandboxEligibility.hasEligibleCAC(business, session));
     if (!JobService.hasAdminEmployerContext(adminEmployerContext)) {
       const user = await User.findOne({
         _id: actor,
@@ -638,8 +639,8 @@ class JobPublicationService {
     return readiness;
   }
 
-  static assertEmployerEligibleToPublish(employerProfile) {
-    if (employerProfile?.cacVerificationStatus !== "verified") {
+  static assertEmployerEligibleToPublish(employerProfile, cacEligible = employerProfile?.cacVerificationStatus === "verified") {
+    if (!cacEligible) {
       throw this.createError({
         message: "CAC verification is required before publishing Jobs.",
         code: "EMPLOYER_CAC_REQUIRED_FOR_JOB_PUBLICATION",
@@ -1112,7 +1113,7 @@ class JobPublicationService {
 
       const employerProfile = await this.getEmployerProfileForPublication(job.business, session);
 
-      this.assertEmployerEligibleToPublish(employerProfile);
+      this.assertEmployerEligibleToPublish(employerProfile, await SandboxEligibility.hasEligibleCAC(employerProfile, session));
 
       let latestPublication = await this.getLatestPublication(job._id, session);
 

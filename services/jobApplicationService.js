@@ -1,4 +1,5 @@
 // services/jobApplicationService.js
+const SandboxEligibility = require("./sandboxEligibilityService");
 
 const Job = require("../models/Job");
 const JobPublication = require("../models/JobPublication");
@@ -848,14 +849,14 @@ class JobApplicationService {
       });
     }
     const business = await EmployerProfile.findOneAndUpdate(
-      { _id: job.business, accountStatus: "active", cacVerificationStatus: "verified" },
+      { _id: job.business, accountStatus: "active", ...(await SandboxEligibility.cacFilter(job.business, session)) },
       { $inc: { __v: 1 } },
       { session, new: true, timestamps: false }
     );
     if (
       !business ||
       business.accountStatus !== "active" ||
-      business.cacVerificationStatus !== "verified"
+      !(await SandboxEligibility.hasEligibleCAC(business, session))
     ) {
       throw this.createError({
         message: "The employer is not eligible for new marketplace activity.",

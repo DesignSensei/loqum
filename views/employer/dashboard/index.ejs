@@ -1,5 +1,6 @@
 <!-- views/employer/dashboard/index.ejs -->
 
+<% if (!employerKycStatus.isEligible) { %>
 <div class="row mb-4">
   <div class="col-12">
     <div
@@ -19,12 +20,13 @@
     </div>
   </div>
 </div>
+<% } %>
 
 <div class="row gx-3 gx-xl-4 mb-5">
   <div class="col-md-6 col-lg-3 mb-4">
     <div class="card card-flush h-100">
-      <div class="card-body p-5">
-        <div class="d-flex align-items-center mb-3">
+      <div class="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center flex-grow-1 min-w-0">
           <i class="ki-duotone ki-shop fs-2x text-success me-3">
             <span class="path1"></span>
             <span class="path2"></span>
@@ -34,11 +36,10 @@
 
           <div>
             <div class="fw-bold text-gray-900 fs-6">Business Profile</div>
-            <div class="text-gray-500 fs-7"><%= dashboardView.businessProfileStatusLabel %></div>
           </div>
         </div>
 
-        <span class="badge <%= dashboardView.businessProfileBadgeClass %>">
+        <span class="badge flex-shrink-0 ms-auto <%= dashboardView.businessProfileBadgeClass %>">
           <%= dashboardView.businessProfileBadgeLabel %>
         </span>
       </div>
@@ -47,8 +48,8 @@
 
   <div class="col-md-6 col-lg-3 mb-4">
     <div class="card card-flush h-100">
-      <div class="card-body p-5">
-        <div class="d-flex align-items-center mb-3">
+      <div class="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center flex-grow-1 min-w-0">
           <i class="ki-duotone ki-wallet fs-2x text-success me-3">
             <span class="path1"></span>
             <span class="path2"></span>
@@ -58,11 +59,10 @@
 
           <div>
             <div class="fw-bold text-gray-900 fs-6">Wallet</div>
-            <div class="text-gray-500 fs-7"><%= dashboardView.walletStatusLabel %></div>
           </div>
         </div>
 
-        <span class="badge <%= dashboardView.walletBadgeClass %>">
+        <span class="badge flex-shrink-0 ms-auto <%= dashboardView.walletBadgeClass %>">
           <%= dashboardView.walletBadgeLabel %>
         </span>
       </div>
@@ -71,8 +71,8 @@
 
   <div class="col-md-6 col-lg-3 mb-4">
     <div class="card card-flush h-100">
-      <div class="card-body p-5">
-        <div class="d-flex align-items-center mb-3">
+      <div class="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center flex-grow-1 min-w-0">
           <i class="ki-duotone ki-bank fs-2x text-warning me-3">
             <span class="path1"></span>
             <span class="path2"></span>
@@ -80,11 +80,10 @@
 
           <div>
             <div class="fw-bold text-gray-900 fs-6">Funding Account</div>
-            <div class="text-gray-500 fs-7"><%= dashboardView.fundingAccountStatusLabel %></div>
           </div>
         </div>
 
-        <span class="badge <%= dashboardView.fundingBadgeClass %>">
+        <span class="badge flex-shrink-0 ms-auto <%= dashboardView.fundingBadgeClass %>">
           <%= dashboardView.fundingBadgeLabel %>
         </span>
       </div>
@@ -93,8 +92,8 @@
 
   <div class="col-md-6 col-lg-3 mb-4">
     <div class="card card-flush h-100">
-      <div class="card-body p-5">
-        <div class="d-flex align-items-center mb-3">
+      <div class="card-body p-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center flex-grow-1 min-w-0">
           <i class="ki-duotone ki-shield-tick fs-2x text-info me-3">
             <span class="path1"></span>
             <span class="path2"></span>
@@ -102,11 +101,10 @@
 
           <div>
             <div class="fw-bold text-gray-900 fs-6">CAC Verification</div>
-            <div class="text-gray-500 fs-7"><%= dashboardView.cacStatusLabel %></div>
           </div>
         </div>
 
-        <span class="badge <%= dashboardView.cacBadgeClass %>">
+        <span class="badge flex-shrink-0 ms-auto <%= dashboardView.cacBadgeClass %>">
           <%= dashboardView.cacStatusLabel %>
         </span>
       </div>
@@ -335,7 +333,6 @@
       <div class="card-header pt-5">
         <h3 class="card-title align-items-start flex-column">
           <span class="card-label fw-bold text-gray-900">Quick Actions</span>
-          <span class="text-gray-500 mt-1 fw-semibold fs-6">Common tasks at a glance</span>
         </h3>
       </div>
 
@@ -354,7 +351,6 @@
 
             <div>
               <div class="fw-bold text-gray-900 fs-6">Post a Shift</div>
-              <div class="text-gray-500 fs-7">Find a professional fast</div>
             </div>
           </a>
           <% } else { %>
@@ -387,7 +383,6 @@
 
             <div>
               <div class="fw-bold text-gray-900 fs-6">Manage Shifts</div>
-              <div class="text-gray-500 fs-7">View and manage all shifts</div>
             </div>
           </a>
 
@@ -405,7 +400,6 @@
 
             <div>
               <div class="fw-bold text-gray-900 fs-6">Business Profile</div>
-              <div class="text-gray-500 fs-7">Manage business details</div>
             </div>
           </a>
 
@@ -422,7 +416,6 @@
 
             <div>
               <div class="fw-bold text-gray-900 fs-6">Wallet</div>
-              <div class="text-gray-500 fs-7">Fund wallet and view transactions</div>
             </div>
           </a>
         </div>

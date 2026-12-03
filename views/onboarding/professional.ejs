@@ -25,7 +25,7 @@
   <h1 class="text-gray-900 fw-bolder mb-3">Professional Profile</h1>
 
   <div class="text-gray-500 fw-semibold fs-6">
-    Complete your professional profile and confirm your NIN details to begin verification.
+    Set up your professional profile.
   </div>
 </div>
 
@@ -66,7 +66,7 @@
           <span class="d-flex flex-column text-start">
             <span class="fw-bold fs-6"> Pharmacist </span>
 
-            <span class="fs-7 text-muted"> Licensed pharmacist (PCN) </span>
+            <span class="fs-7 text-muted"> PCN-licensed pharmacist </span>
           </span>
         </label>
       </div>
@@ -253,7 +253,7 @@
           <i
             class="ki-outline ki-information-2 fs-6"
             data-bs-toggle="tooltip"
-            data-bs-original-title="Your PCN licence will be reviewed manually and its name checked against your NIN registry name."
+            data-bs-original-title="Your licence name must match your NIN records."
           ></i>
         </span>
       </label>
@@ -508,14 +508,6 @@
   <div class="fv-row mb-8" id="ninVerificationSection">
     <label for="ninInput" class="form-label required">
       National Identification Number (NIN)
-
-      <span class="text-muted fs-7">
-        <i
-          class="ki-outline ki-information-2 fs-6"
-          data-bs-toggle="tooltip"
-          data-bs-original-title="Your NIN details will be checked against the identity registry using Loqum's configured verification provider."
-        ></i>
-      </span>
     </label>
 
     <!-- ───────── NIN ENTRY AND VERIFY ACTION ───────── -->
@@ -560,8 +552,7 @@
     <!-- ───────── NIN PRIVACY INFORMATION ───────── -->
 
     <div class="form-text mt-2" id="ninPrivacyNote">
-      Your NIN will be used only for the identity registry lookup. Loqum records limited
-      verification evidence rather than storing your full NIN.
+      Your full NIN is not stored.
     </div>
 
     <!-- ───────── EXPLICIT LOOKUP CONSENT ───────── -->
@@ -570,8 +561,7 @@
       <input class="form-check-input" type="checkbox" id="ninConsent" value="true" />
 
       <label class="form-check-label text-gray-700 fs-7" for="ninConsent">
-        I consent to Loqum checking my NIN against the identity registry through its configured
-        verification provider for professional onboarding.
+        I consent to Loqum verifying my NIN through its identity verification provider.
       </label>
     </div>
 
@@ -599,13 +589,6 @@
       aria-atomic="true"
     >
       <span id="ninVerificationMessage"></span>
-    </div>
-
-    <!-- ───────── IDENTITY-VERIFICATION NOTICE ───────── -->
-
-    <div class="text-muted fs-7 mt-3">
-      Matching your NIN details does not complete identity verification. Additional identity checks,
-      professional credential verification and approval may still be required.
     </div>
   </div>
 
@@ -748,14 +731,14 @@
   -->
 
   <div class="fv-row mb-8">
-    <label class="form-label required"> Location Address </label>
+    <label class="form-label required"> Address </label>
 
     <input
       type="text"
       id="addressInput"
       name="address"
       class="form-control bg-transparent"
-      placeholder="Location Address"
+      placeholder="Search for your address"
       autocomplete="off"
     />
 
@@ -775,21 +758,13 @@
   <div class="fv-row mb-10">
     <label class="form-label">
       Professional Bio
-
-      <span class="text-muted fs-7">
-        <i
-          class="ki-outline ki-information-2 fs-6"
-          data-bs-toggle="tooltip"
-          data-bs-original-title="Briefly describe your clinical experience or specialties."
-        ></i>
-      </span>
     </label>
 
     <textarea
       name="bio"
       class="form-control bg-transparent"
       rows="4"
-      placeholder="Briefly describe your clinical experience or specialties..."
+      placeholder="Tell us about your professional experience."
     ></textarea>
 
     <div
@@ -815,7 +790,7 @@
 
   <div class="d-grid mb-10 mt-10">
     <button type="submit" id="kt_onboarding_professional_submit" class="btn btn-primary" disabled>
-      <span class="indicator-label"> Complete My Profile </span>
+      <span class="indicator-label"> Complete Profile </span>
 
       <span class="indicator-progress">
         Processing...

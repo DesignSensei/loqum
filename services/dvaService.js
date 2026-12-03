@@ -1,6 +1,8 @@
 // services/dvaService.js
 
 const DVA = require("../models/DVA");
+const KYCVerification = require("../models/KYCVerification");
+const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
 const EmployerProfile = require("../models/EmployerProfile");
 const User = require("../models/User");
 const Wallet = require("../models/Wallet");
@@ -12,8 +14,8 @@ const { createServiceError } = require("./helpers/serviceErrorHelper");
 
 const logger = require("../utils/logger");
 
-const DVA_USER_RETRY_WAIT_HOURS = 24;
-const DVA_USER_RETRY_WAIT_MS = DVA_USER_RETRY_WAIT_HOURS * 60 * 60 * 1000;
+const DVA_USER_RETRY_WAIT_MINUTES = 15;
+const DVA_USER_RETRY_WAIT_MS = DVA_USER_RETRY_WAIT_MINUTES * 60 * 1000;
 
 class DVAService {
   /* ---------- Shared normalization and errors ---------- */
@@ -330,10 +332,7 @@ class DVAService {
     return {
       provider: "paystack",
       employer: { $ne: employerProfileId },
-      $or: [
-        { "metadata.assignmentEmail": email },
-        { "metadata.requestedWith.email": email },
-      ],
+      $or: [{ "metadata.assignmentEmail": email }, { "metadata.requestedWith.email": email }],
     };
   }
 
@@ -345,10 +344,8 @@ class DVAService {
       metadata &&
       DVAService.cleanNumber(customer.id) &&
       DVAService.cleanString(customer.customer_code) &&
-      DVAService.cleanString(customer.email)?.toLowerCase() ===
-        dva.metadata?.assignmentEmail &&
-      DVAService.cleanString(customer.domain)?.toLowerCase() ===
-        dva.metadata?.assignmentMode &&
+      DVAService.cleanString(customer.email)?.toLowerCase() === dva.metadata?.assignmentEmail &&
+      DVAService.cleanString(customer.domain)?.toLowerCase() === dva.metadata?.assignmentMode &&
       String(metadata.userId) === String(dva.ownerUser) &&
       String(metadata.employerProfileId) === String(dva.employer) &&
       String(metadata.walletId) === String(dva.wallet) &&
@@ -360,15 +357,8 @@ class DVAService {
     );
   }
 
-  static async assertHistoricalIdentityRetired(
-    email,
-    employerProfileId,
-    session = null
-  ) {
-    const scope = DVAService.historicalIdentityScope(
-      email,
-      employerProfileId
-    );
+  static async assertHistoricalIdentityRetired(email, employerProfileId, session = null) {
+    const scope = DVAService.historicalIdentityScope(email, employerProfileId);
 
     const unsafe = await DVA.exists({
       $and: [
@@ -381,10 +371,7 @@ class DVAService {
             { deactivatedAt: null },
             {
               retirementResolution: {
-                $nin: [
-                  "provider_unassigned",
-                  "assignment_never_created",
-                ],
+                $nin: ["provider_unassigned", "assignment_never_created"],
               },
             },
           ],
@@ -399,9 +386,7 @@ class DVAService {
       );
     }
 
-    return Boolean(
-      await DVA.exists(scope).session(session)
-    );
+    return Boolean(await DVA.exists(scope).session(session));
   }
 
   static async verifyFreshCustomerIdentity(dva) {
@@ -424,9 +409,7 @@ class DVAService {
       // is accepted. A generic 404, timeout, authorization failure
       // or provider outage is not proof of customer absence.
 
-      const message = String(
-        error.providerResponse?.message || ""
-      ).trim();
+      const message = String(error.providerResponse?.message || "").trim();
 
       if (
         error.providerStatusCode === 404 &&
@@ -447,22 +430,17 @@ class DVAService {
     }
 
     const customerId = DVAService.cleanNumber(customer?.id);
-    const customerCode = DVAService.cleanString(
-      customer?.customer_code
-    );
+    const customerCode = DVAService.cleanString(customer?.customer_code);
 
     if (
       !DVAService.customerMatchesAssignment(customer, dva) ||
       customer.dedicated_account != null ||
       customer.dedicatedAccount != null ||
-      await DVA.exists({
+      (await DVA.exists({
         provider: "paystack",
         _id: { $ne: dva._id },
-        $or: [
-          { paystackCustomerId: customerId },
-          { paystackCustomerCode: customerCode },
-        ],
-      })
+        $or: [{ paystackCustomerId: customerId }, { paystackCustomerCode: customerCode }],
+      }))
     ) {
       throw DVAService.createAssignmentError(
         "Paystack customer identity requires support reconciliation before a new account can be assigned.",
@@ -496,10 +474,7 @@ class DVAService {
       return DVAService.getEmployerDVA({ employerProfileId });
     }
 
-    if (
-      DVAService.isNeverDispatchedAssignment(dva) ||
-      dva.retirementStartedAt
-    ) {
+    if (DVAService.isNeverDispatchedAssignment(dva) || dva.retirementStartedAt) {
       return dva;
     }
 
@@ -1688,10 +1663,7 @@ class DVAService {
       }).limit(2);
     }
 
-    if (
-      candidates.length > 1 &&
-      !matchedByProviderIdentity
-    ) {
+    if (candidates.length > 1 && !matchedByProviderIdentity) {
       // A reused email cannot establish ownership of
       // an assignment. Verify the provider customer and
       // its exact employer-wallet metadata independently.
@@ -1703,24 +1675,14 @@ class DVAService {
         );
       }
 
-      const customer = await PaystackService.fetchPaystackCustomer(
-        customerCode || customerEmail
-      );
+      const customer = await PaystackService.fetchPaystackCustomer(customerCode || customerEmail);
 
-      const metadata = DVAService.parsePaystackMetadata(
-        customer?.metadata
-      );
+      const metadata = DVAService.parsePaystackMetadata(customer?.metadata);
 
       if (
         !metadata ||
-        (
-          customerId &&
-          DVAService.cleanNumber(customer.id) !== customerId
-        ) ||
-        (
-          customerCode &&
-          DVAService.cleanString(customer.customer_code) !== customerCode
-        )
+        (customerId && DVAService.cleanNumber(customer.id) !== customerId) ||
+        (customerCode && DVAService.cleanString(customer.customer_code) !== customerCode)
       ) {
         throw DVAService.createAssignmentError(
           "Paystack assignment customer could not be verified.",
@@ -2800,6 +2762,29 @@ class DVAService {
         throw new Error("This business is not eligible to create a dedicated virtual account.");
       }
 
+      const sandboxEvidence = await KYCVerification.findOne({
+        employer: employerProfile._id,
+        ownerType: "employer",
+        type: "cac",
+        providerEnvironment: "staging",
+        "metadata.verificationSource": "sandbox_onboarding",
+      })
+        .select("provider")
+        .session(session);
+
+      if (
+        sandboxEvidence &&
+        (sandboxEvidence.provider !== "ninja" ||
+          !isSandboxOnboardingAllowed("staging") ||
+          !PaystackService.isTestMode())
+      ) {
+        throw DVAService.createAssignmentError(
+          "Sandbox employers require local Paystack test mode.",
+          "DVA_SANDBOX_TEST_MODE_REQUIRED",
+          { statusCode: 403 }
+        );
+      }
+
       // Serialize new DVA preparation with business closure.
       const lockedEmployer = await EmployerProfile.findOneAndUpdate(
         { _id: employerProfile._id, user: user._id, accountStatus: "active" },
@@ -2852,6 +2837,13 @@ class DVAService {
       // Previously submitted assignment
 
       if (existing?.status === "pending" && !DVAService.isNeverDispatchedAssignment(existing)) {
+        if (!DVAService.canRetryDVA(existing)) {
+          return {
+            action: "return_existing",
+            dva: existing,
+          };
+        }
+
         return {
           action: "reconcile_existing",
           dva: existing,
@@ -2886,11 +2878,7 @@ class DVAService {
       // Confirm historical DVA retirement before preparing
       // a new assignment using a previously registered email.
 
-      await DVAService.assertHistoricalIdentityRetired(
-        email,
-        employerProfile._id,
-        session
-      );
+      await DVAService.assertHistoricalIdentityRetired(email, employerProfile._id, session);
 
       const assignmentMode = PaystackService.getMode();
 

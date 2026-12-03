@@ -345,7 +345,7 @@ var OnboardingProfessional = (function () {
 
     if (ninState === "unconfirmed" && !ninRequestInProgress) {
       showNINResult(
-        "The previously reported NIN lookup restriction has reached its retry time. You can request verification again, subject to the server's current limits.",
+        "You can request verification again.",
         "info"
       );
     }
@@ -385,39 +385,16 @@ var OnboardingProfessional = (function () {
     var message;
 
     if (data.limitType === "total") {
-      message =
-        "NIN verification limit reached. You have used all 8 lookup attempts allowed within a rolling 24-hour period. " +
-        "Another paid lookup is not available until " +
-        retryTime +
-        ". An eligible cached result may still be reusable.";
+      message = "Lookup limit reached. Try again after " + retryTime + ".";
     } else if (data.limitType === "distinct") {
-      message =
-        "NIN verification limit reached. You have attempted 4 different NINs within a rolling 24-hour period. " +
-        "A fifth distinct NIN cannot be checked until " +
-        retryTime +
-        ". You may still retry a previously attempted NIN if your total lookup allowance permits.";
+      message = "New NIN lookup limit reached. Try after " + retryTime +
+        " or use a previously checked NIN.";
     } else if (data.limitType === "both") {
-      message =
-        "Both NIN lookup limits have been reached for the number submitted. " +
-        "That new NIN is not eligible until " +
-        retryTime +
-        ". A previously attempted NIN may become eligible sooner when the total lookup allowance becomes available. " +
-        "Eligible cached results may also be reused.";
+      message = "Lookup limits reached for this NIN. Try again after " +
+        retryTime + ".";
     } else {
       return false;
     }
-
-    /*
-     * The timestamp describes eligibility
-     * for the rejected lookup.
-     *
-     * It does not prove every other NIN is
-     * ineligible until that exact time.
-     */
-
-    message += " The server checks eligibility before initiating another paid lookup.";
-
-    message += " If you believe this restriction is incorrect, please contact Loqum Support.";
 
     ninRateLimitedUntil = nextEligibleAt;
 
@@ -480,7 +457,7 @@ var OnboardingProfessional = (function () {
 
     var title = document.createElement("div");
     title.className = "fw-semibold mb-2";
-    title.textContent = "Legal name returned by the NIN registry";
+    title.textContent = "Registered name";
 
     nameText = document.createElement("div");
     nameText.className = "fs-5 fw-bold mb-2";
@@ -495,13 +472,13 @@ var OnboardingProfessional = (function () {
     acknowledgeButton.type = "button";
     acknowledgeButton.id = "kt_onboarding_nin_acknowledge_name";
     acknowledgeButton.className = "btn btn-sm btn-primary";
-    acknowledgeButton.textContent = "Yes, this is my legal name";
+    acknowledgeButton.textContent = "Confirm name";
 
     changeNINButton = document.createElement("button");
     changeNINButton.type = "button";
     changeNINButton.id = "kt_onboarding_nin_change_number";
     changeNINButton.className = "btn btn-sm btn-light";
-    changeNINButton.textContent = "No, enter a different NIN";
+    changeNINButton.textContent = "Change NIN";
 
     actions.appendChild(acknowledgeButton);
     actions.appendChild(changeNINButton);
@@ -548,20 +525,22 @@ var OnboardingProfessional = (function () {
 
     nameText.textContent = fullName;
 
-    if (result.eligibleForOnboarding === true) {
-      nameHelp.textContent =
-        "You have confirmed this registry name. Identity-holder authentication and professional approval are separate checks.";
-    } else if (result.stagingOnly === true) {
-      nameHelp.textContent =
-        "This is a sandbox result. Production NIN verification is required before onboarding.";
-    } else {
-      nameHelp.textContent =
-        "Is this your correct legal name? If not, enter a different NIN. Confirming the name does not prove that you own the NIN.";
-    }
+    nameHelp.textContent =
+      result.stagingOnly === true &&
+      result.sandboxOnboardingAllowed !== true
+        ? "Live verification is required to continue."
+        : "";
+
+    nameHelp.classList.toggle(
+      "d-none",
+      !nameHelp.textContent
+    );
 
     acknowledgeButton.classList.toggle(
       "d-none",
-      result.acknowledged === true || result.stagingOnly === true
+      result.acknowledged === true ||
+      (result.stagingOnly === true &&
+        result.sandboxOnboardingAllowed !== true)
     );
 
     changeNINButton.classList.remove("d-none");
@@ -675,7 +654,8 @@ var OnboardingProfessional = (function () {
       currentNINResult?.matched === true &&
       currentNINResult?.acknowledged === true &&
       currentNINResult?.eligibleForOnboarding === true &&
-      currentNINResult?.stagingOnly === false
+      (currentNINResult?.stagingOnly === false ||
+        currentNINResult?.sandboxOnboardingAllowed === true)
     );
   }
 
@@ -753,12 +733,19 @@ var OnboardingProfessional = (function () {
       ninState =
         result.eligibleForOnboarding === true &&
         result.acknowledged === true &&
-        result.stagingOnly === false
+        (result.stagingOnly === false ||
+          result.sandboxOnboardingAllowed === true)
           ? "acknowledged"
           : "awaiting_acknowledgement";
 
       showNINResult(
-        result.message || "Please review the legal name returned by the NIN registry.",
+        result.stagingOnly === true
+          ? result.acknowledged === true
+            ? "Sandbox NIN name confirmed."
+            : "Sandbox NIN record found."
+          : result.acknowledged === true
+            ? "NIN name confirmed."
+            : "NIN record found.",
         getNINResultType(result)
       );
 
@@ -768,7 +755,7 @@ var OnboardingProfessional = (function () {
       currentNINResult = null;
 
       showNINResult(
-        "The NIN lookup did not provide a usable legal-name preview. Please contact support.",
+        "Unable to retrieve your registered name. Contact support.",
         "warning"
       );
     } else {
@@ -865,14 +852,14 @@ var OnboardingProfessional = (function () {
       var nin = ninInput.value.trim();
 
       if (!/^\d{11}$/.test(nin)) {
-        showNINResult("Enter a valid 11-digit National Identification Number.", "danger");
+        showNINResult("Enter a valid 11-digit NIN.", "danger");
 
         ninInput.focus();
         return;
       }
 
       if (!ninConsent.checked) {
-        showNINResult("Please consent to the NIN registry check before continuing.", "warning");
+        showNINResult("Please accept the verification consent.", "warning");
 
         ninConsent.focus();
         return;
@@ -969,7 +956,8 @@ var OnboardingProfessional = (function () {
         onboardingCommitted ||
         ninState !== "awaiting_acknowledgement" ||
         !currentNINResult ||
-        currentNINResult.stagingOnly === true
+        (currentNINResult.stagingOnly === true &&
+          currentNINResult.sandboxOnboardingAllowed !== true)
       ) {
         return;
       }
@@ -988,7 +976,7 @@ var OnboardingProfessional = (function () {
         showNINResult(
           getNINErrorMessage(
             error,
-            error.message || "Unable to acknowledge this NIN registry name."
+            error.message || "Unable to confirm your name."
           ),
           "warning"
         );
@@ -1050,7 +1038,7 @@ var OnboardingProfessional = (function () {
         clearNINRateLimitState();
 
         showNINResult(
-          "Enter a different NIN, accept the verification consent and click Verify NIN.",
+          "Enter another NIN to verify.",
           "info"
         );
       } catch (error) {
@@ -1127,7 +1115,7 @@ var OnboardingProfessional = (function () {
         address: {
           validators: {
             notEmpty: {
-              message: "Work/Base address is required.",
+              message: "Address is required.",
             },
           },
         },
@@ -1177,7 +1165,7 @@ var OnboardingProfessional = (function () {
       }
 
       if (ninRequestInProgress) {
-        showNINResult("Please wait for the NIN verification request to finish.", "warning");
+        showNINResult("NIN verification in progress.", "warning");
 
         if (currentNINResult) {
           showRegistryName(currentNINResult);
@@ -1190,7 +1178,7 @@ var OnboardingProfessional = (function () {
 
       if (!hasAcknowledgedNIN()) {
         showNINResult(
-          "Verify your NIN and confirm the legal name returned by the registry before completing onboarding.",
+          "Verify your NIN and confirm your name.",
           "warning"
         );
 

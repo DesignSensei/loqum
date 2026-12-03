@@ -90,7 +90,11 @@ function buildPermitView({ branch, branchId, permits, readiness }) {
           : "badge-light-danger",
       helpMessage,
       canSubmit: !pending,
-      submitLabel: satisfied ? "Submit Renewal" : "Submit Evidence",
+      submitLabel: satisfied
+        ? "Renew Permit"
+        : newest?.status === "rejected" || newest?.status === "needs_review"
+          ? "Resubmit Permit"
+          : "Submit Permit",
     };
   });
 
@@ -133,7 +137,9 @@ function buildPermitView({ branch, branchId, permits, readiness }) {
     readinessMessage,
     requirements: requirementCards,
     history: historyRows,
-    showSubmissionForm: !policyUnavailable && requirementCards.length > 0,
+    showSubmissionForm:
+      !policyUnavailable &&
+      requirementCards.some(requirement => requirement.canSubmit),
   };
 }
 
@@ -196,7 +202,8 @@ exports.getBranchPermitsPage = async (req, res, next) => {
       title: "Branch Facility Permits",
       breadcrumbs: [
         { label: "Home", url: "/employer/dashboard" },
-        { label: "Business Profile", url: BRANCHES_URL },
+        { label: "Business Profile", url: "/employer/business-profile" },
+        { label: "Branches", url: BRANCHES_URL },
         { label: "Branch Facility Permits", url: null },
       ],
       permitView,

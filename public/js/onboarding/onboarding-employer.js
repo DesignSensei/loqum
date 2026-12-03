@@ -23,10 +23,16 @@ var OnboardingEmployer = (function () {
   var verifiedCAC = null;
   var cacEvidenceTimer = null;
 
-  var supportedBusinessTypes = ["pharmacy", "clinic", "hospital", "laboratory"];
+  var supportedBusinessTypes = form
+    ? Array.from(form.querySelectorAll('input[name="type"]:not(:disabled)')).map(function (input) {
+        return input.value;
+      })
+    : [];
 
   function getSelectedBusinessType() {
-    var selectedRadio = document.querySelector('input[name="type"]:checked');
+    var selectedRadio = form
+      ? form.querySelector('input[name="type"]:checked:not(:disabled)')
+      : null;
     return selectedRadio ? selectedRadio.value : "";
   }
 
@@ -220,6 +226,13 @@ var OnboardingEmployer = (function () {
   function getCACAdditionalNote(result) {
     if (!result) {
       return "";
+    }
+
+    if (
+      result.stagingOnly === true &&
+      result.eligibleForOnboarding === true
+    ) {
+      return "Sandbox test data. You can complete local test onboarding.";
     }
 
     if (result.stagingOnly === true) {
@@ -588,11 +601,9 @@ var OnboardingEmployer = (function () {
             ? Date.parse(result.expiresAt)
             : new Date(result.expiresAt).getTime();
 
-        var matchedProduction =
+        var validMatch =
           result.status === "matched" &&
           result.matched === true &&
-          result.verified === true &&
-          result.stagingOnly === false &&
           responseRegistration === registrationNumber &&
           registeredName.length > 0 &&
           registeredName.length <= 150 &&
@@ -600,7 +611,21 @@ var OnboardingEmployer = (function () {
           Number.isFinite(expiresAt) &&
           expiresAt > Date.now();
 
-        if (matchedProduction) {
+        var matchedProduction =
+          validMatch &&
+          result.verified === true &&
+          result.stagingOnly === false;
+
+        var matchedSandbox =
+          validMatch &&
+          result.verified === false &&
+          result.stagingOnly === true;
+
+        var canCompleteOnboarding =
+          matchedProduction ||
+          (matchedSandbox && result.eligibleForOnboarding === true);
+
+        if (canCompleteOnboarding) {
           cacInput.value = registrationNumber;
 
           verifiedCAC = {
@@ -619,10 +644,16 @@ var OnboardingEmployer = (function () {
         }
 
         showCACResult({
-          type: getCACResultType(result),
-          message: result.message || "CAC lookup completed.",
-          registeredName: matchedProduction ? registeredName : "",
-          additionalNote: getCACAdditionalNote(result),
+          type: canCompleteOnboarding ? "success" : getCACResultType(result),
+          message: canCompleteOnboarding
+            ? matchedSandbox
+              ? "Sandbox CAC registration confirmed."
+              : "CAC registration confirmed."
+            : result.message || "CAC lookup completed.",
+          registeredName:
+            !canCompleteOnboarding && matchedSandbox ? registeredName : "",
+          additionalNote:
+            canCompleteOnboarding ? "" : getCACAdditionalNote(result),
         });
 
         if (result.status === "matched" && result.verified === true && !matchedProduction) {

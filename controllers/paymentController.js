@@ -8,6 +8,7 @@ const logger = require("../utils/logger");
 
 const EMPLOYER_SHIFTS_URL = "/employer/shifts";
 const EMPLOYER_BILLING_URL = "/employer/billing";
+const EMPLOYER_SUBSCRIPTIONS_URL = "/employer/billing/subscriptions";
 
 const SHIFT_FUNDING_PENDING_ERROR_CODES = new Set([
   "PAYSTACK_SHIFT_FUNDING_INTEGRITY_CONFLICT",
@@ -130,7 +131,12 @@ function buildEmployerBillingRedirect({
 
   const anchor = section === "job-publication" ? "job-publications" : "subscription";
 
-  return `${EMPLOYER_BILLING_URL}?${params.toString()}#${anchor}`;
+  const baseUrl =
+    section === "subscription"
+      ? EMPLOYER_SUBSCRIPTIONS_URL
+      : EMPLOYER_BILLING_URL;
+
+  return `${baseUrl}?${params.toString()}#${anchor}`;
 }
 
 function getFailedPaymentRedirectStatus(error, pendingErrorCodes = null) {

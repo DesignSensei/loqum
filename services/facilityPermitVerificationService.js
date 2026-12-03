@@ -1,6 +1,8 @@
 // services/facilityPermitVerificationService.js
+const SandboxEligibility = require("./sandboxEligibilityService");
 
 const mongoose = require("mongoose");
+const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
 
 const EmployerProfile = require("../models/EmployerProfile");
 const EmployerMember = require("../models/EmployerMember");
@@ -25,6 +27,42 @@ const SCOPES = ["facility", "service", "equipment"];
 
 const REQUIREMENT_KEY = /^[a-z][a-z0-9_:-]*$/;
 const AUTHORITY_CODE = /^[a-z][a-z0-9_]*$/;
+
+/* ---------- SANDBOX FACILITY PERMIT POLICY ---------- */
+
+function getSandboxFacilityPermitPolicy() {
+  const sandboxAllowed =
+    isSandboxOnboardingAllowed("staging", "cac") &&
+    /^sk_test_\S+$/.test(process.env.PAYSTACK_SECRET_KEY || "");
+
+  if (!sandboxAllowed) return null;
+
+  return {
+    version: 1,
+    rules: [
+      "pharmacy",
+      "clinic",
+      "hospital",
+      "laboratory"
+    ].map(type => ({
+      type,
+      state: "*",
+      requirements: [
+        {
+          requirementKey: "sandbox_facility_permit",
+          authorityCode: "loqum_sandbox",
+          authorityName: "Loqum Sandbox - Testing Only",
+          scope: "facility",
+          validityTypes: [
+            "expiry_date",
+            "licensing_year",
+            "indefinite"
+          ]
+        }
+      ]
+    }))
+  };
+}
 
 class FacilityPermitVerificationService {
   // ───────────────────── ERRORS AND INPUT VALIDATION ─────────────────────
@@ -147,7 +185,11 @@ class FacilityPermitVerificationService {
     let parsed;
 
     try {
-      parsed = JSON.parse(process.env.FACILITY_PERMIT_POLICY_JSON || "null");
+      const configuredPolicy = process.env.FACILITY_PERMIT_POLICY_JSON;
+
+      parsed = configuredPolicy?.trim()
+        ? JSON.parse(configuredPolicy)
+        : getSandboxFacilityPermitPolicy();
     } catch {
       throw this.error(
         "Facility permit policy configuration is invalid.",
@@ -1344,16 +1386,14 @@ class FacilityPermitVerificationService {
     }
 
     const today = this.nigeriaDate();
+    const cacEligible = await SandboxEligibility.hasEligibleCAC(business, session);
 
     for (const id of ids) {
       const key = String(id);
       const branch = branchesById.get(key);
 
       const identityReady = Boolean(
-        owner &&
-        business.cacVerificationStatus === "verified" &&
-        business.accountStatus === "active" &&
-        branch.isActive === true
+        owner && cacEligible && business.accountStatus === "active" && branch.isActive === true
       );
 
       let requirements;

@@ -3,6 +3,7 @@
 const { getJobIntentReturnUrl } = require("../utils/jobIntent");
 
 const OnboardingService = require("../services/onboardingService");
+const employerTypes = require("../config/employerTypes");
 const PreOnboardingCACVerificationService = require("../services/preOnboardingCACVerificationService");
 const PreOnboardingNINVerificationService = require("../services/preOnboardingNINVerificationService");
 
@@ -268,6 +269,7 @@ function buildNINPublicResponse(result) {
 
     acknowledged: result.acknowledged,
     eligibleForOnboarding: result.eligibleForOnboarding,
+    sandboxOnboardingAllowed: result.sandboxOnboardingAllowed === true,
 
     stagingOnly: result.stagingOnly,
     cached: result.cached,
@@ -315,7 +317,17 @@ exports.getProfessionalOnboarding = (req, res) => {
 exports.getEmployerOnboarding = (req, res) => {
   setNoStoreHeaders(res);
 
+  const defaultEmployerType = employerTypes.find(
+    (item) => item.enabled === true
+  );
+
+  const employerTypeCards = employerTypes.map((item) => ({
+    ...item,
+    selected: item.value === defaultEmployerType?.value,
+  }));
+
   return res.render("onboarding/employer", {
+    employerTypeCards,
     layout: "layouts/onboarding-layout",
     title: "Employer Profile",
 
@@ -394,6 +406,7 @@ exports.verifyEmployerCAC = async (req, res) => {
 
         matched: result.matched,
         verified: result.verified,
+        eligibleForOnboarding: result.eligibleForOnboarding,
 
         provisional: true,
 

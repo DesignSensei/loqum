@@ -143,12 +143,19 @@
           <% } %>
         </a>
       </div>
-      <% } %>
-      <% if (businessProfilePage.showClosureLink) { %>
+      <% } %> <% if (businessProfilePage.showClosureLink) { %>
       <div class="menu-item">
-        <a class="menu-link px-4 py-3"
-          href="/employer/business-profile?tab=overview#businessClosure">
-          <span class="menu-title text-danger">Business Closure</span>
+        <a
+          class="menu-link px-4 py-3 <%= activeTab === 'closure' ? 'active bg-light-primary' : '' %>"
+          href="/employer/business-profile?tab=closure"
+        >
+          <span class="menu-icon">
+            <i class="ki-duotone ki-exit-right fs-2">
+              <span class="path1"></span>
+              <span class="path2"></span>
+            </i>
+          </span>
+          <span class="menu-title">Business Closure</span>
         </a>
       </div>
       <% } %>

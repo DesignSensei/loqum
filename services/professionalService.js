@@ -77,12 +77,6 @@ class ProfessionalService {
       return unavailable;
     }
 
-    const summary = getProfessionalKycStatus(professionalProfile);
-
-    if (!summary.isEligible) {
-      return unavailable;
-    }
-
     const session = await mongoose.startSession();
 
     try {
@@ -101,12 +95,6 @@ class ProfessionalService {
           .session(session);
 
         if (!currentProfile) {
-          return;
-        }
-
-        const currentSummary = getProfessionalKycStatus(currentProfile);
-
-        if (!currentSummary.isEligible) {
           return;
         }
 
@@ -210,7 +198,20 @@ class ProfessionalService {
       }).lean(),
     ]);
 
-    const professionalKycStatus = getProfessionalKycStatus(professionalProfile);
+    const verificationStatus = await ProfessionalVerificationService.getVerificationStatus({
+      professionalProfileId: professionalId,
+      userId: professionalProfile.user,
+    });
+
+    // The status service may activate an already approved due renewal.
+    professionalProfile = await ProfessionalProfile.findOne({
+      _id: professionalId,
+      user: professionalProfile.user,
+      accountStatus: { $ne: "closed" },
+    });
+    if (!professionalProfile) throw new Error("Professional profile is unavailable.");
+
+    const professionalKycStatus = getProfessionalKycStatus(professionalProfile, verificationStatus);
 
     const payoutReadiness = getProfessionalPayoutStatus(professionalProfile, payoutAccount);
 
@@ -336,6 +337,7 @@ class ProfessionalService {
 
       licenceVerified: professionalProfile.licenceVerificationStatus === "verified",
       identityVerified: professionalProfile.identityVerificationStatus === "verified",
+      ninEvidenceConfirmed: professionalKycStatus.ninEvidenceConfirmed,
       professionalApproved: professionalProfile.professionalApprovalStatus === "approved",
       accountActive: professionalProfile.accountStatus === "active",
       marketplaceVisible: professionalProfile.marketplaceStatus === "visible",
@@ -417,7 +419,7 @@ class ProfessionalService {
       ? professionalKycStatus.pendingMessage
       : canApplyForShifts
         ? professionalKycStatus.successMessage
-        : "Your profile verification is complete. " +
+        : (professionalKycStatus.sandboxNIN ? "Sandbox verification is complete. " : "Your profile verification is complete. ") +
           "Shift applications also require marketplace visibility and an available professional status.";
 
     return {
@@ -427,11 +429,15 @@ class ProfessionalService {
       profileTitle: professionalKycStatus.title,
       profileMessage,
 
-      profileStatusLabel: verificationReady ? "Verified" : "Under Review",
+      profileStatusLabel: verificationReady
+        ? professionalKycStatus.sandboxNIN ? "Sandbox" : "Verified"
+        : "Under Review",
 
       profileBadgeClass: verificationReady ? "badge-light-success" : "badge-light-warning",
 
-      profileBadgeLabel: verificationReady ? "Ready" : "Pending",
+      profileBadgeLabel: verificationReady
+        ? professionalKycStatus.sandboxNIN ? "Sandbox" : "Ready"
+        : "Pending",
 
       marketplaceStatusLabel: formatStatus(marketplaceItem.status),
       marketplaceBadgeClass: badgeClass[marketplaceItem.status] || "badge-light-warning",

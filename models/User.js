@@ -313,14 +313,19 @@ const userSchema = new mongoose.Schema(
 
 userSchema.pre("validate", function validateAccountClosure() {
   if (this.accountStatus !== "closed") {
-    if (this.closedAt) this.invalidate("closedAt", "Only closed accounts may have a closure timestamp.");
-    if (isReservedClosureEmail(this.email)) this.invalidate("email", "This email namespace is reserved.");
+    if (this.closedAt)
+      this.invalidate("closedAt", "Only closed accounts may have a closure timestamp.");
+    if (isReservedClosureEmail(this.email))
+      this.invalidate("email", "This email namespace is reserved.");
     return;
   }
 
   if (this.isNew) this.invalidate("accountStatus", "New accounts cannot be created closed.");
-  if (!(this.closedAt instanceof Date) || !Number.isFinite(this.closedAt.getTime()) ||
-      (this.createdAt && this.closedAt < this.createdAt)) {
+  if (
+    !(this.closedAt instanceof Date) ||
+    !Number.isFinite(this.closedAt.getTime()) ||
+    (this.createdAt && this.closedAt < this.createdAt)
+  ) {
     this.invalidate("closedAt", "A valid account closure timestamp is required.");
   }
 
@@ -335,7 +340,7 @@ userSchema.pre("validate", function validateAccountClosure() {
     "otpExpiry",
     "otpLastSentAt",
     "resetPasswordToken",
-    "resetPasswordExpiry"
+    "resetPasswordExpiry",
   ]) {
     if (this[field] != null) {
       this.invalidate(field, "Closed accounts cannot retain authentication credentials.");
@@ -350,7 +355,8 @@ userSchema.pre("validate", function validateAccountClosure() {
 userSchema.pre("save", async function protectAccountClosure() {
   if (this.isNew) return;
 
-  const previous = await this.constructor.findById(this._id)
+  const previous = await this.constructor
+    .findById(this._id)
     .select("accountStatus closedAt")
     .session(this.$session())
     .lean();
@@ -375,7 +381,7 @@ userSchema.pre("save", async function protectAccountClosure() {
       "otp",
       "otpExpiry",
       "resetPasswordToken",
-      "resetPasswordExpiry"
+      "resetPasswordExpiry",
     ]) {
       if (!this.isSelected(field)) {
         throw new Error("Load all authentication credentials before closure.");
@@ -406,10 +412,7 @@ userSchema.statics.closeForAccountClosure = async function (
     return user;
   }
 
-  if (
-    user.accountStatus !== "active" ||
-    !["employer", "professional"].includes(user.role)
-  ) {
+  if (user.accountStatus !== "active" || !["employer", "professional"].includes(user.role)) {
     throw new Error("This account requires manual closure review.");
   }
 
@@ -424,7 +427,7 @@ userSchema.statics.closeForAccountClosure = async function (
     "otpExpiry",
     "otpLastSentAt",
     "resetPasswordToken",
-    "resetPasswordExpiry"
+    "resetPasswordExpiry",
   ]) {
     user.set(field, undefined);
   }
@@ -620,47 +623,28 @@ function assertSafeIdentityUpdate(filter, update, options = {}, operation) {
   // Query writes cannot reopen closed accounts.
 
   for (const [operator, values] of Object.entries(update)) {
-    const entries = operator.startsWith("$")
-      ? Object.entries(values || {})
-      : [[operator, values]];
+    const entries = operator.startsWith("$") ? Object.entries(values || {}) : [[operator, values]];
 
     for (const [path, value] of entries) {
       const root = String(path).split(".")[0];
 
-      const target = operator === "$rename"
-        ? String(value).split(".")[0]
-        : null;
+      const target = operator === "$rename" ? String(value).split(".")[0] : null;
 
       if (
         root === "closedAt" ||
         target === "closedAt" ||
         target === "accountStatus" ||
-        (
-          root === "accountStatus" &&
-          (
-            !["$set", "$setOnInsert", path].includes(operator) ||
-            ![
-              "active",
-              "restricted",
-              "suspended",
-              "deactivated",
-              "banned"
-            ].includes(value)
-          )
-        )
+        (root === "accountStatus" &&
+          (!["$set", "$setOnInsert", path].includes(operator) ||
+            !["active", "restricted", "suspended", "deactivated", "banned"].includes(value)))
       ) {
         throw new Error("Account closure fields require document save().");
       }
 
       if (
         target === "email" ||
-        (
-          root === "email" &&
-          (
-            !["$set", "$setOnInsert", path].includes(operator) ||
-            isReservedClosureEmail(value)
-          )
-        )
+        (root === "email" &&
+          (!["$set", "$setOnInsert", path].includes(operator) || isReservedClosureEmail(value)))
       ) {
         throw new Error("Invalid registration email update.");
       }
@@ -734,10 +718,7 @@ userSchema.pre(
     }
 
     this.setQuery({
-      $and: [
-        this.getFilter(),
-        { accountStatus: { $ne: "closed" } }
-      ]
+      $and: [this.getFilter(), { accountStatus: { $ne: "closed" } }],
     });
   }
 );
@@ -758,10 +739,7 @@ userSchema.pre("bulkWrite", function (operations) {
         );
 
         operation[name].filter = {
-          $and: [
-            operation[name].filter,
-            { accountStatus: { $ne: "closed" } }
-          ],
+          $and: [operation[name].filter, { accountStatus: { $ne: "closed" } }],
         };
       }
     }

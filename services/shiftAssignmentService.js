@@ -1,4 +1,5 @@
 // services/shiftAssignmentService.js
+const SandboxEligibility = require("./sandboxEligibilityService");
 
 const mongoose = require("mongoose");
 
@@ -1059,7 +1060,7 @@ class ShiftAssignmentService {
       isActive: true,
     }).session(session);
     const business = await EmployerProfile.findOneAndUpdate(
-      { _id: businessId, accountStatus: "active", cacVerificationStatus: "verified" },
+      { _id: businessId, accountStatus: "active", ...(await SandboxEligibility.cacFilter(businessId, session)) },
       { $inc: { __v: 1 } },
       { session, new: true, timestamps: false }
     );
@@ -1067,7 +1068,7 @@ class ShiftAssignmentService {
       !branch ||
       !business ||
       business.accountStatus !== "active" ||
-      business.cacVerificationStatus !== "verified"
+      !(await SandboxEligibility.hasEligibleCAC(business, session))
     ) {
       throw this.error(
         "The employer branch is not eligible for a new assignment.",

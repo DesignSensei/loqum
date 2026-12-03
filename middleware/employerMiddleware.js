@@ -1,4 +1,5 @@
 // middleware/employerMiddleware.js
+const SandboxEligibility = require("../services/sandboxEligibilityService");
 
 const EmployerProfile = require("../models/EmployerProfile");
 const EmployerMember = require("../models/EmployerMember");
@@ -18,9 +19,11 @@ function expectsJSON(req) {
 }
 
 // Business eligibility is separate from branch permit readiness.
-function isBusinessEligibleToOperate(profile) {
+async function isBusinessEligibleToOperate(profile) {
   return Boolean(
-    profile && profile.cacVerificationStatus === "verified" && profile.accountStatus === "active"
+    profile &&
+    profile.accountStatus === "active" &&
+    (await SandboxEligibility.hasEligibleCAC(profile))
   );
 }
 
@@ -193,7 +196,7 @@ async function buildEmployerContext({ user, profile, currentTime = new Date() })
     currentTime,
   });
 
-  const businessEligible = isBusinessEligibleToOperate(profile);
+  const businessEligible = await isBusinessEligibleToOperate(profile);
 
   // Branch permit readiness is enforced by the shift services.
   const canPostShifts = roleCanPostShifts && businessEligible && delinquency.canPostShifts;
@@ -410,8 +413,8 @@ exports.attachOptionalEmployerContext = async (req, res, next) => {
   }
 };
 
-function assertBusinessEligible(profile, res) {
-  if (isBusinessEligibleToOperate(profile)) {
+async function assertBusinessEligible(profile, res) {
+  if (await isBusinessEligibleToOperate(profile)) {
     return true;
   }
 

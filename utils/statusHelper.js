@@ -2,6 +2,7 @@ const badgeClass = {
   pending: "badge-light-warning",
   not_started: "badge-light-warning",
   verified: "badge-light-success",
+  sandbox: "badge-light-info",
   approved: "badge-light-success",
   rejected: "badge-light-danger",
   restricted: "badge-light-danger",
@@ -103,8 +104,10 @@ exports.getProfessionalKycStatus = (profile, verificationStatus = null) => {
   // "Recorded" does not imply NIN-holder authentication.
   const ninEvidenceConfirmed = Boolean(
     readiness?.ninEvidenceConfirmed === true &&
-    status?.ninEvidenceStatus === "registry_name_recorded"
+    ["registry_name_recorded", "sandbox"].includes(status?.ninEvidenceStatus)
   );
+
+  const sandboxNIN = ninEvidenceConfirmed && status?.ninEvidenceStatus === "sandbox";
 
   const licenceVerified = readiness?.licenceVerified === true;
   const licenceSourceValid = readiness?.licenceSourceValid === true;
@@ -183,7 +186,7 @@ exports.getProfessionalKycStatus = (profile, verificationStatus = null) => {
   const ninStatus = !hasReadiness
     ? "unavailable"
     : ninEvidenceConfirmed
-      ? "recorded"
+      ? sandboxNIN ? "sandbox" : "recorded"
       : accountActive
         ? "needs_review"
         : "unavailable";
@@ -218,8 +221,10 @@ exports.getProfessionalKycStatus = (profile, verificationStatus = null) => {
 
   // ───────────────────────── READINESS PRESENTATION ─────────────────────────
 
-  let readinessLabel = "Marketplace Ready";
-  let readinessMessage = "Your profile is verified and ready for shifts.";
+  let readinessLabel = sandboxNIN ? "Sandbox Ready" : "Marketplace Ready";
+  let readinessMessage = sandboxNIN
+    ? "Your sandbox profile is ready for local shift testing."
+    : "Your profile is verified and ready for shifts.";
 
   if (!hasReadiness || !statusAligned) {
     readinessLabel = "Status Unavailable";
@@ -293,6 +298,7 @@ exports.getProfessionalKycStatus = (profile, verificationStatus = null) => {
     verificationChecksPassed,
 
     ninEvidenceConfirmed,
+    sandboxNIN,
     licenceVerified,
     licenceSourceValid,
     namesConsistent,
@@ -320,7 +326,9 @@ exports.getProfessionalKycStatus = (profile, verificationStatus = null) => {
     readinessIcon,
     readinessIconClass,
 
-    successMessage: "Your profile is verified and ready for shifts.",
+    successMessage: sandboxNIN
+      ? "Your sandbox profile is ready for local shift testing."
+      : "Your profile is verified and ready for shifts.",
 
     pendingMessage: isMarketplaceReady ? "" : readinessMessage,
 
@@ -381,24 +389,26 @@ exports.getProfessionalPayoutStatus = (profile, payoutAccount) => {
  * "every branch can post shifts".
  */
 exports.getEmployerKycStatus = (profile) => {
-  const cacStatus = profile?.cacVerificationStatus || "pending";
+  const cacStatus = profile?.cacDisplayStatus || profile?.cacVerificationStatus || "pending";
+  const sandbox = cacStatus === "sandbox";
   const accountStatus = profile?.accountStatus || "not_started";
 
   const cacVerified = cacStatus === "verified";
   const accountActive = accountStatus === "active";
-  const isEligible = cacVerified && accountActive;
+  const cacEligible = cacVerified || sandbox;
+  const isEligible = cacEligible && accountActive;
 
   const items = [
     {
       label: "CAC verification",
       status: cacStatus,
-      passed: cacVerified,
+      passed: cacEligible,
     },
   ];
 
   let pendingMessage;
 
-  if (!cacVerified) {
+  if (!cacEligible) {
     if (cacStatus === "needs_review") {
       pendingMessage = "Your CAC registration needs review before your business can be verified.";
     } else if (cacStatus === "rejected") {
@@ -410,7 +420,9 @@ exports.getEmployerKycStatus = (profile) => {
       pendingMessage = "Your CAC registration has not been verified.";
     }
   } else if (!accountActive) {
-    pendingMessage = "Your CAC registration is verified, but your business account is not active.";
+    pendingMessage = sandbox
+      ? "Sandbox CAC registration confirmed, but your business account is not active."
+      : "Your CAC registration is verified, but your business account is not active.";
   } else {
     pendingMessage = "";
   }
@@ -419,9 +431,11 @@ exports.getEmployerKycStatus = (profile) => {
     title: "Business Verification",
     isEligible,
     cacVerified,
+    sandbox,
     accountActive,
-    successMessage:
-      "Your CAC registration is verified. Facility permits are checked separately for each branch.",
+    successMessage: sandbox
+      ? "Sandbox CAC registration confirmed. Facility permits are checked separately for each branch."
+      : "Your CAC registration is verified. Facility permits are checked separately for each branch.",
     pendingMessage,
     items,
     badgeClass,

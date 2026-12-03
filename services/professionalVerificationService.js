@@ -1,4 +1,5 @@
 // services/professionalVerificationService.js
+const SandboxEligibility = require("./sandboxEligibilityService");
 
 const { getLicenceReviewToken } = require("../utils/licenceReviewToken");
 
@@ -1140,6 +1141,11 @@ class ProfessionalVerificationService {
       .select("firstName middleName lastName legalNameSource +legalNameEvidence")
       .session(session);
 
+    if (!user) {
+      const sandbox = await SandboxEligibility.getSandboxNIN(profile, session);
+      if (sandbox) return sandbox;
+    }
+
     if (!user || !mongoose.isValidObjectId(user.legalNameEvidence)) {
       throw this.createError({
         message: "Authoritative production NIN onboarding evidence is required.",
@@ -1506,7 +1512,9 @@ class ProfessionalVerificationService {
 
         result = {
           professionalProfileId: String(profile._id),
-          ninEvidenceStatus: trusted ? "registry_name_recorded" : "missing_or_inconsistent",
+          ninEvidenceStatus: trusted
+            ? trusted.sandbox === true ? "sandbox" : "registry_name_recorded"
+            : "missing_or_inconsistent",
           ninHolderAuthenticated: false,
           adminNinDocumentaryReviewRequired: false,
           licenceVerificationStatus: profile.licenceVerificationStatus,

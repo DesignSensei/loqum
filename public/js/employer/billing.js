@@ -597,7 +597,7 @@ var EmployerBilling = (function () {
             var alertConfig = getSubscriptionPaymentAlert(response, "Payment completed.");
 
             showAlert(alertConfig).then(function () {
-              window.location.href = response.data.redirectUrl || "/employer/billing#subscription";
+              window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
             });
 
             return;
@@ -613,7 +613,7 @@ var EmployerBilling = (function () {
         var alertConfig = getSubscriptionPaymentAlert(response, successMessage);
 
         showAlert(alertConfig).then(function () {
-          window.location.href = response.data.redirectUrl || "/employer/billing#subscription";
+          window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
         });
       })
       .catch(function (error) {
@@ -815,7 +815,7 @@ var EmployerBilling = (function () {
               text: response.data.message || "Subscription cancellation scheduled successfully.",
               icon: "success",
             }).then(function () {
-              window.location.href = response.data.redirectUrl || "/employer/billing#subscription";
+              window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
             });
           })
           .catch(function (error) {
@@ -1059,7 +1059,7 @@ var EmployerBilling = (function () {
             showAlert(
               getSubscriptionPaymentAlert(response, "Subscription plan changed successfully.")
             ).then(function () {
-              window.location.href = response.data.redirectUrl || "/employer/billing#subscription";
+              window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
             });
 
             return;
@@ -1078,7 +1078,7 @@ var EmployerBilling = (function () {
         );
 
         showAlert(alertConfig).then(function () {
-          window.location.href = response.data.redirectUrl || "/employer/billing#subscription";
+          window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
         });
       })
       .catch(function (error) {
@@ -1278,5 +1278,25 @@ var EmployerBilling = (function () {
 })();
 
 KTUtil.onDOMContentLoaded(function () {
+  if (window.location.pathname === "/employer/billing") {
+    var hash = window.location.hash;
+    var params = new URLSearchParams(window.location.search);
+
+    if (
+      hash === "#subscription" ||
+      hash === "#subscription-payments" ||
+      params.get("paymentFor") === "subscription" ||
+      params.has("subscription")
+    ) {
+      window.location.replace(
+        "/employer/billing/subscriptions" +
+          window.location.search +
+          (hash || "#subscription")
+      );
+
+      return;
+    }
+  }
+
   EmployerBilling.init();
 });

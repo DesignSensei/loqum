@@ -1,6 +1,9 @@
+const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
+
 // services/onboardingService.js
 
 const mongoose = require("mongoose");
+const employerTypes = require("../config/employerTypes");
 
 const ProfessionalProfile = require("../models/ProfessionalProfile");
 const EmployerProfile = require("../models/EmployerProfile");
@@ -12,6 +15,7 @@ const logger = require("../utils/logger");
 
 const walletService = require("./walletService");
 const DVAService = require("./dvaService");
+const PaystackService = require("./paystackService");
 const ProfileInputService = require("./profileInputService");
 const BranchService = require("./branchService");
 
@@ -449,7 +453,9 @@ class OnboardingService {
 
     if (
       !["ninja", "dojah"].includes(evidence.provider) ||
-      evidence.providerEnvironment !== "production" ||
+      (evidence.providerEnvironment !== "production" &&
+        !(evidence.provider === "ninja" &&
+          isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin"))) ||
       evidence.status !== "matched" ||
       evidence.registryFound !== true
     ) {
@@ -523,6 +529,94 @@ class OnboardingService {
     // ───────── AUTHORITATIVE LEGAL NAME ─────────
 
     const legalName = this.getAuthoritativeProfessionalName(evidence);
+
+    if (
+      evidence.provider === "ninja" &&
+      isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin")
+    ) {
+      const records = await KYCVerification.create(
+        [{
+          user: userId,
+          professional: profile._id,
+          ownerType: "professional",
+          type: "nin",
+          provider: evidence.provider,
+          providerEnvironment: "staging",
+          requestReference: evidence.requestReference,
+          providerReference: evidence.providerReference || null,
+          maskedValue: "*******" + evidence.ninLast4,
+          valueLast4: evidence.ninLast4,
+          valueHash: evidence.ninHash,
+          status: "needs_review",
+          nameOnRecord: legalName.displayName,
+          registryLegalName: {
+            firstName: legalName.firstName,
+            middleName: legalName.middleName,
+            lastName: legalName.lastName,
+          },
+          submittedAt: lookupStartedAt,
+          lastCheckedAt: checkedAt,
+          isActive: false,
+          metadata: {
+            verificationSource: "sandbox_onboarding",
+            preOnboardingVerificationId: String(evidence._id),
+            registryFound: true,
+            registryMatched: true,
+            nameAcknowledged: true,
+            nameAcknowledgedAt: acknowledgedAt,
+            nameAcknowledgedRequestReference: evidence.requestReference,
+            holderAuthenticated: false,
+            requiresHolderAuthentication: true,
+            stagingOnly: true,
+            developmentOnly: true,
+            consentAcceptedAt,
+          },
+        }],
+        { session }
+      );
+
+      const user = await User.findOneAndUpdate(
+        {
+          ...this.getOnboardingUserFilter(userId, "professional"),
+          legalNameSource: "unverified",
+          legalNameEvidence: null,
+        },
+        {
+          $set: {
+            displayName: legalName.displayName,
+          },
+          $inc: {
+            __v: 1,
+          },
+        },
+        {
+          returnDocument: "after",
+          runValidators: true,
+          session,
+        }
+      );
+
+      if (!user) {
+        throw this.createError({
+          message: "Unable to save the sandbox professional name.",
+          code: "ONBOARDING_SANDBOX_NAME_CONFLICT",
+        });
+      }
+
+      return {
+        consumed: true,
+        provider: evidence.provider,
+        environment: "staging",
+        status: "needs_review",
+        registryMatched: true,
+        nameAcknowledged: true,
+        holderAuthenticated: false,
+        verified: false,
+        stagingOnly: true,
+        requiresHolderAuthentication: true,
+        verificationId: records[0]._id,
+      };
+    }
 
     /*
      * The pre-onboarding service already checked
@@ -696,7 +790,8 @@ class OnboardingService {
 
     if (
       !["ninja", "dojah"].includes(evidence.provider) ||
-      evidence.providerEnvironment !== "production" ||
+      (evidence.providerEnvironment !== "production" &&
+        !(evidence.provider === "ninja" && isSandboxOnboardingAllowed(evidence.providerEnvironment))) ||
       evidence.status !== "matched"
     ) {
       throw this.createError({
@@ -848,6 +943,63 @@ class OnboardingService {
       }));
 
     const { evidence, checkedAt, company, evaluation, registeredBusinessName } = prepared;
+
+    if (isSandboxOnboardingAllowed(evidence.providerEnvironment)) {
+      if (profile.cacVerificationStatus === "verified") {
+        throw new Error("Sandbox onboarding cannot replace verified CAC evidence.");
+      }
+
+      profile.set({
+        businessName: registeredBusinessName,
+        cacVerificationStatus: "pending",
+        cacVerificationNote: "Development-only sandbox CAC evidence. Not production verified.",
+      });
+
+      await profile.save({ session });
+
+      const records = await KYCVerification.create(
+        [
+          {
+            user: userId,
+            employer: profile._id,
+            ownerType: "employer",
+            type: "cac",
+            provider: evidence.provider,
+            providerEnvironment: "staging",
+            requestReference: evidence.requestReference || null,
+            providerReference: evidence.providerReference || null,
+            status: "needs_review",
+            nameOnRecord: registeredBusinessName,
+            submittedAt: evidence.lookupStartedAt || checkedAt,
+            lastCheckedAt: checkedAt,
+            isActive: false,
+            metadata: {
+              verificationSource: "sandbox_onboarding",
+              preOnboardingVerificationId: String(evidence._id),
+              submittedRegistrationNumber: evidence.registrationNumber,
+              responseRegistrationNumber: company.registrationNumber,
+              responseEntityType: company.entityType,
+              responseEntityStatus: company.entityStatus,
+              checks: evaluation.checks,
+              stagingOnly: true,
+              developmentOnly: true,
+            },
+          },
+        ],
+        { session }
+      );
+
+      return {
+        consumed: true,
+        provider: evidence.provider,
+        environment: "staging",
+        status: "needs_review",
+        verified: false,
+        requiresReview: true,
+        stagingOnly: true,
+        verificationId: records[0]._id,
+      };
+    }
 
     // ───────── EMPLOYER PROFILE SUMMARY ─────────
 
@@ -1086,7 +1238,7 @@ class OnboardingService {
       logger.info(`Professional wallet ready for profile: ${profile._id}, wallet: ${wallet._id}`);
 
       logger.info(
-        `Production NIN registry evidence recorded for professional ${profile._id}: ` +
+        `NIN onboarding evidence recorded for professional ${profile._id}: ` +
           `${preOnboardingNINResult.provider}/${preOnboardingNINResult.environment}.`
       );
 
@@ -1202,6 +1354,18 @@ class OnboardingService {
   // ───────────────────── EMPLOYER ONBOARDING ─────────────────────
 
   static async completeEmployerOnboarding(userId, data) {
+    const isEnabledEmployerType = employerTypes.some(
+      (item) => item.value === data?.type && item.enabled === true
+    );
+
+    if (!isEnabledEmployerType) {
+      throw this.createError({
+        message: "This business type is not currently available for registration.",
+        code: "EMPLOYER_TYPE_NOT_AVAILABLE",
+        statusCode: 400,
+      });
+    }
+
     /*
      * Consume CAC evidence before building the
      * employer profile.
@@ -1379,9 +1543,18 @@ class OnboardingService {
     logger.info(`Employer wallet ready for profile: ${profile._id}, wallet: ${wallet._id}`);
 
     logger.info(
-      `Production CAC registration verified for employer ${profile._id}: ` +
+      `CAC onboarding evidence recorded for employer ${profile._id}: ` +
         `${preOnboardingCACResult.provider}/${preOnboardingCACResult.environment}.`
     );
+
+    if (
+      preOnboardingCACResult.stagingOnly === true &&
+      !PaystackService.isTestMode()
+    ) {
+      logger.info("Sandbox employer onboarding completed. Non-test DVA provisioning blocked.");
+
+      return profile;
+    }
 
     // ───────────────────── PAYSTACK DVA PROVISIONING ─────────────────────
 

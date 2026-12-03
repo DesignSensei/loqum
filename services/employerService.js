@@ -239,7 +239,7 @@ class EmployerService {
     const queries = await EmployerQueryService.getDashboardQueries({
       access,
       countEligibleBranches:
-        access.cacVerificationStatus === "verified" && access.businessAccountStatus === "active",
+        access.cacEligible === true && access.businessAccountStatus === "active",
     });
 
     return EmployerViewService.buildDashboardData({ employerProfile, access, queries });

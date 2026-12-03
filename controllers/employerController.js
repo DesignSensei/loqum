@@ -15,6 +15,7 @@ const allowedBusinessProfileTabs = [
   "branches",
   "team",
   "invites",
+  "closure",
 ];
 
 const allowedInviteStatusFilters = [
@@ -236,6 +237,16 @@ exports.getBusinessProfile = async (req, res, next) => {
     const requestedTab = req.query.tab || "overview";
 
     const activeTab = getActiveBusinessProfileTab(requestedTab);
+
+    if (
+      activeTab === "closure" &&
+      (
+        employerContext?.isPrimaryEmployer !== true ||
+        !["active", "closing"].includes(employerProfile.accountStatus)
+      )
+    ) {
+      return sendForbiddenPage(res);
+    }
 
     if (!canAccessBusinessProfileTab(employerContext, activeTab)) {
       return sendForbiddenPage(res);

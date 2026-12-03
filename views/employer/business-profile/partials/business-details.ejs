@@ -63,13 +63,8 @@
       >
         <!-- ───────────────────────── BUSINESS INFORMATION ───────────────────────── -->
 
-        <div class="mb-10">
+        <div class="mb-6">
           <h4 class="fw-bold text-gray-900 mb-1">Business Information</h4>
-          <div class="text-muted fw-semibold">
-            Your registered business identity is based on verified CAC records.
-            Business owners and authorised administrators can update permitted
-            contact information here.
-          </div>
         </div>
 
         <div class="row g-6 mb-8">
@@ -96,13 +91,13 @@
             </select>
 
             <div class="form-text" id="businessTypeHelp">
-              Your registered business type cannot be changed through ordinary profile editing.
+              Read-only.
             </div>
           </div>
 
           <div class="col-md-6 fv-row">
             <label for="businessDetailsRegisteredBusinessName" class="form-label fw-bold">
-              CAC Registered Business Name
+              Registered Business Name
             </label>
 
             <input
@@ -116,8 +111,7 @@
             />
 
             <div class="form-text" id="registeredBusinessNameHelp">
-              This is the legal business name obtained from CAC verification. Contact support if you
-              believe the registered name requires correction.
+              Contact support for corrections.
             </div>
           </div>
         </div>
@@ -156,17 +150,15 @@
           </div>
         </div>
 
-        <div class="separator separator-dashed my-10"></div>
+        <div class="separator separator-dashed my-8"></div>
 
         <!-- ───────────────────────── REGISTRATION DETAILS ───────────────────────── -->
 
-        <div class="mb-10">
+        <div class="mb-6">
           <h4 class="fw-bold text-gray-900 mb-1">Registration Details</h4>
 
           <div class="text-muted fw-semibold">
-            Your CAC and regulatory registration details are protected. They cannot be changed through
-            this form. If your registration details have changed or require correction, please contact
-            support for the appropriate verification process.
+            Contact support to update registration details.
           </div>
         </div>
 
@@ -184,10 +176,6 @@
               readonly
               aria-readonly="true"
             />
-
-            <div class="form-text">
-              This number is associated with your CAC verification record.
-            </div>
           </div>
 
           <div class="col-md-6 fv-row">
@@ -203,10 +191,6 @@
               readonly
               aria-readonly="true"
             />
-
-            <div class="form-text">
-              Changes to your facility registration require a separate regulatory review.
-            </div>
           </div>
         </div>
 
@@ -226,27 +210,25 @@
             />
 
             <div class="form-text">
-              This is the regulatory body recorded for your business. It is not automatically changed
-              when you edit your location.
+              Not changed by address updates.
             </div>
           </div>
         </div>
 
-        <div class="separator separator-dashed my-10"></div>
+        <div class="separator separator-dashed my-8"></div>
 
         <!-- ───────────────────────── BUSINESS LOCATION ───────────────────────── -->
 
-        <div class="mb-10">
+        <div class="mb-6">
           <h4 class="fw-bold text-gray-900 mb-1">Business Location</h4>
 
           <div class="text-muted fw-semibold">
             <% if (employerContext.canManageBusinessProfile) { %>
-              Select a valid address from Google suggestions so the correct coordinates can be saved.
+              Select an address from Google suggestions.
             <% } else { %>
-              The business location is displayed below for reference.
+              Registered business location.
             <% } %>
-            Changes to premises that have already undergone regulatory review must follow a separate
-            review process.
+            
           </div>
         </div>
 
@@ -294,21 +276,19 @@
           />
 
           <div class="form-text">
-            If your facility has already been reviewed, changing its registered premises may require
-            additional verification before the change can be accepted.
+            Changes to reviewed premises require separate review.
           </div>
         </div>
 
-        <div class="separator separator-dashed my-10"></div>
+        <div class="separator separator-dashed my-8"></div>
 
         <!-- ───────────────────────── CONTACT PERSON ───────────────────────── -->
 
-        <div class="mb-10">
+        <div class="mb-6">
           <h4 class="fw-bold text-gray-900 mb-1">Contact Person</h4>
 
           <div class="text-muted fw-semibold">
-            This is the main contact person for employer communication. Changes to an already-reviewed
-            representative may require administrative review.
+            Changes to reviewed contacts may require approval.
           </div>
         </div>
 

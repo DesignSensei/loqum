@@ -863,7 +863,11 @@ class EmployerBillingService {
       !["retiring", "deactivated"].includes(rawStatus) && Boolean(dvaStatus?.canRetrySetup);
 
     const setupButtonLabel =
-      rawStatus === "not_started" ? "Set up dedicated virtual account" : "Try setup again";
+      dvaStatus?.requiresReconciliation === true
+        ? "Check Account Status"
+        : rawStatus === "not_started"
+          ? "Set Up Account"
+          : "Continue Account Setup";
 
     return {
       status,
@@ -877,7 +881,13 @@ class EmployerBillingService {
       message: dvaStatus?.message || "Your dedicated virtual account is being set up.",
 
       supportMessage:
-        "Please allow up to 24 hours for your dedicated virtual account to be completed.",
+        dvaStatus?.retryAvailableAt
+          ? "You can check your account status from the time shown below."
+          : dvaStatus?.canReconcile
+            ? "Check your account status to continue."
+            : dvaStatus?.requiresReconciliation
+              ? "Contact support if the issue persists."
+              : "",
 
       hasDVA: Boolean(dva),
 
@@ -918,6 +928,10 @@ class EmployerBillingService {
       retryAvailableAtDisplay: EmployerBillingService.formatDateTime(dvaStatus?.retryAvailableAt),
 
       setupButtonLabel,
+      setupProgressLabel:
+        dvaStatus?.requiresReconciliation === true
+          ? "Checking..."
+          : "Setting up...",
 
       canRetrySetup,
 
@@ -2331,11 +2345,87 @@ class EmployerBillingService {
 
   /* ---------- Build employer wallet page data ---------- */
 
+  /* ---------- Shared subscription page data ---------- */
+
+  static async buildSubscriptionPageData({
+    profile,
+    currentTime,
+  }) {
+    const [
+      subscription,
+      subscriptionPlans,
+      subscriptionPaymentHistory,
+    ] = await Promise.all([
+      EmployerBillingService.getSubscriptionBillingView({
+        employerProfileId: profile._id,
+        currentTime,
+      }),
+
+      EmployerBillingService.getSubscriptionPlanViews({
+        countryCode: profile.countryCode,
+        currency: profile.currency,
+      }),
+
+      EmployerBillingService.getSubscriptionPaymentHistory({
+        employerProfileId: profile._id,
+        currentTime,
+      }),
+    ]);
+
+    const changeableSubscriptionPlans = subscriptionPlans.filter(
+      (plan) => String(plan.id) !== String(subscription.planId || "")
+    );
+
+    return {
+      subscription,
+      subscriptionPlans,
+      changeableSubscriptionPlans,
+      subscriptionPaymentHistory,
+    };
+  }
+
+  /* ---------- Build employer subscriptions page data ---------- */
+
+  static async getEmployerSubscriptionsPageData({
+    userId,
+    employerProfile = null,
+    currentTime = new Date(),
+  }) {
+    const now = EmployerBillingService.normalizeCurrentTime(currentTime);
+
+    const profile = await EmployerBillingService.getEmployerProfileForBillingView({
+      userId,
+      employerProfile,
+    });
+
+    // Preserve the wallet availability behaviour of the original billing page.
+    await WalletService.createEmployerWalletIfMissing(profile);
+
+    const subscriptionData =
+      await EmployerBillingService.buildSubscriptionPageData({
+        profile,
+        currentTime: now,
+      });
+
+    return {
+      pageTitle: "Subscriptions",
+
+      employer: {
+        id: String(profile._id),
+        businessName: profile.businessName || "Employer",
+        type: profile.type || null,
+      },
+
+      ...subscriptionData,
+    };
+  }
+
   static async getEmployerBillingPageData({
     userId,
     employerProfile = null,
     transactionsPage = 1,
     transactionFilter = "all",
+    includeSubscription = true,
     currentTime = new Date(),
   }) {
     const now = EmployerBillingService.normalizeCurrentTime(currentTime);
@@ -2357,9 +2447,7 @@ class EmployerBillingService {
       restrictionState,
       withdrawalAccount,
       withdrawalBankSetup,
-      subscription,
-      subscriptionPlans,
-      subscriptionPaymentHistory,
+      subscriptionData,
     ] = await Promise.all([
       DVAService.getEmployerDVAStatus({
         employerProfileId: profile._id,
@@ -2391,28 +2479,16 @@ class EmployerBillingService {
 
       BankProviderService.getWithdrawalBankSetup(),
 
-      EmployerBillingService.getSubscriptionBillingView({
-        employerProfileId: profile._id,
-        currentTime: now,
-      }),
-
-      EmployerBillingService.getSubscriptionPlanViews({
-        countryCode: profile.countryCode,
-        currency: profile.currency,
-      }),
-
-      EmployerBillingService.getSubscriptionPaymentHistory({
-        employerProfileId: profile._id,
-        currentTime: now,
-      }),
+      includeSubscription
+        ? EmployerBillingService.buildSubscriptionPageData({
+            profile,
+            currentTime: now,
+          })
+        : Promise.resolve({}),
     ]);
 
-    const changeableSubscriptionPlans = subscriptionPlans.filter(
-      (plan) => String(plan.id) !== String(subscription.planId || "")
-    );
-
     return {
-      pageTitle: "Billing & Wallet",
+      pageTitle: includeSubscription ? "Billing & Wallet" : "Wallet",
 
       employer: {
         id: String(profile._id),
@@ -2434,13 +2510,7 @@ class EmployerBillingService {
 
       withdrawalBanks: withdrawalBankSetup.banks,
 
-      subscription,
-
-      subscriptionPlans,
-
-      changeableSubscriptionPlans,
-
-      subscriptionPaymentHistory,
+      ...subscriptionData,
 
       paymentsDue,
 
@@ -2480,7 +2550,7 @@ class EmployerBillingService {
 
       message:
         dva.failureReason ||
-        "dedicated virtual account setup has been received. Please allow up to 24 hours.",
+        "Bank account setup is pending. Check Billing for updates.",
     };
   }
 

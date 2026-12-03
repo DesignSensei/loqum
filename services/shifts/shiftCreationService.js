@@ -1,4 +1,5 @@
 // services/shifts/shiftCreationService.js
+const SandboxEligibility = require("../sandboxEligibilityService");
 
 const crypto = require("crypto");
 const mongoose = require("mongoose");
@@ -415,15 +416,15 @@ class ShiftCreationService {
     return readiness;
   }
 
-  static businessCanPostShifts(profile) {
+  static businessCanPostShifts(profile, cacEligible = profile?.cacVerificationStatus === "verified") {
     return Boolean(
       profile?._id &&
-      profile.cacVerificationStatus === "verified" &&
+      cacEligible === true &&
       profile.accountStatus === "active"
     );
   }
 
-  static assertBusinessCanPostShifts(profile) {
+  static assertBusinessCanPostShifts(profile, cacEligible = profile?.cacVerificationStatus === "verified") {
     if (!profile?._id) {
       throw createShiftError({
         message: "Employer profile not found.",
@@ -432,7 +433,7 @@ class ShiftCreationService {
       });
     }
 
-    if (!ShiftCreationService.businessCanPostShifts(profile)) {
+    if (!ShiftCreationService.businessCanPostShifts(profile, cacEligible)) {
       throw createShiftError({
         message:
           "The business must have verified CAC registration and an active account before a Shift can be posted.",
@@ -1068,7 +1069,9 @@ class ShiftCreationService {
       });
     }
 
-    ShiftCreationService.assertBusinessCanPostShifts(profile);
+    ShiftCreationService.assertBusinessCanPostShifts(
+      profile, await SandboxEligibility.hasEligibleCAC(profile, session)
+    );
 
     const assignedBranchIds = (employerContext?.assignedBranchIds || [])
       .filter((branchId) => mongoose.isValidObjectId(branchId))
@@ -1287,7 +1290,9 @@ class ShiftCreationService {
           { session: transactionSession, new: true, timestamps: false }
         );
 
-        ShiftCreationService.assertBusinessCanPostShifts(currentProfile);
+        ShiftCreationService.assertBusinessCanPostShifts(
+          currentProfile, await SandboxEligibility.hasEligibleCAC(currentProfile, transactionSession)
+        );
 
         // Reject concurrent changes to the employer market.
         if (

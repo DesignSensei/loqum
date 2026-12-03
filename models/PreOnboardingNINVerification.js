@@ -1,3 +1,5 @@
+const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
+
 // models/PreOnboardingNINVerification.js
 
 const mongoose = require("mongoose");
@@ -713,7 +715,9 @@ preOnboardingNINVerificationSchema.pre("validate", function () {
 
   if (this.status === "consumed") {
     if (
-      this.providerEnvironment !== "production" ||
+      (this.providerEnvironment !== "production" &&
+        !(this.provider === "ninja" &&
+          isSandboxOnboardingAllowed(this.providerEnvironment, "nin"))) ||
       !this.consumedAt ||
       !this.nameAcknowledgedAt ||
       this.correctionRequestedAt ||

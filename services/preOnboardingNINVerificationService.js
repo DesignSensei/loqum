@@ -1,3 +1,5 @@
+const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
+
 // services/preOnboardingNINVerificationService.js
 
 const mongoose = require("mongoose");
@@ -293,7 +295,14 @@ class PreOnboardingNINVerificationService {
    * that may incur a charge.
    */
 
-  static assertNamePreviewAllowed(provider) {
+  static assertNamePreviewAllowed(provider, environment) {
+    if (
+      provider === "ninja" &&
+      isSandboxOnboardingAllowed(environment, "nin")
+    ) {
+      return;
+    }
+
     const settings = {
       ninja: "NINJA_NIN_FULL_NAME_PREVIEW_ALLOWED",
       dojah: "DOJAH_NIN_FULL_NAME_PREVIEW_ALLOWED",
@@ -632,12 +641,17 @@ class PreOnboardingNINVerificationService {
       Boolean(record.nameAcknowledgedAt) &&
       record.nameAcknowledgedRequestReference === record.requestReference;
 
-    const eligibleForOnboarding = acknowledged && !stagingOnly;
+    const sandboxOnboardingAllowed =
+      record.provider === "ninja" &&
+      isSandboxOnboardingAllowed(record.providerEnvironment, "nin");
+
+    const eligibleForOnboarding =
+      acknowledged && (!stagingOnly || sandboxOnboardingAllowed);
 
     let registryLegalName = null;
 
     if (matched && validResult && !correctionPending) {
-      this.assertNamePreviewAllowed(record.provider);
+      this.assertNamePreviewAllowed(record.provider, record.providerEnvironment);
 
       const legalName = this.normalizeRegistryLegalName(record.registryLegalName);
 
@@ -658,7 +672,11 @@ class PreOnboardingNINVerificationService {
       switch (record.status) {
         case "matched":
           message = stagingOnly
-            ? "Sandbox NIN record found. Production verification is required."
+            ? sandboxOnboardingAllowed
+              ? acknowledged
+                ? "Sandbox NIN name confirmed."
+                : "Sandbox NIN record found."
+              : "Sandbox NIN record found. Live verification is required."
             : acknowledged
               ? "Registry name acknowledged. You can continue onboarding."
               : "NIN record found. Please review and confirm your legal name.";
@@ -702,6 +720,7 @@ class PreOnboardingNINVerificationService {
       requiresHolderAuthentication: true,
 
       eligibleForOnboarding,
+      sandboxOnboardingAllowed,
 
       stagingOnly,
       cached,
@@ -1306,7 +1325,7 @@ class PreOnboardingNINVerificationService {
      * preview permission is unavailable.
      */
 
-    this.assertNamePreviewAllowed(context.provider);
+    this.assertNamePreviewAllowed(context.provider, context.environment);
 
     const input = {
       ninHash: this.getNINHash(normalizedNIN),
@@ -1510,7 +1529,19 @@ class PreOnboardingNINVerificationService {
     }
 
     // Confirm disclosure permission before acknowledgement.
-    this.assertNamePreviewAllowed(evidence.provider);
+    this.assertNamePreviewAllowed(evidence.provider, evidence.providerEnvironment);
+
+    if (
+      evidence.providerEnvironment !== "production" &&
+      !(evidence.provider === "ninja" &&
+        isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin"))
+    ) {
+      throw this.createError({
+        message: "Live NIN verification is required.",
+        code: "NIN_ONBOARDING_PRODUCTION_REQUIRED",
+        statusCode: 409,
+      });
+    }
 
     this.normalizeRegistryLegalName(evidence.registryLegalName);
 
@@ -1784,7 +1815,11 @@ class PreOnboardingNINVerificationService {
 
     // ───────── PRODUCTION ONLY ─────────
 
-    if (evidence.providerEnvironment !== "production") {
+    if (
+      evidence.providerEnvironment !== "production" &&
+      !(evidence.provider === "ninja" &&
+        isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin"))
+    ) {
       throw this.createError({
         message: "Production NIN verification is required to continue.",
         code: "NIN_ONBOARDING_PRODUCTION_REQUIRED",
@@ -1919,7 +1954,7 @@ class PreOnboardingNINVerificationService {
         status: CONSUMABLE_STATUS,
         consumedAt: null,
 
-        providerEnvironment: "production",
+        providerEnvironment: evidence.providerEnvironment,
         registryFound: true,
 
         requestReference: evidence.requestReference,

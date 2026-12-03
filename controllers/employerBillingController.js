@@ -13,6 +13,7 @@ const SubscriptionPaymentService = require("../services/subscriptionPaymentServi
 const logger = require("../utils/logger");
 
 const EMPLOYER_BILLING_URL = "/employer/billing";
+const EMPLOYER_SUBSCRIPTIONS_URL = "/employer/billing/subscriptions";
 
 const PAYSTACK_JOB_PUBLICATION_CALLBACK_PATH = "/payments/paystack/job-publication-callback";
 
@@ -126,20 +127,15 @@ function getIdempotencyKey(req) {
 
 function projectSubscriptionPaymentResult(result = {}) {
   // Prefer the payment returned after lifecycle application.
-  const payment =
-    result.application?.payment ||
-    result.payment ||
-    null;
+  const payment = result.application?.payment || result.payment || null;
 
   const paymentStatus = payment?.paymentStatus || null;
 
   const paid = paymentStatus === "paid";
 
-  const applied = paid && Boolean(
-    result.applied === true ||
-    result.application?.applied === true ||
-    payment?.appliedAt
-  );
+  const applied =
+    paid &&
+    Boolean(result.applied === true || result.application?.applied === true || payment?.appliedAt);
 
   return {
     paid,
@@ -158,9 +154,7 @@ function projectSubscriptionPaymentResult(result = {}) {
 
           paymentReference: payment.paymentReference || null,
 
-          subscriptionId: payment.subscription
-            ? String(payment.subscription)
-            : null,
+          subscriptionId: payment.subscription ? String(payment.subscription) : null,
 
           paymentKind: payment.paymentKind || null,
 
@@ -198,11 +192,8 @@ function projectSubscriptionPaymentResult(result = {}) {
 
     applicationError: result.applicationError
       ? {
-          code:
-            result.applicationError.code ||
-            "SUBSCRIPTION_PAYMENT_APPLICATION_FAILED",
-          message:
-            "Payment application requires further processing.",
+          code: result.applicationError.code || "SUBSCRIPTION_PAYMENT_APPLICATION_FAILED",
+          message: "Payment application requires further processing.",
         }
       : null,
   };
@@ -241,13 +232,7 @@ function subscriptionPaymentMessage(result) {
   return "Payment completed, but the subscription update is pending. Do not pay again for this purchase.";
 }
 
-function handleSubscriptionJsonError({
-  res,
-  error,
-  logContext,
-  fallbackMessage,
-  fallbackCode,
-}) {
+function handleSubscriptionJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
   const operationalError = isCommercialOperationalError(error);
 
   const requestedStatus = Number(error?.statusCode);
@@ -263,30 +248,21 @@ function handleSubscriptionJsonError({
   const candidateCode = String(error?.code || "");
 
   const code =
-    operationalError &&
-    /^[A-Z][A-Z0-9_]{0,119}$/.test(candidateCode)
+    operationalError && /^[A-Z][A-Z0-9_]{0,119}$/.test(candidateCode)
       ? candidateCode
       : fallbackCode;
 
   // Do not send provider responses, raw errors, authorization
   // records or internal transaction metadata to the browser.
   const canDisplayMessage =
-    operationalError &&
-    statusCode < 500 &&
-    error.name !== "PaystackServiceError";
+    operationalError && statusCode < 500 && error.name !== "PaystackServiceError";
 
-  const message = canDisplayMessage
-    ? error.message || fallbackMessage
-    : fallbackMessage;
+  const message = canDisplayMessage ? error.message || fallbackMessage : fallbackMessage;
 
   if (statusCode >= 500) {
-    logger.error(
-      logContext + " failed: " + code
-    );
+    logger.error(logContext + " failed: " + code);
   } else {
-    logger.warn(
-      logContext + " rejected: " + code
-    );
+    logger.warn(logContext + " rejected: " + code);
   }
 
   setNoStoreHeaders(res);
@@ -390,12 +366,14 @@ exports.getBilling = async (req, res, next) => {
       transactionsPage: req.query.transactionsPage,
 
       transactionFilter: req.query.transactionFilter,
+
+      includeSubscription: false,
     });
 
     return res.render("employer/billing/index", {
       layout: "layouts/app-layout",
 
-      title: "Billing & Wallet",
+      title: "Wallet",
 
       breadcrumbs: [
         {
@@ -403,7 +381,7 @@ exports.getBilling = async (req, res, next) => {
           url: "/employer/dashboard",
         },
         {
-          label: "Billing & Wallet",
+          label: "Wallet",
           url: null,
         },
       ],
@@ -422,6 +400,61 @@ exports.getBilling = async (req, res, next) => {
     });
   } catch (error) {
     logger.error("Employer billing error:", error);
+
+    if (error.statusCode === 403) {
+      return res.redirect("/employer/dashboard?notice=wallet-permission");
+    }
+
+    return next(error);
+  }
+};
+
+exports.getSubscriptions = async (req, res, next) => {
+  setNoStoreHeaders(res);
+
+  try {
+    const employerProfile = getEmployerProfileFromRequest(req);
+
+    assertCanViewWallet(req);
+
+    const billingView =
+      await EmployerBillingService.getEmployerSubscriptionsPageData({
+        userId: req.user._id,
+        employerProfile,
+      });
+
+    return res.render("employer/billing/subscriptions", {
+      layout: "layouts/app-layout",
+
+      title: "Subscriptions",
+
+      breadcrumbs: [
+        {
+          label: "Home",
+          url: "/employer/dashboard",
+        },
+        {
+          label: "Billing & Wallet",
+          url: EMPLOYER_BILLING_URL,
+        },
+        {
+          label: "Subscriptions",
+          url: null,
+        },
+      ],
+
+      csrfToken: req.csrfToken(),
+
+      billingView,
+
+      canManageSubscription:
+        req.employerContext?.isPrimaryEmployer === true ||
+        req.employerContext?.isBusinessAdmin === true,
+
+      scripts: '<script src="/js/employer/billing.js"></script>',
+    });
+  } catch (error) {
+    logger.error("Employer subscriptions error:", error);
 
     if (error.statusCode === 403) {
       return res.redirect("/employer/dashboard?notice=wallet-permission");
@@ -905,7 +938,7 @@ exports.purchaseInitialSubscriptionFromWallet = async (req, res) => {
 
       message: subscriptionPaymentMessage(result),
 
-      redirectUrl: `${EMPLOYER_BILLING_URL}` + "?subscription=payment-completed#subscription",
+      redirectUrl: `${EMPLOYER_SUBSCRIPTIONS_URL}` + "?subscription=payment-completed#subscription",
     });
   } catch (error) {
     return handleSubscriptionJsonError({
@@ -960,7 +993,7 @@ exports.initializeInitialSubscriptionCheckout = async (req, res) => {
 
       data: projectSubscriptionPaymentResult(result),
 
-      billingUrl: EMPLOYER_BILLING_URL,
+      billingUrl: EMPLOYER_SUBSCRIPTIONS_URL,
     });
   } catch (error) {
     return handleSubscriptionJsonError({
@@ -1025,7 +1058,7 @@ exports.purchaseSubscriptionPlanChangeFromWallet = async (req, res) => {
       message: subscriptionPaymentMessage(result),
 
       redirectUrl:
-        `${EMPLOYER_BILLING_URL}` + "?subscription=plan-change-payment-completed#subscription",
+        `${EMPLOYER_SUBSCRIPTIONS_URL}` + "?subscription=plan-change-payment-completed#subscription",
     });
   } catch (error) {
     return handleSubscriptionJsonError({
@@ -1087,7 +1120,7 @@ exports.initializeSubscriptionPlanChangeCheckout = async (req, res) => {
 
       data: projectSubscriptionPaymentResult(result),
 
-      billingUrl: EMPLOYER_BILLING_URL,
+      billingUrl: EMPLOYER_SUBSCRIPTIONS_URL,
     });
   } catch (error) {
     return handleSubscriptionJsonError({
@@ -1148,7 +1181,7 @@ exports.purchaseSubscriptionRenewalFromWallet = async (req, res) => {
       message: subscriptionPaymentMessage(result),
 
       redirectUrl:
-        `${EMPLOYER_BILLING_URL}` + "?subscription=renewal-payment-completed#subscription",
+        `${EMPLOYER_SUBSCRIPTIONS_URL}` + "?subscription=renewal-payment-completed#subscription",
     });
   } catch (error) {
     return handleSubscriptionJsonError({
@@ -1204,7 +1237,7 @@ exports.initializeSubscriptionRenewalCheckout = async (req, res) => {
 
       data: projectSubscriptionPaymentResult(result),
 
-      billingUrl: EMPLOYER_BILLING_URL,
+      billingUrl: EMPLOYER_SUBSCRIPTIONS_URL,
     });
   } catch (error) {
     return handleSubscriptionJsonError({
@@ -1227,8 +1260,7 @@ exports.updateSubscriptionAutomaticRenewal = async (req, res) => {
   setNoStoreHeaders(res);
 
   try {
-    const employerProfile =
-      getEmployerProfileFromRequest(req);
+    const employerProfile = getEmployerProfileFromRequest(req);
 
     const rawEnabled = req.body?.enabled;
 
@@ -1241,41 +1273,29 @@ exports.updateSubscriptionAutomaticRenewal = async (req, res) => {
       return res.status(400).json({
         success: false,
 
-        message:
-          "A valid automatic renewal preference is required.",
+        message: "A valid automatic renewal preference is required.",
       });
     }
 
-    const result =
-      await SubscriptionPaymentService.updateAutomaticRenewalPreference({
-        subscriptionId:
-          req.params.subscriptionId,
+    const result = await SubscriptionPaymentService.updateAutomaticRenewalPreference({
+      subscriptionId: req.params.subscriptionId,
 
-        employerProfileId:
-          employerProfile._id,
+      employerProfileId: employerProfile._id,
 
-        employerContext:
-          req.employerContext || null,
+      employerContext: req.employerContext || null,
 
-        requestedByUserId:
-          req.user._id,
+      requestedByUserId: req.user._id,
 
-        enabled:
-          rawEnabled === true ||
-          rawEnabled === "true",
+      enabled: rawEnabled === true || rawEnabled === "true",
 
-        expectedPriceMinor:
-          req.body?.expectedPriceMinor,
+      expectedPriceMinor: req.body?.expectedPriceMinor,
 
-        expectedCurrency:
-          req.body?.expectedCurrency,
+      expectedCurrency: req.body?.expectedCurrency,
 
-        expectedPlanId:
-          req.body?.expectedPlanId,
+      expectedPlanId: req.body?.expectedPlanId,
 
-        currentTime:
-          new Date(),
-      });
+      currentTime: new Date(),
+    });
 
     return res.status(200).json({
       success: true,
@@ -1288,22 +1308,18 @@ exports.updateSubscriptionAutomaticRenewal = async (req, res) => {
         enabled: result.enabled,
       },
 
-      redirectUrl:
-        "/employer/billing#subscription",
+      redirectUrl: EMPLOYER_SUBSCRIPTIONS_URL + "#subscription",
     });
   } catch (error) {
     return handleCommercialJsonError({
       res,
       error,
 
-      logContext:
-        "Employer automatic renewal preference",
+      logContext: "Employer automatic renewal preference",
 
-      fallbackMessage:
-        "The automatic renewal preference could not be updated.",
+      fallbackMessage: "The automatic renewal preference could not be updated.",
 
-      fallbackCode:
-        "SUBSCRIPTION_AUTOMATIC_RENEWAL_UPDATE_FAILED",
+      fallbackCode: "SUBSCRIPTION_AUTOMATIC_RENEWAL_UPDATE_FAILED",
     });
   }
 };
@@ -1331,7 +1347,7 @@ exports.requestSubscriptionCancellation = async (req, res) => {
 
       data: result,
 
-      redirectUrl: `${EMPLOYER_BILLING_URL}` + "?subscription=cancellation-scheduled#subscription",
+      redirectUrl: `${EMPLOYER_SUBSCRIPTIONS_URL}` + "?subscription=cancellation-scheduled#subscription",
     });
   } catch (error) {
     return handleCommercialJsonError({
@@ -1373,7 +1389,7 @@ exports.verifySubscriptionPayment = async (req, res) => {
 
       message: subscriptionPaymentMessage(result),
 
-      redirectUrl: EMPLOYER_BILLING_URL + "#subscription",
+      redirectUrl: EMPLOYER_SUBSCRIPTIONS_URL + "#subscription",
     });
   } catch (error) {
     return handleSubscriptionJsonError({
@@ -1386,8 +1402,7 @@ exports.verifySubscriptionPayment = async (req, res) => {
       fallbackMessage:
         "Payment verification is unavailable. Check again before making another payment.",
 
-      fallbackCode:
-        "SUBSCRIPTION_PAYMENT_VERIFICATION_FAILED",
+      fallbackCode: "SUBSCRIPTION_PAYMENT_VERIFICATION_FAILED",
     });
   }
 };

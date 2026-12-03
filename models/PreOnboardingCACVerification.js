@@ -1,3 +1,5 @@
+const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
+
 // models/PreOnboardingCACVerification.js
 
 const mongoose = require("mongoose");
@@ -621,7 +623,11 @@ preOnboardingCACVerificationSchema.pre("validate", function () {
    * can be consumed during normal onboarding.
    */
 
-  if (this.status === "consumed" && this.providerEnvironment !== "production") {
+  if (
+    this.status === "consumed" &&
+    this.providerEnvironment !== "production" &&
+    !isSandboxOnboardingAllowed(this.providerEnvironment)
+  ) {
     throw new Error("Staging CAC evidence cannot be consumed for production onboarding.");
   }
 

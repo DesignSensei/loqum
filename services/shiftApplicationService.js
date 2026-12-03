@@ -1,4 +1,5 @@
 // services/shiftApplicationService.js
+const SandboxEligibility = require("./sandboxEligibilityService");
 
 const mongoose = require("mongoose");
 const Shift = require("../models/Shift");
@@ -270,7 +271,7 @@ class ShiftApplicationService {
       {
         _id: businessId,
         accountStatus: "active",
-        cacVerificationStatus: "verified",
+        ...(await SandboxEligibility.cacFilter(businessId, session)),
       },
       { $inc: { __v: 1 } },
       { new: true, session, timestamps: false }

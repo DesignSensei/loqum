@@ -1,32 +1,98 @@
 <!-- views/admin/shifts/partials/filters.ejs -->
 
-<form method="get" action="<%= pageControls.baseUrl %>" class="row g-4 mb-7">
-  <% pageControls.fields.forEach(function(field) { %>
-    <div class="col-md-4 col-xl-3">
-      <label class="form-label" for="shift-filter-<%= field.name %>"><%= field.label %></label>
+<%
+  const movePageSize =
+    typeof separatePageSize !== "undefined" &&
+    separatePageSize === true;
+
+  const pageSizeField = pageControls.fields.find(
+    field => field.name === "pageSize"
+  );
+%>
+
+<form
+  method="get"
+  action="<%= pageControls.baseUrl %>"
+  class="row g-4"
+  data-admin-list-filters
+>
+  <% if (movePageSize && pageSizeField && pageSizeField.value) { %>
+    <input
+      type="hidden"
+      name="pageSize"
+      value="<%= pageSizeField.value %>"
+    />
+  <% } %>
+
+  <% pageControls.fields.forEach(function (field) { %>
+    <% if (movePageSize && field.name === "pageSize") return; %>
+
+    <div class="col-12 col-md-6 col-xl-3">
+      <label
+        class="form-label"
+        for="shift-filter-<%= field.name %>"
+      >
+        <%= field.name === "employerProfileId"
+          ? "Employer"
+          : field.name === "branchId"
+            ? "Branch"
+            : field.label %>
+      </label>
+
       <% if (field.options) { %>
-        <select class="form-select" id="shift-filter-<%= field.name %>" name="<%= field.name %>">
-          <% if (field.name !== 'category') { %>
-            <option value="">All / default</option>
+        <select
+          class="form-select form-select-solid"
+          id="shift-filter-<%= field.name %>"
+          name="<%= field.name %>"
+          data-control="select2"
+          data-width="100%"
+          data-hide-search="true"
+        >
+          <% if (field.name !== "category") { %>
+            <option value="">
+              <%= field.name === "status"
+                ? "All statuses"
+                : "Default" %>
+            </option>
           <% } %>
-          <% field.options.forEach(function(option) { %>
-            <option value="<%= option.value %>" <%= option.selected ? 'selected' : '' %>><%= option.label %></option>
-          <% }) %>
+
+          <% field.options.forEach(function (option) { %>
+            <option
+              value="<%= option.value %>"
+              <%= option.selected ? 'selected' : '' %>
+            >
+              <%= option.label %>
+            </option>
+          <% }); %>
         </select>
       <% } else { %>
         <input
-          class="form-control"
+          class="form-control form-control-solid"
           id="shift-filter-<%= field.name %>"
           name="<%= field.name %>"
           type="<%= field.type || 'text' %>"
           value="<%= field.value %>"
-          <%= field.type === 'number' ? 'min=1 step=1' : '' %>
+          <%= field.type === "number" ? "min=1 step=1" : "" %>
+
+          <% if (field.name === "employerProfileId") { %>
+            data-admin-filter-lookup="employer"
+            placeholder="Employer profile ID"
+          <% } else if (field.name === "branchId") { %>
+            data-admin-filter-lookup="branch"
+            placeholder="Branch ID"
+          <% } %>
         />
       <% } %>
     </div>
-  <% }) %>
-  <div class="col-12 d-flex gap-3">
-    <button class="btn btn-primary" type="submit">Apply filters</button>
-    <a class="btn btn-light" href="<%= pageControls.baseUrl %>">Clear filters</a>
+  <% }); %>
+
+  <div class="col-12 d-flex flex-wrap gap-3">
+    <button class="btn btn-primary" type="submit">
+      Apply filters
+    </button>
+
+    <a class="btn btn-light" href="<%= pageControls.baseUrl %>">
+      Clear filters
+    </a>
   </div>
 </form>

@@ -34,16 +34,29 @@
       Boolean(csrfToken) &&
       Boolean(feedback);
 
+    const modals = [
+      ...root.querySelectorAll("[data-settings-modal]"),
+    ];
+
+    const modalTriggers = [
+      ...root.querySelectorAll("[data-settings-open]"),
+    ];
+
+    const modalById = new Map(
+      modals.map((modal) => [modal.id, modal])
+    );
+    let feedbackTarget = feedback;
     let busy = false;
     let refreshRequired = false;
 
     function message(text, type = "info") {
-      if (!feedback) return;
+      const target = feedbackTarget || feedback;
+      if (!target) return;
 
-      feedback.textContent = text;
-      feedback.className = "alert alert-" + type + " mb-6";
+      target.textContent = text;
+      target.className = "alert alert-" + type + " mb-6";
 
-      feedback.scrollIntoView({
+      target.scrollIntoView({
         block: "nearest",
       });
     }
@@ -78,8 +91,7 @@
       if (method === "PATCH") {
         return (
           /^\/admin\/platform-settings\/countries\/[A-Z]{2}\/(platform-fee|financial-limits)$/.test(pathname) ||
-          /^\/admin\/platform-settings\/countries\/[A-Z]{2}\/protected-shift-limits\/(pharmacy|clinic|hospital|laboratory)$/.test(pathname) ||
-          /^\/admin\/platform-settings\/(attendance|location|shift-cancellation|occurrence-challenges|overtime|job-board)$/.test(pathname)
+          /^\/admin\/platform-settings\/(attendance|location|shift-booking|shift-cancellation|occurrence-challenges|overtime|job-board)$/.test(pathname)
         ) ? url : null;
       }
 
@@ -107,15 +119,19 @@
         );
       }
 
-      const addButton = root.querySelector(
-        "[data-settings-add-country]"
-      );
-
-      if (addButton) {
-        addButton.disabled =
+      for (const trigger of modalTriggers) {
+        trigger.disabled =
           !editable ||
           busy ||
-          refreshRequired;
+          refreshRequired ||
+          !window.bootstrap?.Modal ||
+          !modalById.has(trigger.dataset.settingsOpen);
+      }
+
+      for (const modal of modals) {
+        modal.querySelectorAll('[data-bs-dismiss="modal"]').forEach((button) => {
+          button.disabled = busy;
+        });
       }
     }
 
@@ -271,6 +287,11 @@
       const title =
         form.dataset.confirmation || "Platform Settings";
 
+      // Submitting a dedicated edit modal is already a deliberate action.
+      // Country lifecycle actions still require explicit confirmation.
+      if (form.closest("[data-settings-modal]")) {
+        return true;
+      }
       if (typeof Swal !== "undefined") {
         const result = await Swal.fire({
           title: "Confirm Configuration Update",
@@ -313,7 +334,7 @@
         () => window.location.reload()
       );
 
-      feedback.appendChild(button);
+      (feedbackTarget || feedback).appendChild(button);
 
       updateControls();
     }
@@ -331,6 +352,10 @@
       ) {
         return;
       }
+
+      feedbackTarget =
+        form.querySelector("[data-settings-modal-feedback]") ||
+        feedback;
 
       const url = actionUrl(form);
 
@@ -427,26 +452,8 @@
           "success"
         );
 
-        if (
-          form.dataset.addCountry === "true" &&
-          /^[A-Z]{2}$/.test(body.countryCode || "")
-        ) {
-          const destination = new URL(
-            "/admin/platform-settings/manage",
-            window.location.origin
-          );
-
-          destination.searchParams.set(
-            "country",
-            body.countryCode
-          );
-
-          destination.hash = "country-configuration";
-
-          window.location.assign(destination.toString());
-        } else {
-          window.location.reload();
-        }
+        // Reload the same tab to obtain the new authoritative revision.
+        window.location.reload();
       } catch (error) {
         if (requestStarted) {
           requireRefresh(
@@ -492,39 +499,59 @@
       });
     });
 
-    const addButton = root.querySelector(
-      "[data-settings-add-country]"
-    );
+    if (window.bootstrap?.Modal) {
+      let opener = null;
 
-    if (addButton) {
-      addButton.addEventListener("click", () => {
-        const section = document.getElementById(
-          "add-country"
-        );
+      for (const trigger of modalTriggers) {
+        trigger.addEventListener("click", () => {
+          if (!editable || busy || refreshRequired) return;
 
-        if (!section) return;
+          const modal = modalById.get(
+            trigger.dataset.settingsOpen
+          );
 
-        section.open = true;
+          if (!modal) return;
 
-        section.scrollIntoView({
-          block: "start",
+          opener = trigger;
+
+          feedbackTarget =
+            modal.querySelector("[data-settings-modal-feedback]") ||
+            feedback;
+
+          window.bootstrap.Modal
+            .getOrCreateInstance(modal)
+            .show();
+        });
+      }
+
+      for (const modal of modals) {
+        modal.addEventListener("shown.bs.modal", () => {
+          modal.querySelector("[data-kind]")?.focus();
         });
 
-        section.querySelector(
-          'select[name="countryCode"]'
-        )?.focus();
-      });
-    }
+        modal.addEventListener("hide.bs.modal", (event) => {
+          if (busy) event.preventDefault();
+        });
 
-    const selectedHash = window.location.hash;
+        modal.addEventListener("hidden.bs.modal", () => {
+          feedbackTarget = feedback;
 
-    if (/^#[a-z0-9-]+$/i.test(selectedHash)) {
-      const section = document.getElementById(
-        selectedHash.slice(1)
-      );
+          const localFeedback =
+            modal.querySelector("[data-settings-modal-feedback]");
 
-      if (section?.tagName === "DETAILS") {
-        section.open = true;
+          if (localFeedback) {
+            localFeedback.textContent = "";
+            localFeedback.className = "alert d-none mb-4";
+          }
+
+          if (refreshRequired) {
+            requireRefresh("Configuration may have changed.");
+          } else if (opener && !opener.disabled) {
+            opener.focus();
+          }
+
+          opener = null;
+        });
       }
     }
 

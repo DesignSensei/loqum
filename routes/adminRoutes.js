@@ -54,6 +54,7 @@ router.post(
 // User management
 router.get("/users", adminUserController.getUsersPage);
 router.get("/users/data", adminUserController.getUsersData);
+router.get("/filter-options", adminUserController.getFilterOptions);
 
 router.get("/users/:userId/data", adminUserController.getUserDetailsData);
 router.get("/users/:userId", adminUserController.getUserDetailsPage);
@@ -241,11 +242,6 @@ router.patch(
   adminPlatformSettingsController.updateCountryFinancialLimits
 );
 
-router.patch(
-  "/platform-settings/countries/:countryCode/protected-shift-limits/:facilityType",
-  adminPlatformSettingsController.updateCountryProtectedShiftLimits
-);
-
 router.post(
   "/platform-settings/countries/:countryCode/activate",
   adminPlatformSettingsController.activateCountrySetting
@@ -262,6 +258,8 @@ router.post(
 );
 
 // Platform policies
+router.patch("/platform-settings/shift-booking", adminPlatformSettingsController.updateShiftBookingPolicy);
+
 router.patch(
   "/platform-settings/shift-cancellation",
   adminPlatformSettingsController.updateShiftCancellationPolicy

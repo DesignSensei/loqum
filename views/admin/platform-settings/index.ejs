@@ -6,138 +6,153 @@
   data-revision="<%= page.revision ?? '' %>"
   data-editable="<%= page.canEdit ? 'true' : 'false' %>"
 >
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-4 mb-8">
-    <div>
-      <h1 class="fw-bold fs-2 mb-2">Platform Settings</h1>
-
-      <div class="text-muted">
-        Manage country configuration and platform-wide operational policies.
-      </div>
-    </div>
-
-    <a
-      href="<%= page.pageUrl %>"
-      class="btn btn-light-primary"
-      data-settings-refresh
-    >
-      <i class="ki-outline ki-arrows-circle fs-4"></i>
-      Refresh
-    </a>
-  </div>
-
   <div
     id="platformSettingsFeedback"
-    class="alert d-none mb-6"
+    class="alert d-none mb-4"
     role="status"
     aria-live="polite"
   ></div>
 
   <% if (!page.canEdit) { %>
-    <div class="alert alert-warning">
-      The configuration revision is unavailable. Settings are read-only.
+    <div class="alert alert-warning mb-4">
+      The configuration revision is unavailable.
+      Settings are read-only.
     </div>
   <% } %>
 
   <noscript>
-    <div class="alert alert-warning">
+    <div class="alert alert-warning mb-4">
       JavaScript is required to modify platform settings.
     </div>
   </noscript>
 
-  <section class="card card-flush mb-8">
-    <div class="card-header align-items-center flex-wrap gap-3">
-      <div class="card-title flex-column align-items-start">
-        <h2 class="fw-bold fs-4 mb-1">
-          Configured Countries
-        </h2>
+  <div class="mb-5">
+    <%- include("../../partials/navigation-tabs", {
+      mode: "page",
+      label: "Platform settings sections",
+      tabs: page.tabs.map(function (tab) {
+        return {
+          label: tab.label,
+          ...({
+            "countries": { icon: "ki-geolocation", iconPaths: 2 },
+            "policies": { icon: "ki-shield-tick", iconPaths: 2 },
+            "system": { icon: "ki-setting-2", iconPaths: 2 }
+          }[tab.id] || {}),
+          url: page.pageUrl + "?tab=" + encodeURIComponent(tab.id),
+          active: page.activeTab === tab.id
+        };
+      })
+    }) %>
+  </div>
 
-        <div class="text-muted fs-7">
-          Manage LOQUM's configured markets.
+  <% if (page.activeTab === "countries") { %>
+
+    <section class="card card-flush">
+      <div class="card-body p-5 p-md-6">
+
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-5">
+          <h2 class="fw-bold fs-4 mb-0">
+            Configured Countries
+          </h2>
+
+          <% if (page.addCountryForm) { %>
+            <button
+              type="button"
+              class="btn btn-sm btn-primary"
+              data-settings-open="<%= page.addCountryForm.id %>"
+              disabled
+            >
+              <i class="ki-duotone ki-plus fs-4" aria-hidden="true">
+                <span class="path1"></span>
+                <span class="path2"></span>
+              </i>
+              Add Country
+            </button>
+          <% } %>
         </div>
-      </div>
 
-      <% if (page.addCountryForm) { %>
-        <div class="card-toolbar">
-          <button
-            type="button"
-            class="btn btn-sm btn-light-primary"
-            data-settings-add-country
-            disabled
-          >
-            <i class="ki-outline ki-plus fs-4"></i>
-            Add Country
-          </button>
-        </div>
-      <% } %>
-    </div>
+        <% if (page.countries.length) { %>
+          <div class="table-responsive">
+            <table class="table table-row-dashed align-middle mb-0 gy-4">
 
-    <div class="card-body pt-3">
-      <% if (page.countries.length) { %>
-        <div class="table-responsive">
-          <table class="table table-row-dashed align-middle mb-0">
-            <thead>
-              <tr class="text-muted fw-semibold fs-7">
-                <th>Country</th>
-                <th>Currency</th>
-                <th>Status</th>
-                <th class="text-end">
-                  <span class="visually-hidden">Actions</span>
-                </th>
-              </tr>
-            </thead>
+              <thead>
+                <tr class="text-muted fw-semibold fs-7">
+                  <th>Country</th>
+                  <th>Platform fee</th>
+                  <th>Wallet top-up limit</th>
+                  <th>Employer withdrawal min.</th>
+                  <th>Professional withdrawal min.</th>
+                  <th>Status</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
 
-            <tbody>
-              <% page.countries.forEach(function (country) { %>
-                <tr>
-                  <td>
-                    <div class="d-flex align-items-center gap-3">
-                      <span class="fw-bold fs-8">
-                        <%= country.code %>
-                      </span>
+              <tbody>
+                <% page.countries.forEach(function (country) { %>
+                  <tr>
+                    <td>
+                      <div class="fw-semibold text-nowrap">
+                        <%= country.name %>
+                      </div>
 
-                      <div>
-                        <div class="fw-semibold">
-                          <%= country.name %>
-                        </div>
-
+                      <div class="text-muted fs-7 mt-1">
+                        <%= country.currency %>
                         <% if (country.isDefault) { %>
-                          <div class="text-muted fs-7">
-                            Default country
-                          </div>
+                          &middot; Default
                         <% } %>
                       </div>
-                    </div>
-                  </td>
+                    </td>
 
-                  <td><%= country.currency %></td>
+                    <td class="text-nowrap fw-semibold">
+                      <%= country.platformFee %>
+                    </td>
 
-                  <td>
-                    <span class="d-inline-flex align-items-center gap-2 rounded-pill bg-dark text-white px-3 py-2 fs-7">
-                      <span class="bullet bullet-dot <%= country.statusClass %>"></span>
+                    <td class="text-nowrap">
+                      <%= country.walletLimit %>
+                    </td>
 
-                      <%= country.status %>
-                    </span>
-                  </td>
+                    <td class="text-nowrap">
+                      <%= country.employerWithdrawal %>
+                    </td>
 
-                  <td class="text-end">
-                    <div class="dropdown">
-                      <button
-                        type="button"
-                        class="btn btn-icon btn-sm btn-light"
-                        data-bs-toggle="dropdown"
-                        aria-expanded="false"
-                        aria-label="Country actions"
-                      >
-                        <i class="ki-outline ki-dots-horizontal fs-3"></i>
-                      </button>
+                    <td class="text-nowrap">
+                      <%= country.professionalWithdrawal %>
+                    </td>
 
-                      <div class="dropdown-menu dropdown-menu-end p-2">
-                        <a
-                          href="<%= country.editUrl %>"
-                          class="dropdown-item"
+                    <td>
+                      <span class="d-inline-flex align-items-center gap-2 rounded-pill bg-dark text-white px-3 py-2 fs-7">
+                        <span class="bullet bullet-dot <%= country.statusClass %>"></span>
+                        <%= country.status %>
+                      </span>
+
+                      <% if (country.activationRestricted) { %>
+                        <div class="text-muted fs-8 mt-2">
+                          Activation restricted
+                        </div>
+                      <% } %>
+
+                      <% if (country.retirementRestricted) { %>
+                        <div class="text-muted fs-8 mt-2">
+                          Controlled retirement required
+                        </div>
+                      <% } %>
+                    </td>
+
+                    <td class="text-end">
+                      <div class="d-flex flex-column align-items-end gap-2">
+
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-light-primary text-nowrap"
+                          data-settings-open="<%= country.editForm.id %>"
+                          disabled
                         >
-                          Edit Configuration
-                        </a>
+                          <i class="ki-duotone ki-pencil fs-5" aria-hidden="true">
+                            <span class="path1"></span>
+                            <span class="path2"></span>
+                          </i>
+                          Edit
+                        </button>
 
                         <% country.actions.forEach(function (action) { %>
                           <form
@@ -155,7 +170,7 @@
 
                             <button
                               type="submit"
-                              class="dropdown-item"
+                              class="btn btn-sm btn-light text-nowrap"
                               disabled
                             >
                               <%= action.label %>
@@ -163,218 +178,171 @@
                           </form>
                         <% }); %>
 
-                        <% if (country.activationRestricted) { %>
-                          <button
-                            type="button"
-                            class="dropdown-item"
-                            disabled
-                          >
-                            Activation Restricted
-                          </button>
-                        <% } %>
-
-                        <% if (country.retirementRestricted) { %>
-                          <button
-                            type="button"
-                            class="dropdown-item"
-                            disabled
-                          >
-                            Retirement Procedure Required
-                          </button>
-                        <% } %>
                       </div>
-                    </div>
-                  </td>
-                </tr>
-              <% }); %>
-            </tbody>
-          </table>
-        </div>
-      <% } else { %>
-        <div class="text-muted py-6">
-          No country settings have been configured.
-        </div>
-      <% } %>
-    </div>
-  </section>
-
-  <% if (page.addCountryForm) { %>
-    <%- include("./partials/settings-form", {
-      form: page.addCountryForm,
-      csrfToken: csrfToken
-    }) %>
-  <% } %>
-
-  <section id="country-configuration" class="mb-8">
-    <div class="card card-flush mb-6">
-      <div class="card-header">
-        <div class="card-title">
-          <h2 class="fw-bold fs-4 mb-0">
-            Country Configuration
-          </h2>
-        </div>
-      </div>
-
-      <div class="card-body">
-        <form
-          method="get"
-          action="<%= page.pageUrl %>#country-configuration"
-          class="row g-4 align-items-end"
-        >
-          <div class="col-12 col-md-5">
-            <label class="form-label d-block">
-              Country
-
-              <select
-                name="country"
-                class="form-select mt-2"
-                required
-              >
-                <% page.countryOptions.forEach(function (option) { %>
-                  <option
-                    value="<%= option.value %>"
-                    <% if (option.selected) { %>
-                      selected
-                    <% } %>
-                  >
-                    <%= option.label %>
-                  </option>
+                    </td>
+                  </tr>
                 <% }); %>
-              </select>
-            </label>
+              </tbody>
+
+            </table>
           </div>
 
-          <div class="col-12 col-md-4">
-            <label class="form-label d-block">
-              Facility Type
-
-              <select
-                name="facility"
-                class="form-select mt-2"
-                required
-              >
-                <% page.facilityOptions.forEach(function (option) { %>
-                  <option
-                    value="<%= option.value %>"
-                    <% if (option.selected) { %>
-                      selected
-                    <% } %>
-                  >
-                    <%= option.label %>
-                  </option>
-                <% }); %>
-              </select>
-            </label>
+          <div class="text-muted fs-7 mt-4">
+            Monetary values are shown in each country's configured currency.
           </div>
-
-          <div class="col-12 col-md-3 pb-2">
-            <button
-              type="submit"
-              class="btn btn-light-primary w-100"
-            >
-              View Configuration
-            </button>
-          </div>
-        </form>
-
-        <% if (page.selectedCountryCode) { %>
-          <div class="separator my-5"></div>
-
-          <div class="d-flex flex-wrap gap-6">
-            <div>
-              <div class="text-muted fs-7">
-                Configured Currency
-              </div>
-
-              <div class="fw-bold">
-                <%= page.selectedCurrency %>
-              </div>
-            </div>
-
-            <div>
-              <div class="text-muted fs-7">
-                Default Country
-              </div>
-
-              <div class="fw-bold">
-                <%= page.defaultCountryCode %>
-              </div>
-            </div>
-
-            <div>
-              <div class="text-muted fs-7">
-                Default Currency
-              </div>
-
-              <div class="fw-bold">
-                <%= page.defaultCurrency %>
-              </div>
-            </div>
-          </div>
-
-          <div class="form-text mt-4">
-            Existing currencies are protected against in-place changes.
+        <% } else { %>
+          <div class="text-muted py-4">
+            No countries have been configured.
           </div>
         <% } %>
+
       </div>
-    </div>
+    </section>
 
-    <% page.countryForms.forEach(function (form) { %>
+    <% if (page.addCountryForm) { %>
       <%- include("./partials/settings-form", {
-        form: form,
+        form: page.addCountryForm,
+        csrfToken: csrfToken
+      }) %>
+    <% } %>
+
+    <% page.countries.forEach(function (country) { %>
+      <%- include("./partials/settings-form", {
+        form: country.editForm,
         csrfToken: csrfToken
       }) %>
     <% }); %>
-  </section>
 
-  <section class="mb-8">
-    <h2 class="fw-bold fs-4 mb-5">
-      Platform Policies
-    </h2>
+  <% } else if (page.activeTab === "policies") { %>
 
-    <% page.policies.forEach(function (form) { %>
+    <section class="card card-flush">
+      <div class="card-body p-5 p-md-6">
+
+        <% page.policies.forEach(function (policy, index) { %>
+
+          <div class="<%= index ? 'border-top pt-5 mt-5' : '' %>">
+
+            <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+
+              <h2 class="fw-bold fs-5 mb-0">
+                <%= policy.title %>
+              </h2>
+
+              <button
+                type="button"
+                class="btn btn-sm btn-light-primary"
+                data-settings-open="<%= policy.id %>"
+                disabled
+              >
+                <i class="ki-duotone ki-pencil fs-5" aria-hidden="true">
+                  <span class="path1"></span>
+                  <span class="path2"></span>
+                </i>
+                Edit
+              </button>
+
+            </div>
+
+            <div class="row g-3">
+              <% policy.fields.forEach(function (field) { %>
+                <%
+                  const option = field.options.find(function (item) {
+                    return String(item.value) === String(field.value);
+                  });
+
+                  const displayValue =
+                    field.value === "" ||
+                    field.value === null ||
+                    field.value === undefined
+                      ? "Unavailable"
+                      : option
+                        ? option.label
+                        : field.value;
+                %>
+
+                <div class="col-6 col-lg-3">
+
+                  <div class="text-muted fs-7 mb-1">
+                    <%= field.label %>
+                  </div>
+
+                  <div class="fw-semibold">
+                    <%= displayValue %>
+                  </div>
+
+                </div>
+              <% }); %>
+            </div>
+
+          </div>
+
+        <% }); %>
+
+      </div>
+    </section>
+
+    <% page.policies.forEach(function (policy) { %>
       <%- include("./partials/settings-form", {
-        form: form,
+        form: policy,
         csrfToken: csrfToken
       }) %>
     <% }); %>
-  </section>
 
-  <section>
-    <h2 class="fw-bold fs-4 mb-5">
-      Protected Configuration
-    </h2>
+  <% } else if (page.activeTab === "system") { %>
 
-    <% page.readOnlyPolicies.forEach(function (policy) { %>
-      <div class="card card-flush mb-6">
-        <div class="card-header">
-          <div class="card-title">
-            <h3 class="fw-bold fs-5 mb-0">
-              <%= policy.title %>
-            </h3>
-          </div>
-        </div>
+    <section class="card card-flush">
+      <div class="card-body p-5 p-md-6">
 
-        <div class="card-body">
-          <div class="alert alert-light-info mb-5">
-            <%= policy.notice %>
-          </div>
+        <% page.readOnlyPolicies.forEach(function (policy, index) { %>
 
-          <div class="row g-5">
-            <% policy.fields.forEach(function (field) { %>
-              <div class="col-12 col-md-4">
-                <div class="text-muted fs-7 mb-1">
-                  <%= field.label %>
+          <div class="<%= index ? 'border-top pt-5 mt-5' : '' %>">
+
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <h2 class="fw-bold fs-5 mb-0">
+                <%= policy.title %>
+              </h2>
+
+              <i
+                class="ki-duotone ki-lock fs-5 text-muted"
+                title="Read-only configuration"
+                aria-label="Read-only configuration"
+              >
+                <span class="path1"></span>
+                <span class="path2"></span>
+              </i>
+            </div>
+
+            <div class="row g-3">
+
+              <% policy.fields.forEach(function (field) { %>
+
+                <div class="col-6 col-lg-4">
+                  <div class="text-muted fs-7 mb-1">
+                    <%= field.label %>
+                  </div>
+
+                  <div class="fw-semibold">
+                    <%= field.value %>
+                  </div>
                 </div>
 
-                <div class="fw-semibold">
-                  <%= field.value %>
-                </div>
+              <% }); %>
+
+            </div>
+
+            <% if (policy.notice) { %>
+              <div class="text-muted fs-7 mt-3">
+                <%= policy.notice %>
               </div>
-            <% }); %>
+            <% } %>
+
           </div>
-        </div>
+
+        <% }); %>
+
       </div>
-    <% }); %>
-  </section>
+    </section>
+
+  <% } %>
+
 </div>

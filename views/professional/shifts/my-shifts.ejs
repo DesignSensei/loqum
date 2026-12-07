@@ -15,38 +15,25 @@
 
   </div>
 
-  <div class="card-body pt-0 pb-0">
+  <div class="card-body pt-0 pb-5">
 
-    <nav aria-label="My Shifts categories">
-
-      <ul class="nav nav-stretch nav-line-tabs nav-line-tabs-2x border-transparent fs-6 fw-bold flex-nowrap overflow-auto">
-
-        <% shiftsView.tabs.forEach(function (tab) { %>
-
-          <li class="nav-item flex-shrink-0">
-
-            <a
-              href="<%= tab.url %>"
-              class="nav-link text-active-primary px-3 px-md-5 py-4 <%= tab.isActive ? 'active' : '' %>"
-              <%= tab.isActive ? 'aria-current="page"' : '' %>
-            >
-              <span><%= tab.label %></span>
-
-              <% if (tab.count !== undefined && tab.count !== null) { %>
-                <span class="badge badge-light-primary ms-2">
-                  <%= tab.count %>
-                </span>
-              <% } %>
-
-            </a>
-
-          </li>
-
-        <% }) %>
-
-      </ul>
-
-    </nav>
+    <%- include("../../partials/navigation-tabs", {
+      mode: "page",
+      label: "My Shifts categories",
+      tabs: shiftsView.tabs.map(function (tab) {
+        return {
+          label: tab.label,
+          ...({
+            "pending": { icon: "ki-time", iconPaths: 2 },
+            "confirmed": { icon: "ki-calendar-8", iconPaths: 2 },
+            "completed": { icon: "ki-check-circle", iconPaths: 2 }
+          }[tab.value] || {}),
+          url: tab.url,
+          active: Boolean(tab.isActive),
+          count: tab.count
+        };
+      })
+    }) %>
 
   </div>
 

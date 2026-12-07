@@ -25,6 +25,9 @@ exports.MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 exports.MAX_GENERATION_LOOKAHEAD_DAYS = 366;
 
+// Default calendar-day horizon for newly created Shift work dates.
+exports.DEFAULT_ADVANCE_BOOKING_DAYS = 90;
+
 /* ─────────────────────────────── FINANCIAL RATE PRECISION ─────────────────────────────── */
 
 /**

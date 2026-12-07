@@ -177,3 +177,116 @@
     transition: none !important;
   }
 }
+
+/* =========================================================
+   LOQUM SHARED NAVIGATION TABS
+   ========================================================= */
+
+.nav.loqum-navigation-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  list-style: none;
+}
+
+.nav.loqum-navigation-tabs > .nav-item {
+  flex: 0 0 auto;
+  margin: 0;
+  max-width: 100%;
+}
+
+.nav.loqum-navigation-tabs > .nav-item > .nav-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 42px;
+  padding: 0.65rem 1.4rem;
+  margin: 0;
+  border: 0;
+  border-radius: 50rem;
+  background-color: var(--bs-body-bg, #ffffff);
+  color: var(--bs-gray-900, #071437);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.nav.loqum-navigation-tabs > .nav-item > .nav-link:not(.active):hover {
+  background-color: var(--bs-primary-light, #f1eaff);
+  color: var(--bs-primary, #7024ff);
+}
+
+.nav.loqum-navigation-tabs > .nav-item > .nav-link.active,
+.nav.loqum-navigation-tabs > .nav-item > .nav-link.active:hover {
+  background-color: var(--bs-primary, #7024ff);
+  color: var(--bs-primary-inverse, #ffffff);
+  border: 0;
+}
+
+.nav.loqum-navigation-tabs > .nav-item > .nav-link:focus-visible {
+  outline: 2px solid var(--bs-primary, #7024ff);
+  outline-offset: 3px;
+}
+
+.loqum-navigation-tabs .loqum-navigation-tabs__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 50rem;
+  background-color: var(--bs-primary-light, #f1eaff);
+  color: var(--bs-primary, #7024ff);
+  font-weight: 600;
+}
+
+.loqum-navigation-tabs .nav-link.active .loqum-navigation-tabs__count {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: var(--bs-primary-inverse, #ffffff);
+}
+
+@media (max-width: 575.98px) {
+  .nav.loqum-navigation-tabs {
+    gap: 0.4rem;
+  }
+
+  .nav.loqum-navigation-tabs > .nav-item > .nav-link {
+    min-height: 42px;
+    padding: 0.6rem 1rem;
+    font-size: 0.9rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav.loqum-navigation-tabs > .nav-item > .nav-link {
+    transition: none;
+  }
+}
+
+/* LOQUM NAVIGATION TAB ICONS */
+
+.nav.loqum-navigation-tabs > .nav-item > .nav-link > .ki-duotone {
+  flex: 0 0 auto;
+  margin: 0;
+  line-height: 1;
+  color: inherit;
+}
+
+.nav.loqum-navigation-tabs > .nav-item > .nav-link > .ki-duotone > span,
+.nav.loqum-navigation-tabs > .nav-item > .nav-link > .ki-duotone > span::before,
+.nav.loqum-navigation-tabs > .nav-item > .nav-link > .ki-duotone::before {
+  color: inherit;
+}

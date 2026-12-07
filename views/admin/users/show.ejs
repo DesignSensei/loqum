@@ -28,13 +28,7 @@
       </div>
     </div>
 
-    <a
-      href="<%= userView.refreshUrl %>"
-      class="btn btn-light-primary"
-    >
-      <i class="ki-outline ki-arrows-circle fs-3 me-1"></i>
-      Refresh
-    </a>
+
   </div>
 
   <div class="row g-5 mb-8">
@@ -63,36 +57,23 @@
 
   <div class="card card-flush">
     <div class="card-header border-0 pt-5">
-      <ul
-        class="nav nav-stretch nav-line-tabs nav-line-tabs-2x border-transparent fs-5 fw-bold"
-        role="tablist"
-      >
-        <% userView.tabs.forEach(function (tab) { %>
-          <li class="nav-item" role="presentation">
-            <button
-              type="button"
-              class="nav-link text-active-primary me-8 <%= tab.active ? 'active' : '' %>"
-              id="adminUserTab-<%= tab.key %>"
-              data-bs-toggle="tab"
-              data-bs-target="#adminUserPanel-<%= tab.key %>"
-              role="tab"
-              aria-controls="adminUserPanel-<%= tab.key %>"
-              aria-selected="<%= tab.active ? 'true' : 'false' %>"
-            >
-              <%= tab.label %>
-
-              <% if (tab.requiresAttention) { %>
-                <span
-                  class="badge badge-circle badge-warning ms-2"
-                  title="Verification requires attention"
-                >
-                  !
-                </span>
-              <% } %>
-            </button>
-          </li>
-        <% }); %>
-      </ul>
+      <%- include("../../partials/navigation-tabs", {
+        mode: "panel",
+        label: "User details sections",
+        tabs: userView.tabs.map(function (tab) {
+          return {
+            id: "adminUserTab-" + tab.key,
+            target: "adminUserPanel-" + tab.key,
+            label: tab.label,
+          ...({
+            "overview": { icon: "ki-chart-simple", iconPaths: 4 },
+            "verification": { icon: "ki-verify", iconPaths: 2 }
+          }[tab.key] || {}),
+            active: Boolean(tab.active),
+            requiresAttention: Boolean(tab.requiresAttention)
+          };
+        })
+      }) %>
     </div>
 
     <div class="card-body pt-6">

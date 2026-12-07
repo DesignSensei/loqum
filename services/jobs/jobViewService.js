@@ -4,6 +4,8 @@ const { badgeClass, formatStatus } = require("../../utils/statusHelper");
 const Job = require("../../models/Job");
 
 const {
+  JOB_RECRUITMENT_STATUSES,
+  JOB_PUBLICATION_STATUSES,
   JOB_EMPLOYMENT_TYPES,
   JOB_WORKPLACE_TYPES,
   JOB_COMPENSATION_TYPES,
@@ -452,7 +454,14 @@ class JobViewService {
   }
 
   static buildStatusFilterItems({ counts = {}, selected = "all", key, buildUrl }) {
-    const statuses = new Set(["all"]);
+    const supportedStatuses =
+      key === "recruitmentStatus"
+        ? JOB_RECRUITMENT_STATUSES
+        : key === "publicationStatus"
+          ? JOB_PUBLICATION_STATUSES
+          : [];
+
+    const statuses = new Set(["all", ...supportedStatuses]);
     Object.keys(counts || {}).forEach((status) => statuses.add(status));
     if (selected) {
       statuses.add(selected);

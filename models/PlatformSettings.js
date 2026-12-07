@@ -8,13 +8,10 @@ const {
   requiredPositiveMinorUnitAmountField,
 } = require("./helpers/schemaFields");
 
-const { FINANCIAL_RATE_SCALE } = require("../constants/shiftPosting");
+const { FINANCIAL_RATE_SCALE, DEFAULT_ADVANCE_BOOKING_DAYS, MAX_GENERATION_LOOKAHEAD_DAYS } = require("../constants/shiftPosting");
 
 const money = require("../utils/money");
 
-const FACILITY_TYPES = ["pharmacy", "clinic", "hospital", "laboratory"];
-
-const MAX_OCCURRENCES_PER_PARENT_SHIFT = 30;
 const FREE_JOB_POSTS_PER_MONTH = 1;
 const FREE_JOB_POST_ROLLOVER_ENABLED = false;
 
@@ -62,19 +59,13 @@ const isSupportedFinancialRate = (value) => {
  *   charge is secured through the employer wallet or Paystack.
  * - No additional payment is required when a professional is accepted.
  *
- * Protected Shift exposure limits apply only to funded, published and initially
- * unassigned parent Shifts that still contain fillable occurrences.
- * Replacement hiring does not create new initial exposure.
- *
- * Exposure reduces as occurrences are assigned, cancelled, expire unfilled or
- * become refund-eligible. Facility policies are centrally configured, with no
- * employer-specific or branch-specific overrides.
+ * Advance booking is a universal policy for newly created Shifts.
+ * Existing Shift pricing, funding and settlement snapshots remain unchanged.
  *
  * COUNTRY SETTINGS:
  *
  * Active countrySettings entries are the preferred source for currency,
- * platform fees, external employer top-up limits, withdrawal limits, and
- * facility-based Protected Shift limits.
+ * platform fees, external employer top-up limits and withdrawal limits.
  *
  * Monetary limits are stored in currency minor units. Global fee, external
  * top-up and withdrawal fields remain fallbacks for existing services.
@@ -266,75 +257,6 @@ const isSupportedFinancialRate = (value) => {
  * Credits remain disabled until deliberately activated.
  */
 
-/* ------------------------------- PROTECTED SHIFT LIMITS ------------------------------- */
-
-const protectedShiftFacilityPolicySchema = new mongoose.Schema(
-  {
-    maxOccurrencesPerParentShift: requiredPositiveSafeIntegerField({
-      label: "maxOccurrencesPerParentShift",
-      maximum: MAX_OCCURRENCES_PER_PARENT_SHIFT,
-    }),
-
-    maxOpenFundedUnassignedParentsPerBranch: requiredPositiveSafeIntegerField({
-      label: "maxOpenFundedUnassignedParentsPerBranch",
-    }),
-
-    maxOpenFundedUnassignedAmountMinorPerBranch: requiredPositiveMinorUnitAmountField(
-      "maxOpenFundedUnassignedAmountMinorPerBranch"
-    ),
-
-    maxOpenFundedUnassignedAmountMinorPerBusiness: requiredPositiveMinorUnitAmountField(
-      "maxOpenFundedUnassignedAmountMinorPerBusiness"
-    ),
-
-    maxAdvanceBookingDays: requiredPositiveSafeIntegerField({
-      label: "maxAdvanceBookingDays",
-    }),
-  },
-  {
-    _id: false,
-  }
-);
-
-protectedShiftFacilityPolicySchema.pre("validate", function validateProtectedShiftFacilityPolicy() {
-  if (
-    this.maxOpenFundedUnassignedAmountMinorPerBranch >
-    this.maxOpenFundedUnassignedAmountMinorPerBusiness
-  ) {
-    this.invalidate(
-      "maxOpenFundedUnassignedAmountMinorPerBusiness",
-      "The business funded-unassigned amount limit cannot be lower than the branch limit."
-    );
-  }
-});
-
-const protectedShiftLimitsSchema = new mongoose.Schema(
-  {
-    pharmacy: {
-      type: protectedShiftFacilityPolicySchema,
-      required: true,
-    },
-
-    clinic: {
-      type: protectedShiftFacilityPolicySchema,
-      required: true,
-    },
-
-    hospital: {
-      type: protectedShiftFacilityPolicySchema,
-      required: true,
-    },
-
-    laboratory: {
-      type: protectedShiftFacilityPolicySchema,
-      required: true,
-    },
-  },
-  {
-    _id: false,
-  }
-);
-
 /* ------------------------------- COUNTRY SETTINGS ------------------------------- */
 
 const countrySettingSchema = new mongoose.Schema(
@@ -377,11 +299,6 @@ const countrySettingSchema = new mongoose.Schema(
     minimumProfessionalWithdrawalAmount: requiredPositiveMinorUnitAmountField(
       "minimumProfessionalWithdrawalAmount"
     ),
-
-    protectedShiftLimits: {
-      type: protectedShiftLimitsSchema,
-      required: true,
-    },
 
     isActive: {
       type: Boolean,
@@ -586,6 +503,14 @@ const platformSettingsSchema = new mongoose.Schema(
     minimumProfessionalWithdrawalAmount: requiredPositiveMinorUnitAmountField(
       "minimumProfessionalWithdrawalAmount"
     ),
+
+    // --- SHIFT BOOKING POLICY ---
+
+    maxAdvanceBookingDays: requiredPositiveSafeIntegerField({
+      label: "maxAdvanceBookingDays",
+      defaultValue: DEFAULT_ADVANCE_BOOKING_DAYS,
+      maximum: MAX_GENERATION_LOOKAHEAD_DAYS,
+    }),
 
     // --- OVERTIME RULES ---
 
@@ -942,37 +867,6 @@ platformSettingsSchema.methods.getActiveCountrySetting = function getActiveCount
   );
 };
 
-platformSettingsSchema.methods.getProtectedShiftLimits = function getProtectedShiftLimits({
-  countryCode,
-  facilityType,
-}) {
-  const normalizedFacilityType = String(facilityType || "")
-    .toLowerCase()
-    .trim();
-
-  if (!FACILITY_TYPES.includes(normalizedFacilityType)) {
-    throw new Error(`Unsupported facility type: ${normalizedFacilityType || "missing"}`);
-  }
-
-  const countrySetting = this.getActiveCountrySetting(countryCode);
-
-  if (!countrySetting) {
-    const normalizedCountryCode = String(countryCode || this.defaultCountryCode)
-      .toUpperCase()
-      .trim();
-
-    throw new Error(`No active country setting exists for ${normalizedCountryCode}.`);
-  }
-
-  const limits = countrySetting.protectedShiftLimits?.[normalizedFacilityType];
-
-  if (!limits) {
-    throw new Error(`No Protected Shift limits exist for facility type ${normalizedFacilityType}.`);
-  }
-
-  return limits;
-};
-
 /* ------------------------------- CROSS-FIELD VALIDATION ------------------------------- */
 
 platformSettingsSchema.pre("validate", function validatePlatformSettings() {
@@ -1033,25 +927,6 @@ platformSettingsSchema.pre("validate", function validatePlatformSettings() {
       );
     }
 
-    if (!countrySetting.protectedShiftLimits) {
-      this.invalidate(
-        "countrySettings",
-        `Country ${countrySetting.countryCode} must have Protected Shift limits.`
-      );
-
-      continue;
-    }
-
-    for (const facilityType of FACILITY_TYPES) {
-      const facilityPolicy = countrySetting.protectedShiftLimits[facilityType];
-
-      if (!facilityPolicy) {
-        this.invalidate(
-          "countrySettings",
-          `Country ${countrySetting.countryCode} must have a Protected Shift policy for ${facilityType}.`
-        );
-      }
-    }
   }
 
   const defaultCountrySetting = countrySettings.find(

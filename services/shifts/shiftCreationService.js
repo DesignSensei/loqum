@@ -1206,6 +1206,13 @@ class ShiftCreationService {
       currentTime: normalizedCurrentTime,
     });
 
+    // Apply the policy to new engagements only, not existing funding or assignments.
+    ShiftScheduleService.assertAdvanceBookingHorizon({
+      lastOccurrenceDate: schedule.lastOccurrenceDate,
+      currentTime: normalizedCurrentTime,
+      maxAdvanceBookingDays: shiftPostingSettings.bookingPolicy?.maxAdvanceBookingDays,
+    });
+
     ShiftCreationService.assertSafeCapacity(schedule, requiredProfessionals);
 
     const { shiftId, referenceCode } = ShiftCreationService.createShiftIdentity();

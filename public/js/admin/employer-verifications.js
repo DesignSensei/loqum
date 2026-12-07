@@ -448,6 +448,27 @@ var AdminEmployerVerifications = (function () {
     highlightSelectedEmployer();
   }
 
+  function updateVerificationSummary(section, summary) {
+    var container = root.querySelector(
+      '[data-verification-summary="' + section + '"]'
+    );
+
+    if (!container) return;
+
+    container.querySelectorAll("[data-summary-key]").forEach(function (element) {
+      var key = element.getAttribute("data-summary-key");
+      var count = summary?.[key];
+
+      if (Number.isSafeInteger(count) && count >= 0) {
+        element.textContent = count.toLocaleString("en-NG");
+        element.removeAttribute("title");
+      } else {
+        element.textContent = "\u2014";
+        element.setAttribute("title", "Summary unavailable");
+      }
+    });
+  }
+
   function loadEmployers() {
     var requestId = ++state.employerRequestId;
     var params = new URLSearchParams({
@@ -462,11 +483,13 @@ var AdminEmployerVerifications = (function () {
         if (requestId !== state.employerRequestId) return;
         renderEmployerQueue(Array.isArray(data.employers) ? data.employers : []);
         updateEmployerPagination(data.pagination || {});
+        updateVerificationSummary("cac", data.summary);
       })
       .catch(function (error) {
         if (requestId !== state.employerRequestId) return;
         renderEmployerQueue([]);
         setText(elements.queueCount, "Unable to load employers");
+        updateVerificationSummary("cac", null);
         showFeedback(errorMessage(error, "Unable to load employer queue."), "danger");
       })
       .finally(function () {
@@ -729,11 +752,13 @@ var AdminEmployerVerifications = (function () {
         if (requestId !== state.permitRequestId) return;
         renderPermitQueue(Array.isArray(data.permits) ? data.permits : []);
         updatePermitPagination(data.pagination || {});
+        updateVerificationSummary("permit", data.summary);
       })
       .catch(function (error) {
         if (requestId !== state.permitRequestId) return;
         renderPermitQueue([]);
         setText(elements.permitQueueCount, "Unable to load permits");
+        updateVerificationSummary("permit", null);
         showFeedback(errorMessage(error, "Unable to load permit queue."), "danger");
       })
       .finally(function () {
@@ -1064,12 +1089,38 @@ var AdminEmployerVerifications = (function () {
     loadPermits();
   }
 
+  function bindQueueFilter(element, handler) {
+    if (!element) return;
+
+    if (
+      window.jQuery &&
+      typeof window.jQuery.fn.select2 === "function"
+    ) {
+      var $select = window.jQuery(element);
+
+      if (!$select.data("select2")) {
+        $select.select2({
+          width: "100%",
+          minimumResultsForSearch: Infinity
+        });
+      }
+
+      $select
+        .off("change.loqumVerification")
+        .on("change.loqumVerification", handler);
+
+      return;
+    }
+
+    element.addEventListener("change", handler);
+  }
+
   function attachEvents() {
     elements.refreshQueue?.addEventListener("click", function () {
       clearFeedback();
       loadEmployers();
     });
-    elements.statusFilter?.addEventListener("change", handleEmployerFilter);
+    bindQueueFilter(elements.statusFilter, handleEmployerFilter);
     elements.previousPage?.addEventListener("click", function () {
       if (state.actionPending || state.employerPage <= 1) return;
       state.employerPage -= 1;
@@ -1091,7 +1142,7 @@ var AdminEmployerVerifications = (function () {
       clearFeedback();
       loadPermits();
     });
-    elements.permitStatusFilter?.addEventListener("change", handlePermitFilter);
+    bindQueueFilter(elements.permitStatusFilter, handlePermitFilter);
     elements.permitPreviousPage?.addEventListener("click", function () {
       if (state.actionPending || state.permitPage <= 1) return;
       state.permitPage -= 1;

@@ -11,37 +11,49 @@
 
   <div id="financialActionFeedback" class="alert d-none mb-6" role="alert" aria-live="polite"></div>
 
-  <ul class="nav nav-tabs nav-line-tabs nav-line-tabs-2x fw-bold mb-8" role="tablist">
-    <li class="nav-item">
-      <button type="button" class="nav-link active" data-bs-toggle="tab" data-bs-target="#overview">
-        Overview
-      </button>
-    </li>
-
-    <li class="nav-item">
-      <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#executions">
-        Execution History
-      </button>
-    </li>
-
-    <li class="nav-item">
-      <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#evidence">
-        Provider Evidence
-      </button>
-    </li>
-
-    <li class="nav-item">
-      <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#timeline">
-        Recorded Timeline
-      </button>
-    </li>
-
-    <li class="nav-item">
-      <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#actions">
-        Administrative Actions
-      </button>
-    </li>
-  </ul>
+  <div class="mb-5">
+    <%- include("../../partials/navigation-tabs", {
+      mode: "panel",
+      label: "Financial obligation sections",
+      tabs: [
+        {
+          target: "overview",
+          label: "Overview",
+          icon: "ki-chart-simple",
+          iconPaths: 4,
+          active: true
+        },
+        {
+          target: "executions",
+          label: "Execution History",
+          icon: "ki-arrows-circle",
+          iconPaths: 2,
+          active: false
+        },
+        {
+          target: "evidence",
+          label: "Provider Evidence",
+          icon: "ki-file-down",
+          iconPaths: 2,
+          active: false
+        },
+        {
+          target: "timeline",
+          label: "Recorded Timeline",
+          icon: "ki-time",
+          iconPaths: 2,
+          active: false
+        },
+        {
+          target: "actions",
+          label: "Administrative Actions",
+          icon: "ki-user-tick",
+          iconPaths: 3,
+          active: false
+        }
+      ]
+    }) %>
+  </div>
 
   <div class="tab-content">
     <%- include("./partials/overview") %>

@@ -1078,6 +1078,31 @@ class ShiftScheduleService {
     };
   }
 
+  // Compare local work dates, not elapsed hours. The final work date must
+  // fall within the inclusive horizon; overnight shifts may finish next day.
+  static assertAdvanceBookingHorizon({ lastOccurrenceDate, currentTime, maxAdvanceBookingDays }) {
+    if (!Number.isSafeInteger(maxAdvanceBookingDays) || maxAdvanceBookingDays < 1 ||
+        maxAdvanceBookingDays > MAX_GENERATION_LOOKAHEAD_DAYS) {
+      throw createShiftError({
+        message: "The advance booking policy is invalid.",
+        code: "INVALID_SHIFT_BOOKING_POLICY",
+        statusCode: 500,
+      });
+    }
+    const today = ShiftScheduleService.extractLocalDateTimeParts(currentTime).localDate;
+    const latestDate = ShiftScheduleService.addDaysToLocalDate(today, maxAdvanceBookingDays);
+    const lastDate = ShiftScheduleService.normalizeLocalDate(lastOccurrenceDate, "lastOccurrenceDate");
+    if (lastDate > latestDate) {
+      throw createShiftError({
+        message: `All work dates must be within ${maxAdvanceBookingDays} days. Latest allowed date: ${latestDate}.`,
+        code: "SHIFT_ADVANCE_BOOKING_LIMIT_EXCEEDED",
+        statusCode: 400,
+        details: { maxAdvanceBookingDays, latestDate },
+      });
+    }
+    return latestDate;
+  }
+
   static assertShiftData(shiftData) {
     if (!shiftData || typeof shiftData !== "object" || Array.isArray(shiftData)) {
       throw createShiftError({

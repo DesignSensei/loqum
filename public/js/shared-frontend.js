@@ -432,6 +432,155 @@
     groups.forEach(convertFilterGroup);
   }
 
+  function initializeAdminListFilters() {
+    const $ = window.jQuery;
+
+    document.querySelectorAll("[data-admin-list-filters]")
+      .forEach(form => {
+
+        if (form.dataset.adminFiltersReady === "true") return;
+        form.dataset.adminFiltersReady = "true";
+
+        if (!$ || typeof $.fn.select2 !== "function") return;
+
+        form.querySelectorAll('select[data-control="select2"]')
+          .forEach(select => {
+            if (!$(select).data("select2")) {
+              $(select).select2({
+                width: "100%",
+                minimumResultsForSearch: Infinity
+              });
+            }
+          });
+
+        const controls = {};
+
+        form.querySelectorAll("[data-admin-filter-lookup]")
+          .forEach(input => {
+            const kind = input.dataset.adminFilterLookup;
+            const initialValue = input.value;
+
+            const select = document.createElement("select");
+
+            select.name = input.name;
+            select.id = input.id;
+            select.className = "form-select form-select-solid";
+
+            select.add(new Option("", ""));
+
+            if (initialValue) {
+              select.add(new Option(
+                initialValue,
+                initialValue,
+                true,
+                true
+              ));
+            }
+
+            input.replaceWith(select);
+
+            const $select = $(select);
+
+            try {
+              $select.select2({
+                width: "100%",
+                placeholder: kind === "employer"
+                  ? "All employers"
+                  : "All branches",
+                allowClear: true,
+                minimumInputLength: kind === "employer" ? 2 : 0,
+                ajax: {
+                  url: "/admin/filter-options",
+                  dataType: "json",
+                  delay: 300,
+                  data: function (params) {
+                    return {
+                      kind,
+                      q: params.term || "",
+                      page: params.page || 1,
+                      employer: kind === "branch"
+                        ? controls.employer?.val() || ""
+                        : ""
+                    };
+                  },
+                  processResults: function (response) {
+                    return response;
+                  }
+                }
+              });
+            } catch (error) {
+              select.replaceWith(input);
+              return;
+            }
+
+            controls[kind] = $select;
+
+            if (initialValue) {
+              $.getJSON("/admin/filter-options", {
+                kind,
+                id: initialValue,
+                employer: kind === "branch"
+                  ? controls.employer?.val() || ""
+                  : ""
+              }).done(function (response) {
+                if (
+                  $select.val() !== initialValue ||
+                  !response.results?.[0]
+                ) return;
+
+                const record = response.results[0];
+
+                if (record.id !== initialValue) return;
+
+                for (const option of select.options) {
+                  if (option.value === initialValue) {
+                    option.textContent = record.text;
+                  }
+                }
+
+                $select.trigger("change.select2");
+              });
+            }
+          });
+
+        if (controls.employer && controls.branch) {
+          controls.employer.on(
+            "change.loqumAdminFilters",
+            function () {
+              controls.branch.empty()
+                .append(new Option("", ""))
+                .val(null)
+                .trigger("change.select2");
+            }
+          );
+        }
+      });
+
+    document.querySelectorAll("[data-admin-page-size-form]")
+      .forEach(form => {
+        const select = form.querySelector('select[name="pageSize"]');
+
+        if (!select || form.dataset.pageSizeReady) return;
+
+        form.dataset.pageSizeReady = "true";
+
+        const submit = () => form.requestSubmit();
+
+        if ($ && typeof $.fn.select2 === "function") {
+          if (!$(select).data("select2")) {
+            $(select).select2({
+              width: "125px",
+              minimumResultsForSearch: Infinity
+            });
+          }
+
+          $(select).on("change.loqumPageSize", submit);
+        } else {
+          select.addEventListener("change", submit);
+        }
+      });
+  }
+
   function initialize() {
     const root = document.getElementById("kt_app_content") || document.getElementById("main");
 
@@ -439,6 +588,7 @@
     observeStatusUpdates(root);
     initializeSidebar();
     initializeFilters();
+    initializeAdminListFilters();
   }
 
   if (document.readyState === "loading") {

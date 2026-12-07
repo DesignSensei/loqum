@@ -1,0 +1,100 @@
+<%# views/partials/navigation-tabs.ejs %>
+
+<% const isPanel = mode === "panel"; %>
+
+<% if (!isPanel) { %>
+  <nav aria-label="<%= label %>">
+<% } %>
+
+<ul
+  class="nav loqum-navigation-tabs <%= isPanel ? 'nav-tabs' : '' %>"
+  <% if (isPanel) { %>
+    role="tablist"
+    aria-label="<%= label %>"
+  <% } %>
+>
+  <% tabs.forEach(function (tab) { %>
+
+    <li
+      class="nav-item"
+      <% if (isPanel) { %>role="presentation"<% } %>
+    >
+
+      <% if (isPanel) { %>
+
+        <button
+          type="button"
+          class="nav-link <%= tab.active ? 'active' : '' %>"
+          <% if (tab.id) { %>
+            id="<%= tab.id %>"
+          <% } %>
+          data-bs-toggle="tab"
+          data-bs-target="#<%= tab.target %>"
+          role="tab"
+          aria-controls="<%= tab.target %>"
+          aria-selected="<%= tab.active ? 'true' : 'false' %>"
+        >
+
+      <% } else { %>
+
+        <a
+          href="<%= tab.url %>"
+          class="nav-link <%= tab.active ? 'active' : '' %>"
+          <% if (tab.active) { %>
+            aria-current="page"
+          <% } %>
+        >
+
+      <% } %>
+
+        <% if (
+          typeof tab.icon === "string" &&
+          /^ki-[a-z0-9-]+$/.test(tab.icon) &&
+          Number.isInteger(tab.iconPaths) &&
+          tab.iconPaths >= 1 &&
+          tab.iconPaths <= 12
+        ) { %>
+
+          <i
+            class="ki-duotone <%= tab.icon %> fs-3"
+            aria-hidden="true"
+          >
+            <% for (let i = 1; i <= tab.iconPaths; i++) { %>
+              <span class="path<%= i %>"></span>
+            <% } %>
+          </i>
+
+        <% } %>
+
+        <span><%= tab.label %></span>
+
+        <% if (tab.count !== undefined && tab.count !== null) { %>
+          <span class="badge loqum-navigation-tabs__count">
+            <%= tab.count %>
+          </span>
+        <% } %>
+
+        <% if (tab.requiresAttention) { %>
+          <span
+            class="badge badge-circle badge-warning"
+            title="Verification requires attention"
+            aria-label="Verification requires attention"
+          >
+            !
+          </span>
+        <% } %>
+
+      <% if (isPanel) { %>
+        </button>
+      <% } else { %>
+        </a>
+      <% } %>
+
+    </li>
+
+  <% }); %>
+</ul>
+
+<% if (!isPanel) { %>
+  </nav>
+<% } %>

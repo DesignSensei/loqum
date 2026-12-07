@@ -337,6 +337,76 @@ class AdminEmployerVerificationService {
     };
   }
 
+  static async countVerificationSummary(Model, conditions) {
+    const group = { _id: null };
+
+    for (const [key, condition] of Object.entries(conditions)) {
+      group[key] = {
+        $sum: {
+          $cond: [condition, 1, 0]
+        }
+      };
+    }
+
+    const [result] = await Model.aggregate([
+      { $group: group }
+    ]);
+
+    return Object.fromEntries(
+      Object.keys(conditions).map(key => [
+        key,
+        result?.[key] ?? 0
+      ])
+    );
+  }
+
+  static async getCACSummary() {
+    return this.countVerificationSummary(EmployerProfile, {
+      requiresReview: {
+        $in: ["$cacVerificationStatus", ["pending", "needs_review"]]
+      },
+      verified: {
+        $eq: ["$cacVerificationStatus", "verified"]
+      },
+      rejected: {
+        $eq: ["$cacVerificationStatus", "rejected"]
+      },
+      restricted: {
+        $eq: ["$accountStatus", "restricted"]
+      }
+    });
+  }
+
+  static async getFacilityPermitSummary() {
+    const notRevoked = {
+      $eq: [{ $ifNull: ["$revokedAt", null] }, null]
+    };
+
+    return this.countVerificationSummary(FacilityPermit, {
+      requiresReview: {
+        $and: [
+          { $in: ["$status", ["pending", "needs_review"]] },
+          notRevoked
+        ]
+      },
+      verified: {
+        $and: [
+          { $eq: ["$status", "verified"] },
+          notRevoked
+        ]
+      },
+      rejected: {
+        $and: [
+          { $eq: ["$status", "rejected"] },
+          notRevoked
+        ]
+      },
+      revoked: {
+        $ne: [{ $ifNull: ["$revokedAt", null] }, null]
+      }
+    });
+  }
+
   static async listEmployers({ adminUserId, status, page, limit }) {
     await this.assertAdmin(adminUserId);
 
@@ -355,10 +425,14 @@ class AdminEmployerVerificationService {
     const employers = await this.getEmployerListSummaries(result?.employers || []);
     const total = result?.count?.[0]?.total || 0;
 
+    const summary = await this.getCACSummary()
+      .catch(() => null);
+
     return {
       success: true,
       data: {
         employers,
+        summary,
         pagination: {
           page: currentPage,
           limit: pageSize,
@@ -573,10 +647,16 @@ class AdminEmployerVerificationService {
       FacilityPermit.countDocuments(query),
     ]);
 
+    const summary =
+      query.business || query.branch
+        ? null
+        : await this.getFacilityPermitSummary().catch(() => null);
+
     return {
       success: true,
       data: {
         permits,
+        summary,
         pagination: {
           page: currentPage,
           limit: pageSize,

@@ -3,43 +3,25 @@
 
 <div class="container-fluid py-5" id="adminUsers">
 
-  <!-- Page header -->
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-4 mb-8">
-    <div>
-      <h1 class="fs-2x fw-bold text-gray-900 mb-2">
-        <%= usersView.heading %>
-      </h1>
 
-      <p class="text-gray-600 fs-6 mb-0">
-        <%= usersView.description %>
-      </p>
-    </div>
-
-    <a
-      href="<%= usersView.refreshUrl %>"
-      class="btn btn-light-primary"
-    >
-      <i class="ki-duotone ki-arrows-circle fs-2 me-1">
-        <span class="path1"></span>
-        <span class="path2"></span>
-      </i>
-      Refresh
-    </a>
-  </div>
 
   <!-- Role navigation -->
-  <div class="d-flex flex-wrap gap-3 mb-8">
-    <% usersView.navigation.forEach(function (tab) { %>
-
-      <a
-        href="<%= tab.url %>"
-        class="btn <%= tab.active ? 'btn-primary' : 'btn-light' %>"
-        <% if (tab.active) { %>aria-current="page"<% } %>
-      >
-        <%= tab.label %>
-      </a>
-
-    <% }); %>
+  <div class="mb-5">
+    <%- include("../../partials/navigation-tabs", {
+      mode: "page",
+      label: "User directory sections",
+      tabs: usersView.navigation.map(function (tab) {
+        return {
+          label: tab.label,
+          ...({
+            "employers": { icon: "ki-briefcase", iconPaths: 3 },
+            "professionals": { icon: "ki-people", iconPaths: 5 }
+          }[String(tab.label).trim().toLowerCase()] || {}),
+          url: tab.url,
+          active: Boolean(tab.active)
+        };
+      })
+    }) %>
   </div>
 
   <!-- Summary cards -->

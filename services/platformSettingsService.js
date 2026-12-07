@@ -1,7 +1,7 @@
 // services/platformSettingsService.js
 
 const PlatformSettings = require("../models/PlatformSettings");
-const { FINANCIAL_RATE_SCALE } = require("../constants/shiftPosting");
+const { FINANCIAL_RATE_SCALE, DEFAULT_ADVANCE_BOOKING_DAYS, MAX_GENERATION_LOOKAHEAD_DAYS } = require("../constants/shiftPosting");
 
 const money = require("../utils/money");
 const logger = require("../utils/logger");
@@ -269,7 +269,6 @@ class PlatformSettingsService {
     });
   }
 
-
   /* ─────────────────────────────── ATTENDANCE SETTINGS ─────────────────────────────── */
 
   static buildAttendanceSettings(settings) {
@@ -481,6 +480,23 @@ class PlatformSettingsService {
     return this.buildJobBoardPolicy(settings);
   }
 
+  static buildShiftBookingPolicy(settings) {
+    const days = settings.maxAdvanceBookingDays === undefined
+      ? DEFAULT_ADVANCE_BOOKING_DAYS
+      : settings.maxAdvanceBookingDays;
+
+    this.assertPositiveInteger(days, "maxAdvanceBookingDays");
+
+    if (days > MAX_GENERATION_LOOKAHEAD_DAYS) {
+      throw this.createSettingsError({
+        message: "The advance booking horizon exceeds the schedule generation limit.",
+        code: "INVALID_SHIFT_BOOKING_POLICY",
+      });
+    }
+
+    return { maxAdvanceBookingDays: days };
+  }
+
   static async getShiftPostingSettings(countryCode) {
     const settings = await this.getActiveSettings();
 
@@ -494,6 +510,8 @@ class PlatformSettingsService {
 
         platformFeeRate: countrySettings.platformFeeRate,
       },
+
+      bookingPolicy: this.buildShiftBookingPolicy(settings),
 
       attendance: this.buildAttendanceSettings(settings),
 

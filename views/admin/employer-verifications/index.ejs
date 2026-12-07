@@ -8,15 +8,6 @@
   data-employer-base-url="/admin/employers"
 >
   <!--begin::Page header-->
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-4 mb-8">
-    <div>
-      <h1 class="fw-bold fs-2 mb-2">Employer Verification</h1>
-      <div class="text-muted fw-semibold fs-6">
-        Review business CAC registration and branch-specific facility permits.
-      </div>
-    </div>
-  </div>
-  <!--end::Page header-->
 
   <!--begin::Feedback-->
   <div
@@ -28,45 +19,30 @@
   <!--end::Feedback-->
 
   <!--begin::Verification tabs-->
-  <ul class="nav nav-tabs nav-line-tabs nav-line-tabs-2x fs-6 fw-bold mb-8" role="tablist">
-    <li class="nav-item" role="presentation">
-      <button
-        type="button"
-        class="nav-link active"
-        id="employerCACVerificationTab"
-        data-bs-toggle="tab"
-        data-bs-target="#employerCACVerificationPane"
-        role="tab"
-        aria-controls="employerCACVerificationPane"
-        aria-selected="true"
-      >
-        <i class="ki-duotone ki-verify fs-3 me-2">
-          <span class="path1"></span>
-          <span class="path2"></span>
-        </i>
-        CAC Verification
-      </button>
-    </li>
-
-    <li class="nav-item" role="presentation">
-      <button
-        type="button"
-        class="nav-link"
-        id="facilityPermitVerificationTab"
-        data-bs-toggle="tab"
-        data-bs-target="#facilityPermitVerificationPane"
-        role="tab"
-        aria-controls="facilityPermitVerificationPane"
-        aria-selected="false"
-      >
-        <i class="ki-duotone ki-shield-tick fs-3 me-2">
-          <span class="path1"></span>
-          <span class="path2"></span>
-        </i>
-        Facility Permits
-      </button>
-    </li>
-  </ul>
+  <div class="mb-5">
+    <%- include("../../partials/navigation-tabs", {
+      mode: "panel",
+      label: "Employer verification sections",
+      tabs: [
+        {
+          id: "employerCACVerificationTab",
+          target: "employerCACVerificationPane",
+          label: "CAC Verification",
+          icon: "ki-verify",
+          iconPaths: 2,
+          active: true
+        },
+        {
+          id: "facilityPermitVerificationTab",
+          target: "facilityPermitVerificationPane",
+          label: "Facility Permits",
+          icon: "ki-shield-tick",
+          iconPaths: 2,
+          active: false
+        }
+      ]
+    }) %>
+  </div>
   <!--end::Verification tabs-->
 
   <div class="tab-content">
@@ -78,13 +54,48 @@
       aria-labelledby="employerCACVerificationTab"
       tabindex="0"
     >
+
+      <div
+        class="row g-5 mb-6"
+        data-verification-summary="cac"
+      >
+      <%
+        const cacSummaryCards = [
+        { key: "requiresReview", label: "CAC Requires Review" },
+        { key: "verified", label: "CAC Verified" },
+        { key: "rejected", label: "CAC Rejected" },
+        { key: "restricted", label: "Restricted Accounts" }
+        ];
+      %>
+
+        <% cacSummaryCards.forEach(function (card) { %>
+          <div class="col-6 col-lg-3">
+            <div class="card card-flush h-100">
+              <div class="card-body">
+                <div class="text-muted fw-semibold mb-2">
+                  <%= card.label %>
+                </div>
+                <div
+                  class="fw-bold fs-2 text-gray-900"
+                  data-summary-key="<%= card.key %>"
+                  aria-live="polite"
+                  title="Summary unavailable"
+                >
+                  &mdash;
+                </div>
+              </div>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+
       <div class="row g-6">
         <!--begin::Employer queue-->
         <div class="col-12 col-xl-4">
           <div class="card card-flush h-100">
             <div class="card-header">
               <div class="card-title">
-                <h3 class="fw-bold m-0">Employers</h3>
+                <h3 class="fw-bold m-0">Verification Queue</h3>
               </div>
 
               <div class="card-toolbar">
@@ -107,7 +118,7 @@
                 <select
                   id="verificationStatusFilter"
                   class="form-select form-select-solid"
-                  aria-label="Filter employer verification status"
+                  aria-label="Filter employer verification status" data-control="select2" data-hide-search="true" data-width="100%"
                 >
                   <option value="review" selected>Requires review</option>
                   <option value="all">All employers</option>
@@ -335,6 +346,41 @@
       aria-labelledby="facilityPermitVerificationTab"
       tabindex="0"
     >
+
+      <div
+        class="row g-5 mb-6"
+        data-verification-summary="permit"
+      >
+      <%
+        const permitSummaryCards = [
+        { key: "requiresReview", label: "Requires Review" },
+        { key: "verified", label: "Verified Submissions" },
+        { key: "rejected", label: "Rejected Submissions" },
+        { key: "revoked", label: "Revoked Permits" }
+        ];
+      %>
+
+        <% permitSummaryCards.forEach(function (card) { %>
+          <div class="col-6 col-lg-3">
+            <div class="card card-flush h-100">
+              <div class="card-body">
+                <div class="text-muted fw-semibold mb-2">
+                  <%= card.label %>
+                </div>
+                <div
+                  class="fw-bold fs-2 text-gray-900"
+                  data-summary-key="<%= card.key %>"
+                  aria-live="polite"
+                  title="Summary unavailable"
+                >
+                  &mdash;
+                </div>
+              </div>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+
       <div class="row g-6">
         <!--begin::Facility permit queue-->
         <div class="col-12 col-xl-4">
@@ -361,7 +407,7 @@
                   Filter permits
                 </label>
 
-                <select id="facilityPermitStatusFilter" class="form-select form-select-solid">
+                <select id="facilityPermitStatusFilter" class="form-select form-select-solid" data-control="select2" data-hide-search="true" data-width="100%">
                   <option value="review" selected>Requires review</option>
                   <option value="all">All submissions</option>
                   <option value="pending">Pending</option>

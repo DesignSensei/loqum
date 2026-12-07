@@ -1226,6 +1226,32 @@ var AdminProfessionalVerifications = (function () {
     loadQueue();
   }
 
+  function bindQueueFilter(element, handler) {
+    if (!element) return;
+
+    if (
+      window.jQuery &&
+      typeof window.jQuery.fn.select2 === "function"
+    ) {
+      var $select = window.jQuery(element);
+
+      if (!$select.data("select2")) {
+        $select.select2({
+          width: "100%",
+          minimumResultsForSearch: Infinity
+        });
+      }
+
+      $select
+        .off("change.loqumVerification")
+        .on("change.loqumVerification", handler);
+
+      return;
+    }
+
+    element.addEventListener("change", handler);
+  }
+
   function attachEvents() {
     elements.refresh?.addEventListener("click", function () {
       if (state.actionPending) return;
@@ -1234,8 +1260,8 @@ var AdminProfessionalVerifications = (function () {
       loadSummary();
     });
 
-    elements.statusFilter?.addEventListener("change", applyFilters);
-    elements.typeFilter?.addEventListener("change", applyFilters);
+    bindQueueFilter(elements.statusFilter, applyFilters);
+    bindQueueFilter(elements.typeFilter, applyFilters);
     elements.searchButton?.addEventListener("click", applyFilters);
 
     elements.searchInput?.addEventListener("keydown", function (event) {

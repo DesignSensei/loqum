@@ -8,17 +8,6 @@
   data-professional-base-url="/admin/professionals"
   data-attempt-base-url="/admin/professional-verifications/attempts"
 >
-  <!-- Page header -->
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-4 mb-8">
-    <div>
-      <h1 class="fw-bold fs-2 mb-2">Professional Verification</h1>
-      <div class="text-muted fw-semibold fs-6">
-        Review practising licences against trusted NIN registry evidence and manage final
-        professional approval.
-      </div>
-    </div>
-  </div>
-
   <!-- Summary -->
   <div class="row g-5 mb-8">
     <div class="col-6 col-lg-3">
@@ -98,7 +87,7 @@
             <label for="professionalStatusFilter" class="form-label fw-semibold">
               Review Status
             </label>
-            <select id="professionalStatusFilter" class="form-select form-select-solid">
+            <select id="professionalStatusFilter" class="form-select form-select-solid" data-control="select2" data-hide-search="true" data-width="100%">
               <option value="awaiting_review" selected>Awaiting Review</option>
               <option value="licence_review">Licence Submissions</option>
               <option value="ready_for_approval">Ready for Approval</option>
@@ -114,12 +103,11 @@
             <label for="professionalTypeFilter" class="form-label fw-semibold">
               Professional Type
             </label>
-            <select id="professionalTypeFilter" class="form-select form-select-solid">
+            <select id="professionalTypeFilter" class="form-select form-select-solid" data-control="select2" data-hide-search="true" data-width="100%">
               <option value="">All Professional Types</option>
               <% professionalTypeOptions.forEach(function (type) { %>
               <option value="<%= type %>">
-                <%= type.replace(/_/g, " ").replace(/\b\w/g, function (letter) { return
-                letter.toUpperCase(); }) %>
+                <%= type.replace(/_/g, " ").replace(/\b\w/g, letter => letter.toUpperCase()) %>
               </option>
               <% }); %>
             </select>

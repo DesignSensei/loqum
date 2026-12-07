@@ -1203,6 +1203,7 @@ class ShiftQueryService {
     let canOpenPostShiftModal = false;
     let branchOptions = [];
     let pricingView = null;
+    let bookingPolicy = null;
 
     if (hasPostingAuthority) {
       const [branches, shiftPostingSettings] = await Promise.all([
@@ -1218,6 +1219,7 @@ class ShiftQueryService {
       ]);
 
       const { pricing } = shiftPostingSettings;
+      bookingPolicy = shiftPostingSettings.bookingPolicy;
 
       if (!pricing || typeof pricing !== "object") {
         throw createShiftError({
@@ -1557,6 +1559,8 @@ class ShiftQueryService {
         repeatDayOptions: ShiftScheduleService.getRepeatDayOptions(),
 
         maximumOccurrenceCount: ShiftScheduleService.getMaximumOccurrenceCount(),
+
+        maxAdvanceBookingDays: bookingPolicy?.maxAdvanceBookingDays ?? null,
 
         minimumMultipleOccurrenceCount: MIN_MULTIPLE_OCCURRENCE_COUNT,
 

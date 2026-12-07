@@ -2,13 +2,84 @@
 
 <section class="card">
   <div class="card-body">
-    <h1 class="mb-5"><%= cancellationsView.pageTitle %></h1>
-    <%- include('../partials/navigation') %>
+
+
     <p class="text-muted">
       Recorded employer-assisted cancellations, including historical requests. Pending records are
       historical records, not a new approval queue.
     </p>
-    <%- include('../partials/filters', {pageControls}) %>
+    <h2 class="fs-5 fw-bold mb-5">Filters</h2>
+
+    <%- include("../partials/filters", {
+      pageControls,
+      separatePageSize: true
+    }) %>
+  </div>
+</section>
+
+<section class="card card-flush mt-6">
+  <div class="card-body p-5 p-md-6">
+
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-5">
+      <h2 class="fs-5 fw-bold mb-0">Cancellation Records</h2>
+
+    <%
+      const resultPageSize = pageControls.fields.find(
+        field => field.name === "pageSize"
+      );
+    %>
+
+    <% if (resultPageSize) { %>
+      <form
+        method="get"
+        action="<%= pageControls.baseUrl %>"
+        class="d-flex align-items-center flex-wrap gap-3"
+        data-admin-page-size-form
+      >
+        <% pageControls.fields.forEach(function (field) { %>
+          <% if (field.name !== "pageSize" && field.value) { %>
+            <input
+              type="hidden"
+              name="<%= field.name %>"
+              value="<%= field.value %>"
+            />
+          <% } %>
+        <% }); %>
+
+        <label for="results-page-size" class="form-label mb-0">
+          Results per page
+        </label>
+
+        <select
+          id="results-page-size"
+          name="pageSize"
+          class="form-select form-select-sm form-select-solid w-125px"
+          data-control="select2"
+          data-hide-search="true"
+          data-width="125px"
+        >
+          <option value="">Default</option>
+
+          <% resultPageSize.options.forEach(function (option) { %>
+            <option
+              value="<%= option.value %>"
+              <%= option.selected ? 'selected' : '' %>
+            >
+              <%= option.value %>
+            </option>
+          <% }); %>
+        </select>
+
+        <noscript>
+          <button class="btn btn-sm btn-light" type="submit">
+            Apply
+          </button>
+        </noscript>
+      </form>
+    <% } %>
+
+    </div>
+
     <div class="table-responsive">
       <table class="table table-row-dashed align-middle">
         <thead>

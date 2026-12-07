@@ -8,131 +8,131 @@
   </div>
 <% } %>
 
-<!-- ───────────────────── JOB FILTERS ───────────────────── -->
+<!-- Job filters -->
 
-<div class="card card-flush mb-6 mb-xl-8">
-  <div class="card-header">
-    <div class="card-title">
-      <h3 class="fw-bold text-gray-900 fs-5 mb-0">
-        Job Filters
-      </h3>
-    </div>
+<div class="card card-flush mb-6">
+  <div class="card-body p-5 p-md-6">
+    <h2 class="fs-5 fw-bold mb-5">Filters</h2>
 
-    <% if (jobsView.filters.clearAction.visible) { %>
-      <div class="card-toolbar">
-        <a
-          href="<%= jobsView.filters.clearAction.url %>"
-          class="btn btn-sm btn-light-primary"
-        >
-          <%= jobsView.filters.clearAction.label %>
-        </a>
-      </div>
-    <% } %>
-  </div>
+    <form
+      method="get"
+      action="<%= jobsView.actions.jobsUrl %>"
+      data-admin-list-filters
+    >
+      <div class="row g-4">
 
-  <div class="card-body pt-3">
-    <div class="row g-5 mb-6">
-      <div class="col-12 col-lg-6">
-        <form
-          method="GET"
-          action="<%= jobsView.filters.searchForm.action %>"
-        >
-          <% jobsView.filters.searchForm.hiddenFields.forEach(function (field) { %>
-            <input
-              type="hidden"
-              name="<%= field.name %>"
-              value="<%= field.value %>"
-            />
-          <% }); %>
-
-          <label class="form-label fw-bold" for="job-search">
+        <div class="col-12 col-xl-4">
+          <label for="job-search" class="form-label">
             Search Jobs
           </label>
 
-          <div class="d-flex align-items-center gap-3">
-            <input
-              type="search"
-              id="job-search"
-              name="search"
-              class="form-control form-control-solid"
-              value="<%= jobsView.filters.search.value %>"
-              placeholder="<%= jobsView.filters.search.placeholder %>"
-            />
+          <input
+            type="search"
+            id="job-search"
+            name="search"
+            class="form-control form-control-solid"
+            value="<%= jobsView.filters.search.value %>"
+            placeholder="<%= jobsView.filters.search.placeholder %>"
+          />
+        </div>
 
-            <button type="submit" class="btn btn-primary">
-              Search
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <div class="col-12 col-lg-6">
-        <form
-          method="GET"
-          action="<%= jobsView.filters.employerForm.action %>"
-        >
-          <% jobsView.filters.employerForm.hiddenFields.forEach(function (field) { %>
-            <input
-              type="hidden"
-              name="<%= field.name %>"
-              value="<%= field.value %>"
-            />
-          <% }); %>
-
-          <label class="form-label fw-bold" for="job-employer">
-            Employer ID (Optional)
+        <div class="col-12 col-md-6 col-xl-4">
+          <label for="job-recruitment" class="form-label">
+            Recruitment Status
           </label>
 
-          <div class="d-flex align-items-center gap-3">
-            <input
-              type="text"
-              id="job-employer"
-              name="employer"
-              class="form-control form-control-solid"
-              value="<%= jobsView.filters.employer.value || '' %>"
-              placeholder="Enter employer ID"
-            />
+          <select
+            id="job-recruitment"
+            name="recruitmentStatus"
+            class="form-select form-select-solid"
+            data-control="select2"
+            data-width="100%"
+            data-hide-search="true"
+          >
+            <% jobsView.filters.recruitment.forEach(function (filter) { %>
+              <option
+                value="<%= filter.key === 'all' ? 'all' : filter.key %>"
+                <%= filter.isActive ? 'selected' : '' %>
+              >
+                <%= filter.label %>
+              </option>
+            <% }); %>
+          </select>
+        </div>
 
-            <button type="submit" class="btn btn-light-primary">
-              Apply
-            </button>
-          </div>
+        <div class="col-12 col-md-6 col-xl-4">
+          <label for="job-publication" class="form-label">
+            Publication Status
+          </label>
 
-          <div class="form-text">
-            Applying an employer filter resets the branch selection.
-          </div>
-        </form>
+          <select
+            id="job-publication"
+            name="publicationStatus"
+            class="form-select form-select-solid"
+            data-control="select2"
+            data-width="100%"
+            data-hide-search="true"
+          >
+            <% jobsView.filters.publication.forEach(function (filter) { %>
+              <option
+                value="<%= filter.key === 'all' ? 'all' : filter.key %>"
+                <%= filter.isActive ? 'selected' : '' %>
+              >
+                <%= filter.label %>
+              </option>
+            <% }); %>
+          </select>
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label for="job-employer" class="form-label">
+            Employer
+          </label>
+
+          <input
+            type="text"
+            id="job-employer"
+            name="employer"
+            class="form-control form-control-solid"
+            value="<%= jobsView.filters.employer.value || '' %>"
+            placeholder="Employer profile ID"
+            data-admin-filter-lookup="employer"
+          />
+        </div>
+
+        <div class="col-12 col-md-6">
+          <label for="job-branch" class="form-label">
+            Branch
+          </label>
+
+          <input
+            type="text"
+            id="job-branch"
+            name="branch"
+            class="form-control form-control-solid"
+            value="<%= jobsView.filters.branches.find(function (item) {
+              return item.isActive;
+            })?.value || '' %>"
+            placeholder="Branch ID"
+            data-admin-filter-lookup="branch"
+          />
+        </div>
+
+        <div class="col-12 d-flex flex-wrap gap-3">
+          <button type="submit" class="btn btn-primary">
+            Apply filters
+          </button>
+
+          <a
+            href="<%= jobsView.actions.jobsUrl %>"
+            class="btn btn-light"
+          >
+            Clear filters
+          </a>
+        </div>
+
       </div>
-    </div>
-
-    <div class="separator separator-dashed my-6"></div>
-
-    <div class="fw-bold text-gray-700 mb-3">
-      Recruitment Status
-    </div>
-
-    <%- include("../../partials/job-filter-links", {
-      label: "Recruitment status",
-      filters: jobsView.filters.recruitment
-    }) %>
-
-    <div class="fw-bold text-gray-700 mb-3">
-      Publication Status
-    </div>
-
-    <%- include("../../partials/job-filter-links", {
-      label: "Publication status",
-      filters: jobsView.filters.publication
-    }) %>
-
-    <div class="fw-bold text-gray-700 mb-3">
-      Branch
-    </div>
-
-    <%- include("../../partials/job-filter-links", {
-      label: "Branch",
-      filters: jobsView.filters.branches
-    }) %>
+    </form>
   </div>
 </div>
 

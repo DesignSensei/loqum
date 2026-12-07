@@ -3,7 +3,7 @@
 <section class="card mb-7">
   <div class="card-body">
     <h1 class="mb-5"><%= shiftDetailsView.shift.roleTitle || shiftDetailsView.pageTitle %></h1>
-    <%- include('partials/navigation') %>
+
     <div class="d-flex flex-wrap gap-3 mb-6">
       <a class="btn btn-primary" href="/admin/shifts/<%= shiftDetailsView.shift.id %>/applications">Applications</a
       ><a class="btn btn-light" href="/admin/shifts/cancellations?shiftId=<%= shiftDetailsView.shift.id %>"

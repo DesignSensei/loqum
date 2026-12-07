@@ -7,63 +7,7 @@ const mongoose = require("mongoose");
 const PlatformSettings = require("../models/PlatformSettings");
 const logger = require("../utils/logger");
 
-const FACILITY_TYPES = ["pharmacy", "clinic", "hospital", "laboratory"];
-
-/* ---------- Nigeria Protected Shift defaults ---------- */
-
-const createNigeriaProtectedShiftLimits = () => ({
-  pharmacy: {
-    maxOccurrencesPerParentShift: 30,
-    maxOpenFundedUnassignedParentsPerBranch: 3,
-
-    // ₦4,000,000
-    maxOpenFundedUnassignedAmountMinorPerBranch: 400_000_000,
-
-    // ₦10,000,000
-    maxOpenFundedUnassignedAmountMinorPerBusiness: 1_000_000_000,
-
-    maxAdvanceBookingDays: 90,
-  },
-
-  clinic: {
-    maxOccurrencesPerParentShift: 30,
-    maxOpenFundedUnassignedParentsPerBranch: 6,
-
-    // ₦8,000,000
-    maxOpenFundedUnassignedAmountMinorPerBranch: 800_000_000,
-
-    // ₦20,000,000
-    maxOpenFundedUnassignedAmountMinorPerBusiness: 2_000_000_000,
-
-    maxAdvanceBookingDays: 90,
-  },
-
-  hospital: {
-    maxOccurrencesPerParentShift: 30,
-    maxOpenFundedUnassignedParentsPerBranch: 15,
-
-    // ₦20,000,000
-    maxOpenFundedUnassignedAmountMinorPerBranch: 2_000_000_000,
-
-    // ₦75,000,000
-    maxOpenFundedUnassignedAmountMinorPerBusiness: 7_500_000_000,
-
-    maxAdvanceBookingDays: 90,
-  },
-
-  laboratory: {
-    maxOccurrencesPerParentShift: 30,
-    maxOpenFundedUnassignedParentsPerBranch: 5,
-
-    // ₦6,000,000
-    maxOpenFundedUnassignedAmountMinorPerBranch: 600_000_000,
-
-    // ₦15,000,000
-    maxOpenFundedUnassignedAmountMinorPerBusiness: 1_500_000_000,
-
-    maxAdvanceBookingDays: 90,
-  },
-});
+const { DEFAULT_ADVANCE_BOOKING_DAYS } = require("../constants/shiftPosting");
 
 /* ---------- Nigeria country defaults ---------- */
 
@@ -72,18 +16,16 @@ const createNigeriaCountrySetting = () => ({
   currency: "NGN",
   platformFeeRate: 0.075,
 
-  // ₦1,000,000 external employer-wallet top-up balance cap.
+  // NGN 10,000,000 external employer-wallet top-up balance cap for fresh settings.
   // Refund credits may take the wallet above this amount; the cap applies to
   // new external top-ups, not to refund restoration.
-  maximumEmployerWalletExternalTopupBalance: 100_000_000,
+  maximumEmployerWalletExternalTopupBalance: 1_000_000_000,
 
-  // ₦5,000
-  minimumEmployerWithdrawalAmount: 500_000,
+  // NGN 1,000
+  minimumEmployerWithdrawalAmount: 100_000,
 
-  // ₦5,000
-  minimumProfessionalWithdrawalAmount: 500_000,
-
-  protectedShiftLimits: createNigeriaProtectedShiftLimits(),
+  // NGN 1,000
+  minimumProfessionalWithdrawalAmount: 100_000,
 
   isActive: true,
 });
@@ -116,45 +58,6 @@ const normalizeCodeList = (values) => {
         .filter(Boolean)
     ),
   ];
-};
-
-/* ---------- Merge facility policy ---------- */
-
-const mergeFacilityPolicy = (existingPolicy, defaultPolicy) => ({
-  maxOccurrencesPerParentShift:
-    existingPolicy?.maxOccurrencesPerParentShift ?? defaultPolicy.maxOccurrencesPerParentShift,
-
-  maxOpenFundedUnassignedParentsPerBranch:
-    existingPolicy?.maxOpenFundedUnassignedParentsPerBranch ??
-    defaultPolicy.maxOpenFundedUnassignedParentsPerBranch,
-
-  maxOpenFundedUnassignedAmountMinorPerBranch:
-    existingPolicy?.maxOpenFundedUnassignedAmountMinorPerBranch ??
-    defaultPolicy.maxOpenFundedUnassignedAmountMinorPerBranch,
-
-  maxOpenFundedUnassignedAmountMinorPerBusiness:
-    existingPolicy?.maxOpenFundedUnassignedAmountMinorPerBusiness ??
-    defaultPolicy.maxOpenFundedUnassignedAmountMinorPerBusiness,
-
-  maxAdvanceBookingDays:
-    existingPolicy?.maxAdvanceBookingDays ?? defaultPolicy.maxAdvanceBookingDays,
-});
-
-/* ---------- Merge Protected Shift limits ---------- */
-
-const mergeProtectedShiftLimits = (existingLimits) => {
-  const defaultLimits = createNigeriaProtectedShiftLimits();
-
-  const mergedLimits = {};
-
-  for (const facilityType of FACILITY_TYPES) {
-    mergedLimits[facilityType] = mergeFacilityPolicy(
-      existingLimits?.[facilityType],
-      defaultLimits[facilityType]
-    );
-  }
-
-  return mergedLimits;
 };
 
 /* ---------- Set value only when missing ---------- */
@@ -219,6 +122,8 @@ const createNewPlatformSettings = () => {
     minimumEmployerWithdrawalAmount: nigeriaSetting.minimumEmployerWithdrawalAmount,
 
     minimumProfessionalWithdrawalAmount: nigeriaSetting.minimumProfessionalWithdrawalAmount,
+
+    maxAdvanceBookingDays: DEFAULT_ADVANCE_BOOKING_DAYS,
 
     // Overtime rules
     overtimeResponseHours: 24,
@@ -326,8 +231,6 @@ const backfillNigeriaCountrySetting = ({
       nigeriaSetting.minimumProfessionalWithdrawalAmount ??
       nigeriaDefaults.minimumProfessionalWithdrawalAmount,
 
-    protectedShiftLimits: mergeProtectedShiftLimits(nigeriaSetting.protectedShiftLimits),
-
     isActive: nigeriaSetting.isActive,
   });
 
@@ -373,6 +276,8 @@ const backfillGeneralPlatformRules = ({
     "maximumEmployerWalletExternalTopupBalance",
     retiredGlobalMaximumEmployerWalletBalance ?? 100_000_000
   );
+
+  setWhenMissing(settings, "maxAdvanceBookingDays", DEFAULT_ADVANCE_BOOKING_DAYS);
 
   // Overtime rules.
   setWhenMissing(settings, "overtimeResponseHours", 24);
@@ -595,7 +500,7 @@ const seedPlatformSettings = async () => {
    *
    * - schema validation runs
    * - nested countrySettings validation runs
-   * - Protected Shift policy validation runs
+   * - Shift booking policy validation runs
    * - cancellation policy validation runs
    * - Job Board policy validation runs
    * - PlatformSettings pre("validate") middleware runs

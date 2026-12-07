@@ -4,9 +4,7 @@ const AdminPlatformSettingsService = require("../services/adminPlatformSettingsS
 
 const logger = require("../utils/logger");
 
-const AdminPlatformSettingsViewService = require(
-  "../services/adminPlatformSettingsViewService"
-);
+const AdminPlatformSettingsViewService = require("../services/adminPlatformSettingsViewService");
 
 function getExpectedVersion(req) {
   const version = req.body?.expectedVersion;
@@ -43,13 +41,7 @@ function createControllerError({ message, code, statusCode = 400, details = null
   return error;
 }
 
-function handleJsonError({
-  res,
-  error,
-  logContext,
-  fallbackMessage,
-  fallbackCode,
-}) {
+function handleJsonError({ res, error, logContext, fallbackMessage, fallbackCode }) {
   const operational = [
     "AdminPlatformSettingsControllerError",
     "AdminPlatformSettingsError",
@@ -188,6 +180,7 @@ exports.updateCountryFinancialLimits = async (req, res) => {
   try {
     const result = await AdminPlatformSettingsService.updateCountryFinancialLimits({
       countryCode: req.params.countryCode,
+      platformFeeRate: req.body?.platformFeeRate,
       maximumEmployerWalletExternalTopupBalance:
         req.body?.maximumEmployerWalletExternalTopupBalance,
       minimumEmployerWithdrawalAmount: req.body?.minimumEmployerWithdrawalAmount,
@@ -210,28 +203,21 @@ exports.updateCountryFinancialLimits = async (req, res) => {
   }
 };
 
-exports.updateCountryProtectedShiftLimits = async (req, res) => {
+exports.updateShiftBookingPolicy = async (req, res) => {
   try {
-    const result = await AdminPlatformSettingsService.updateCountryProtectedShiftLimits({
-      countryCode: req.params.countryCode,
-      facilityType: req.params.facilityType,
-      policyInput: req.body,
+    const result = await AdminPlatformSettingsService.updateShiftBookingPolicy({
+      maxAdvanceBookingDays: req.body?.maxAdvanceBookingDays,
       updatedBy: getAdminUserId(req),
       expectedVersion: getExpectedVersion(req),
     });
-
-    return sendJsonSuccess(res, {
-      countrySetting: result.countrySetting,
-      facilityType: result.facilityType,
-      policy: result.policy,
-    });
+    return sendJsonSuccess(res, result);
   } catch (error) {
     return handleJsonError({
       res,
       error,
-      logContext: "Admin country Protected Shift limits update",
-      fallbackMessage: "Country Protected Shift limits could not be updated.",
-      fallbackCode: "ADMIN_COUNTRY_PROTECTED_SHIFT_LIMITS_UPDATE_FAILED",
+      logContext: "Admin Shift booking policy update",
+      fallbackMessage: "Shift booking policy could not be updated.",
+      fallbackCode: "ADMIN_SHIFT_BOOKING_POLICY_UPDATE_FAILED",
     });
   }
 };
@@ -535,16 +521,13 @@ exports.updateCreditsPolicy = async (req, res) => {
   }
 };
 
-
 exports.getPlatformSettingsPage = async (req, res, next) => {
   setNoStoreHeaders(res);
 
   try {
-    const settings =
-      await AdminPlatformSettingsService.getActivePlatformSettings();
+    const settings = await AdminPlatformSettingsService.getActivePlatformSettings();
 
-    const page =
-      AdminPlatformSettingsViewService.buildPage(settings, req.query);
+    const page = AdminPlatformSettingsViewService.buildPage(settings, req.query);
 
     return res.render("admin/platform-settings/index", {
       layout: "layouts/app-layout",

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 
 const User = require("../models/User");
+const { levelOf, sessionVersion, activeAdmin } = require("../utils/adminAccess");
 const EmployerProfile = require("../models/EmployerProfile");
 
 function createAdminMiddlewareError({ message, code, statusCode = 400, details = null }) {
@@ -71,14 +72,15 @@ exports.requireActiveAdmin = async (req, res, next) => {
   try {
     assertAdminRequest(req);
 
-    const currentAdmin = await User.exists({
+    const currentAdmin = await User.findOne({
       _id: req.user._id,
       role: "admin",
       accountStatus: "active",
       isVerified: true,
-    });
+      adminInvitationPending: { $ne: true },
+    }).select("role accountStatus isVerified adminLevel adminInvitationPending adminSessionVersion").lean();
 
-    if (!currentAdmin) {
+    if (!activeAdmin(currentAdmin) || sessionVersion(currentAdmin) !== sessionVersion(req.user)) {
       throw createAdminMiddlewareError({
         message: "Your administrator access is no longer authorized.",
         code: "ADMIN_ACCESS_REVOKED",
@@ -86,10 +88,24 @@ exports.requireActiveAdmin = async (req, res, next) => {
       });
     }
 
+    req.adminAccess = { userId: String(currentAdmin._id), level: levelOf(currentAdmin) };
     return next();
   } catch (error) {
     return next(error);
   }
+};
+
+// Used only after requireActiveAdmin. Privileged services independently recheck the actor.
+exports.requireSuperAdmin = (req, res, next) => {
+  if (req.adminAccess?.level !== "super_admin" ||
+      req.adminAccess.userId !== String(req.user?._id || "")) {
+    return next(createAdminMiddlewareError({
+      message: "Super Admin access is required.",
+      code: "SUPER_ADMIN_REQUIRED",
+      statusCode: 403,
+    }));
+  }
+  return next();
 };
 
 exports.attachAdminEmployerContext = async (req, res, next) => {

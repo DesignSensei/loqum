@@ -607,7 +607,7 @@
       data-kt-menu-offset="0, 8"
     >
       <span
-        class="menu-link menu-center loqum-sidebar-link <%= (currentPath === '/admin/users' || currentPath.startsWith('/admin/users/')) ? 'active bg-light-primary text-primary' : '' %>"
+        class="menu-link menu-center loqum-sidebar-link <%= (currentPath === '/admin/users' || currentPath.startsWith('/admin/users/') || currentPath === '/admin/administrators' || currentPath.startsWith('/admin/administrators/')) ? 'active bg-light-primary text-primary' : '' %>"
         aria-label="Users"
         role="button"
         tabindex="0"
@@ -645,6 +645,12 @@
               <span class="bullet bullet-dot"></span>
             </span>
             <span class="menu-title">Professionals</span>
+          </a>
+        </div>
+        <div class="menu-item">
+          <a class="menu-link" href="/admin/administrators">
+            <span class="menu-bullet"><span class="bullet bullet-dot"></span></span>
+            <span class="menu-title">Administrators</span>
           </a>
         </div>
       </div>

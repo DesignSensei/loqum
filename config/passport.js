@@ -5,6 +5,7 @@ const GoogleStrategy = require("passport-google-oauth20").Strategy;
 const bcrypt = require("bcryptjs");
 
 const User = require("../models/User");
+const { sessionVersion, sessionMatches } = require("../utils/adminAccess");
 const InviteService = require("../services/inviteService");
 
 // Restricted users may authenticate to receive account-status guidance,
@@ -32,7 +33,7 @@ module.exports = function (passport) {
 
         const user = await User.findOne({ email: normalizedEmail }).select("+password");
 
-        if (!user) {
+        if (!user || user.adminInvitationPending === true) {
           return done(null, false, { message: "Invalid credentials" });
         }
 
@@ -357,16 +358,26 @@ module.exports = function (passport) {
       return done(new Error("This account is not permitted to sign in."));
     }
 
+    if (user.role === "admin") {
+      const version = sessionVersion(user);
+      if (version === null || user.adminInvitationPending === true) {
+        return done(new Error("Administrator sign-in is unavailable."));
+      }
+      return done(null, { id: String(user.id), adminVersion: version });
+    }
     return done(null, user.id);
   });
 
-  passport.deserializeUser(async (id, done) => {
+  passport.deserializeUser(async (serialized, done) => {
     try {
       // Reload each request so accountStatus, role and isVerified stay current.
       // Password remains excluded from the request user document.
+      const id = typeof serialized === "string" ? serialized : serialized?.id;
+      if (typeof id !== "string" || !/^[a-f0-9]{24}$/i.test(id)) return done(null, false);
       const user = await User.findById(id).select("-password");
 
-      if (!user || user.accountStatus === "closed") {
+      if (!user || user.accountStatus === "closed" || !sessionMatches(user, serialized) ||
+          (user.role === "admin" && user.accountStatus !== "active")) {
         return done(null, false);
       }
 

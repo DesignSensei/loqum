@@ -1,6 +1,12 @@
 <!-- views/partials/job-filter-links.ejs -->
 
-<nav class="d-flex flex-wrap gap-2 mb-5" aria-label="<%= label %>">
+<nav
+  class="d-flex flex-wrap gap-2 <%= typeof compact !== 'undefined' && compact ? 'mb-0 w-100' : 'mb-5' %>"
+  aria-label="<%= label %>"
+  <% if (typeof compact !== 'undefined' && compact) { %>
+    data-loqum-compact-filter="true"
+  <% } %>
+>
   <% filters.forEach((filter) => { %><a data-loqum-filter-link="true"
       class="btn btn-sm <%= filter.isActive ? 'btn-primary' : 'btn-light' %>"
       href="<%= filter.url %>"

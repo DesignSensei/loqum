@@ -141,6 +141,7 @@ exports.getResetPassword = (req, res) => {
 
 // Render New Password Page
 exports.getNewPassword = (req, res) => {
+  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
   res.render("auth/new-password", {
     layout: "layouts/auth-layout-no-index",
     title: "New Password",

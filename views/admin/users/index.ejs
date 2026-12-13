@@ -1,4 +1,3 @@
-
 <%# views/admin/users/index.ejs %>
 
 <div class="container-fluid py-5" id="adminUsers">
@@ -15,7 +14,8 @@
           label: tab.label,
           ...({
             "employers": { icon: "ki-briefcase", iconPaths: 3 },
-            "professionals": { icon: "ki-people", iconPaths: 5 }
+            "professionals": { icon: "ki-people", iconPaths: 5 },
+            "administrators": { icon: "ki-shield-tick", iconPaths: 4 }
           }[String(tab.label).trim().toLowerCase()] || {}),
           url: tab.url,
           active: Boolean(tab.active)

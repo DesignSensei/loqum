@@ -255,6 +255,12 @@ class AdminUserViewService {
         url: this.buildDirectoryUrl("professional"),
         active: selectedRole === "professional",
       },
+      {
+        label: "Administrators",
+        role: "admin",
+        url: "/admin/administrators",
+        active: selectedRole === "admin",
+      },
     ];
   }
 
@@ -445,9 +451,7 @@ class AdminUserViewService {
 
     if (
       profile.licencePendingDocumentSubmittedAt instanceof Date &&
-      Number.isFinite(
-        profile.licencePendingDocumentSubmittedAt.getTime()
-      )
+      Number.isFinite(profile.licencePendingDocumentSubmittedAt.getTime())
     ) {
       components.push({
         label: "Licence submission",
@@ -724,8 +728,6 @@ class AdminUserViewService {
             "Only production CAC evidence verifies a business. " +
             "Branch operating permits are reviewed separately.",
         },
-
-
       }
     );
   }
@@ -743,10 +745,7 @@ class AdminUserViewService {
         this.field("Licence Number", profile.licenceNumber),
         this.field("Issuing Body", profile.licenceIssuingBody),
         this.field("Name on Record", profile.licenceNameOnRecord),
-        this.field(
-          "Recorded Validity Type",
-          this.formatLabel(profile.licenceValidityType)
-        ),
+        this.field("Recorded Validity Type", this.formatLabel(profile.licenceValidityType)),
         this.field("Licensing Year", profile.licenceLicensingYear),
         this.field(
           "Recorded Expiry Date",
@@ -754,16 +753,12 @@ class AdminUserViewService {
             ? "Lifetime licence"
             : this.formatDate(profile.licenceExpiryDate)
         ),
-        this.field(
-          "Pending Licence Submission",
-          profile.licencePendingDocumentSubmittedAt,
-          { dateTime: true }
-        ),
-        this.field(
-          "Upcoming Licence Effective Date",
-          profile.upcomingLicence?.validFrom,
-          { date: true }
-        ),
+        this.field("Pending Licence Submission", profile.licencePendingDocumentSubmittedAt, {
+          dateTime: true,
+        }),
+        this.field("Upcoming Licence Effective Date", profile.upcomingLicence?.validFrom, {
+          date: true,
+        }),
         this.field("Verification Method", this.formatLabel(profile.licenceVerificationMethod)),
         this.field("Verification Source", this.formatLabel(profile.licenceVerificationSource)),
         this.field("Verified At", profile.licenceVerifiedAt, { dateTime: true }),
@@ -924,8 +919,7 @@ class AdminUserViewService {
 
       verificationManagementUrl: profile
         ? role === "employer"
-          ? "/admin/employer-verifications?employer=" +
-            encodeURIComponent(String(profile._id))
+          ? "/admin/employer-verifications?employer=" + encodeURIComponent(String(profile._id))
           : "/admin/professional-verifications?professional=" +
             encodeURIComponent(String(profile._id))
         : null,

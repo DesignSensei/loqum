@@ -147,6 +147,16 @@ UI changes must not unnecessarily alter:
 - Existing JavaScript behaviour.
 - Form validation and submission behaviour.
 
+## Administrator access
+
+- Keep the platform role `admin` for both Admin and Super Admin.
+- Administrative access management is Super Admin-only; operational and financial permissions remain shared.
+- Enforce access changes on the server through the administrator access service and record an audit event.
+- Never expose administrator registration through public signup or employer invitations.
+- Bootstrap only an explicitly selected, existing verified administrator. Do not auto-promote legacy accounts.
+- Prevent self-demotion, self-suspension and self-revocation; preserve an active Super Admin through transactional actor fencing.
+- Invalidate administrator sessions when access levels or account access change.
+
 ## Validation and maintenance
 
 - Inspect affected files and their consumers.

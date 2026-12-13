@@ -47,7 +47,7 @@ function getUserRoleBadge(user) {
 
   const badges = {
     admin: {
-      label: "Admin",
+      label: user.adminLevel === "super_admin" ? "Super Admin" : "Admin",
       className: "badge-light-danger",
     },
     employer: {

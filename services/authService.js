@@ -5,6 +5,7 @@ const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
 const logger = require("../utils/logger");
 const EmailService = require("./emailService");
+const AdminAccessService = require("./adminAccessService");
 
 class AuthService {
   /* ---------- Login an existing user ---------- */
@@ -27,7 +28,7 @@ class AuthService {
 
     const user = await User.findOne({ email: normalizedEmail }).select("+password");
 
-    if (!user) {
+    if (!user || user.adminInvitationPending === true) {
       throw new Error("Invalid email or password");
     }
 
@@ -323,6 +324,9 @@ class AuthService {
   }
 
   static getOTPContext(user, { purpose, email } = {}) {
+    if (user.adminInvitationPending === true) {
+      throw new Error("Accept your administrator invitation first.");
+    }
     const requirements = this.getOTPRequirements(purpose);
     const expectedEmail = typeof email === "string" ? email.toLowerCase().trim() : "";
     const accountEmail = String(user.email || "")
@@ -531,6 +535,9 @@ class AuthService {
     if (user.authProvider !== "local") {
       throw new Error("This account uses Google login. Please sign in with Google.");
     }
+    if (user.adminInvitationPending === true) {
+      throw new Error("Ask a Super Admin to resend your administrator invitation.");
+    }
 
     const resetToken = crypto.randomBytes(32).toString("hex");
     const hashedToken = crypto.createHash("sha256").update(resetToken).digest("hex");
@@ -578,6 +585,11 @@ class AuthService {
 
     if (!user) {
       throw new Error("Invalid or expired reset link");
+    }
+
+    if (user.role === "admin" && user.adminInvitationPending === true) {
+      await AdminAccessService.acceptInvitation({ hashedToken, password: newPassword });
+      return true;
     }
 
     // Reset fields are cleared on save; optimistic concurrency

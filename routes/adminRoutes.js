@@ -12,6 +12,7 @@ const {
 
 const {
   requireActiveAdmin,
+  requireSuperAdmin,
   attachAdminEmployerContext,
   requireAdminEmployerContext,
 } = require("../middleware/adminMiddleware");
@@ -36,6 +37,7 @@ const adminEmployerVerificationController = require("../controllers/adminEmploye
 const adminProfessionalVerificationController = require("../controllers/adminProfessionalVerificationController");
 
 const adminUserController = require("../controllers/adminUserController");
+const adminAccessController = require("../controllers/adminAccessController");
 
 // Mount application CSRF protection before this router for mutations.
 router.use(isAuthenticated, isAccountAllowed, isVerified, hasRole("admin"), requireActiveAdmin);
@@ -58,6 +60,12 @@ router.get("/filter-options", adminUserController.getFilterOptions);
 
 router.get("/users/:userId/data", adminUserController.getUserDetailsData);
 router.get("/users/:userId", adminUserController.getUserDetailsPage);
+
+// Administrator directory and Super Admin-only access management.
+router.get("/administrators", adminAccessController.getPage);
+router.post("/administrators/invite", requireSuperAdmin, adminAccessController.invite);
+router.post("/administrators/:adminId/resend", requireSuperAdmin, adminAccessController.resend);
+router.post("/administrators/:adminId/access", requireSuperAdmin, adminAccessController.change);
 
 // Employer verification
 router.get("/employer-verifications", adminEmployerVerificationController.getDashboardPage);

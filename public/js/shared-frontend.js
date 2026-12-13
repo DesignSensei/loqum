@@ -1,7 +1,117 @@
-(function initializeSharedFrontend(statusLabels) {
-  "use strict";
+// public/js/shared-frontend.js
 
-  const labels = new Set(statusLabels);
+"use strict";
+
+const SharedFrontend = (function () {
+  const labels = new Set([
+    "accepted",
+    "active",
+    "application received",
+    "applied",
+    "approved",
+    "approved for release",
+    "approved for shifts",
+    "assigned",
+    "available",
+    "awaiting approval",
+    "awaiting employer update",
+    "awaiting payment",
+    "awaiting response",
+    "awaiting review",
+    "banned",
+    "booked",
+    "busy",
+    "canceled",
+    "cancelled",
+    "checked in",
+    "checked out",
+    "closed",
+    "complete",
+    "completed",
+    "confirmed",
+    "current",
+    "deactivated",
+    "declined",
+    "deleted",
+    "disputed",
+    "draft",
+    "ended",
+    "error",
+    "expired",
+    "failed",
+    "filled",
+    "frozen",
+    "funded",
+    "hidden",
+    "in progress",
+    "incomplete",
+    "interview scheduled",
+    "invited",
+    "licence expired",
+    "licence rejected",
+    "licence review pending",
+    "live",
+    "marketplace not visible",
+    "marketplace ready",
+    "missing",
+    "needs review",
+    "no show",
+    "not available",
+    "not checked",
+    "not eligible",
+    "not funded",
+    "not onboarded",
+    "not started",
+    "not verified",
+    "open",
+    "outstanding",
+    "paid",
+    "paused",
+    "payment pending",
+    "pending",
+    "pending approval",
+    "pending funding",
+    "pending payment",
+    "pending review",
+    "pending settlement",
+    "processing",
+    "published",
+    "ready",
+    "ready for approval",
+    "reconciled",
+    "recorded",
+    "refund pending",
+    "refunded",
+    "rejected",
+    "release pending",
+    "released",
+    "removed",
+    "rescheduled",
+    "resolved",
+    "restricted",
+    "retired",
+    "reversed",
+    "review required",
+    "revoked",
+    "scheduled",
+    "settled",
+    "setup pending",
+    "shortlisted",
+    "status unavailable",
+    "submitted",
+    "success",
+    "suspended",
+    "unavailable",
+    "under review",
+    "unknown",
+    "unpaid",
+    "unpublished",
+    "unresolved",
+    "verification needs review",
+    "verified",
+    "visible",
+    "withdrawn",
+  ]);
 
   const tones = {
     success: "success",
@@ -14,27 +124,31 @@
     light: "neutral",
   };
 
-  function normalizeLabel(value) {
+  // ───────── Status badges ─────────
+
+  const normalizeLabel = (value) => {
     return String(value || "")
       .trim()
       .toLowerCase()
       .replace(/[_-]+/g, " ")
       .replace(/\s+/g, " ");
-  }
+  };
 
-  function getBadgeTone(element) {
+  const getBadgeTone = (element) => {
     for (const name of element.classList) {
       const match = name.match(
         /^(?:badge-light-|badge-|bg-light-|bg-)(success|warning|danger|info|primary|secondary|dark|light)$/
       );
 
-      if (match) return tones[match[1]];
+      if (match) {
+        return tones[match[1]];
+      }
     }
 
     return "neutral";
-  }
+  };
 
-  function isDetailPage() {
+  const isDetailPage = () => {
     const pathname = window.location.pathname;
 
     return (
@@ -42,10 +156,12 @@
         pathname
       ) || Boolean(document.querySelector("#adminUserDetails"))
     );
-  }
+  };
 
-  function decorateStatus(element) {
-    if (!(element instanceof HTMLElement)) return;
+  const decorateStatus = (element) => {
+    if (!(element instanceof HTMLElement)) {
+      return;
+    }
 
     if (
       !element.classList.contains("badge") ||
@@ -57,6 +173,7 @@
     ) {
       element.removeAttribute("data-loqum-status");
       element.removeAttribute("data-loqum-status-context");
+
       return;
     }
 
@@ -65,6 +182,7 @@
     if (!labels.has(label)) {
       element.removeAttribute("data-loqum-status");
       element.removeAttribute("data-loqum-status-context");
+
       return;
     }
 
@@ -72,10 +190,12 @@
 
     element.dataset.loqumStatusContext =
       isDetailPage() && !element.closest("table") ? "detail" : "listing";
-  }
+  };
 
-  function decorateStatuses(root) {
-    if (!root) return;
+  const decorateStatuses = (root) => {
+    if (!root) {
+      return;
+    }
 
     if (root instanceof HTMLElement && root.matches(".badge, [data-loqum-status]")) {
       decorateStatus(root);
@@ -84,9 +204,9 @@
     if (typeof root.querySelectorAll === "function") {
       root.querySelectorAll(".badge, [data-loqum-status]").forEach(decorateStatus);
     }
-  }
+  };
 
-  function observeStatusUpdates(root) {
+  const observeStatusUpdates = (root) => {
     if (!root || typeof MutationObserver !== "function") {
       return;
     }
@@ -108,7 +228,9 @@
 
         const badge = target?.closest(".badge, [data-loqum-status]");
 
-        if (badge) targets.add(badge);
+        if (badge) {
+          targets.add(badge);
+        }
 
         for (const node of record.addedNodes || []) {
           if (node instanceof HTMLElement) {
@@ -131,13 +253,15 @@
       attributes: true,
       attributeFilter: ["class"],
     });
-  }
+  };
 
-  function normalizePath(value) {
+  // ───────── URL helpers ─────────
+
+  const normalizePath = (value) => {
     return value.replace(/\/+$/, "") || "/";
-  }
+  };
 
-  function localUrl(value) {
+  const localUrl = (value) => {
     try {
       const url = new URL(value, window.location.origin);
 
@@ -149,9 +273,9 @@
     } catch {
       return null;
     }
-  }
+  };
 
-  function queryMatches(candidate, current) {
+  const queryMatches = (candidate, current) => {
     for (const [name, value] of candidate.searchParams) {
       if (!current.searchParams.getAll(name).includes(value)) {
         return false;
@@ -159,12 +283,28 @@
     }
 
     return true;
-  }
+  };
 
-  function initializeSidebar() {
+  const canonicalQuery = (url, ignored = []) => {
+    const params = new URLSearchParams(url.search);
+
+    for (const name of ignored) {
+      params.delete(name);
+    }
+
+    params.sort();
+
+    return params.toString();
+  };
+
+  // ───────── Sidebar navigation ─────────
+
+  const initializeSidebar = () => {
     const rail = document.querySelector(".loqum-sidebar-rail");
 
-    if (!rail) return;
+    if (!rail) {
+      return;
+    }
 
     const current = new URL(window.location.href);
     const currentPath = normalizePath(current.pathname);
@@ -176,7 +316,9 @@
     for (const link of links) {
       const url = localUrl(link.getAttribute("href"));
 
-      if (!url) continue;
+      if (!url) {
+        continue;
+      }
 
       const candidatePath = normalizePath(url.pathname);
 
@@ -247,6 +389,7 @@
 
     rail.querySelectorAll("span.menu-link.loqum-sidebar-link").forEach((trigger) => {
       trigger.setAttribute("role", "button");
+
       trigger.tabIndex = 0;
 
       trigger.addEventListener("keydown", (event) => {
@@ -255,24 +398,15 @@
         }
 
         event.preventDefault();
+
         trigger.click();
       });
     });
-  }
+  };
 
-  function canonicalQuery(url, ignored = []) {
-    const params = new URLSearchParams(url.search);
+  // ───────── Filter helpers ─────────
 
-    for (const name of ignored) {
-      params.delete(name);
-    }
-
-    params.sort();
-
-    return params.toString();
-  }
-
-  function getFilterLabel(name) {
+  const getFilterLabel = (name) => {
     const names = {
       status: "Status",
       accountStatus: "Account status",
@@ -294,9 +428,9 @@
     };
 
     return names[name] || null;
-  }
+  };
 
-  function convertFilterGroup(parent) {
+  const convertFilterGroup = (parent) => {
     if (!parent || parent.dataset.loqumFilterConverted === "true") {
       return;
     }
@@ -345,12 +479,17 @@
         new Set(items.map((item) => JSON.stringify(item.url.searchParams.getAll(key)))).size > 1
     );
 
-    if (varyingKeys.length !== 1) return;
+    if (varyingKeys.length !== 1) {
+      return;
+    }
 
     const key = varyingKeys[0];
+
     const label = getFilterLabel(key);
 
-    if (!label) return;
+    if (!label) {
+      return;
+    }
 
     const ignored = ["page", key];
 
@@ -377,7 +516,9 @@
             item.link.getAttribute("aria-current") === "true"
         );
 
-      if (activeItems.length !== 1) return;
+      if (activeItems.length !== 1) {
+        return;
+      }
 
       selectedIndex = activeItems[0].index;
     }
@@ -386,7 +527,12 @@
 
     select.className = "form-select form-select-solid loqum-filter-select";
 
-    select.setAttribute("aria-label", label);
+    select.setAttribute("aria-label", parent.getAttribute("aria-label") || label);
+
+    if (parent.dataset.loqumCompactFilter === "true") {
+      select.style.width = "100%";
+    }
+
     select.dataset.loqumGeneratedFilter = "true";
 
     items.forEach((item, index) => {
@@ -399,7 +545,7 @@
       select.appendChild(option);
     });
 
-    select.addEventListener("change", () => {
+    const navigateToFilter = () => {
       const index = Number(select.value);
 
       if (!Number.isInteger(index) || !items[index]) {
@@ -409,7 +555,7 @@
       const destination = items[index].url;
 
       window.location.assign(destination.pathname + destination.search);
-    });
+    };
 
     parent.appendChild(select);
 
@@ -418,9 +564,28 @@
     }
 
     parent.dataset.loqumFilterConverted = "true";
-  }
 
-  function initializeFilters() {
+    const $ = window.jQuery;
+
+    if ($ && $.fn && typeof $.fn.select2 === "function") {
+      const $select = $(select);
+
+      if (!$select.data("select2")) {
+        $select.select2({
+          width: "resolve",
+          minimumResultsForSearch: Infinity,
+        });
+      }
+
+      $select
+        .off("change.loqumGeneratedFilter")
+        .on("change.loqumGeneratedFilter", navigateToFilter);
+    } else {
+      select.addEventListener("change", navigateToFilter);
+    }
+  };
+
+  const initializeFilters = () => {
     const groups = new Set();
 
     document.querySelectorAll("[data-loqum-filter-link]").forEach((link) => {
@@ -430,158 +595,153 @@
     });
 
     groups.forEach(convertFilterGroup);
-  }
+  };
 
-  function initializeAdminListFilters() {
+  // ───────── Administrator list filters ─────────
+
+  const initializeAdminListFilters = () => {
     const $ = window.jQuery;
 
-    document.querySelectorAll("[data-admin-list-filters]")
-      .forEach(form => {
+    document.querySelectorAll("[data-admin-list-filters]").forEach((form) => {
+      if (form.dataset.adminFiltersReady === "true") {
+        return;
+      }
 
-        if (form.dataset.adminFiltersReady === "true") return;
-        form.dataset.adminFiltersReady = "true";
+      form.dataset.adminFiltersReady = "true";
 
-        if (!$ || typeof $.fn.select2 !== "function") return;
+      if (!$ || typeof $.fn.select2 !== "function") {
+        return;
+      }
 
-        form.querySelectorAll('select[data-control="select2"]')
-          .forEach(select => {
-            if (!$(select).data("select2")) {
-              $(select).select2({
-                width: "100%",
-                minimumResultsForSearch: Infinity
-              });
-            }
+      form.querySelectorAll('select[data-control="select2"]').forEach((select) => {
+        if (!$(select).data("select2")) {
+          $(select).select2({
+            width: "100%",
+            minimumResultsForSearch: Infinity,
           });
+        }
+      });
 
-        const controls = {};
+      const controls = {};
 
-        form.querySelectorAll("[data-admin-filter-lookup]")
-          .forEach(input => {
-            const kind = input.dataset.adminFilterLookup;
-            const initialValue = input.value;
+      form.querySelectorAll("[data-admin-filter-lookup]").forEach((input) => {
+        const kind = input.dataset.adminFilterLookup;
 
-            const select = document.createElement("select");
+        const initialValue = input.value;
 
-            select.name = input.name;
-            select.id = input.id;
-            select.className = "form-select form-select-solid";
+        const select = document.createElement("select");
 
-            select.add(new Option("", ""));
+        select.name = input.name;
+        select.id = input.id;
+        select.className = "form-select form-select-solid";
 
-            if (initialValue) {
-              select.add(new Option(
-                initialValue,
-                initialValue,
-                true,
-                true
-              ));
-            }
+        select.add(new Option("", ""));
 
-            input.replaceWith(select);
+        if (initialValue) {
+          select.add(new Option(initialValue, initialValue, true, true));
+        }
 
-            const $select = $(select);
+        input.replaceWith(select);
 
-            try {
-              $select.select2({
-                width: "100%",
-                placeholder: kind === "employer"
-                  ? "All employers"
-                  : "All branches",
-                allowClear: true,
-                minimumInputLength: kind === "employer" ? 2 : 0,
-                ajax: {
-                  url: "/admin/filter-options",
-                  dataType: "json",
-                  delay: 300,
-                  data: function (params) {
-                    return {
-                      kind,
-                      q: params.term || "",
-                      page: params.page || 1,
-                      employer: kind === "branch"
-                        ? controls.employer?.val() || ""
-                        : ""
-                    };
-                  },
-                  processResults: function (response) {
-                    return response;
-                  }
-                }
-              });
-            } catch (error) {
-              select.replaceWith(input);
+        const $select = $(select);
+
+        try {
+          $select.select2({
+            width: "100%",
+            placeholder: kind === "employer" ? "All employers" : "All branches",
+            allowClear: true,
+            minimumInputLength: kind === "employer" ? 2 : 0,
+
+            ajax: {
+              url: "/admin/filter-options",
+              dataType: "json",
+              delay: 300,
+
+              data: function (params) {
+                return {
+                  kind,
+                  q: params.term || "",
+                  page: params.page || 1,
+                  employer: kind === "branch" ? controls.employer?.val() || "" : "",
+                };
+              },
+
+              processResults: function (response) {
+                return response;
+              },
+            },
+          });
+        } catch (error) {
+          select.replaceWith(input);
+
+          return;
+        }
+
+        controls[kind] = $select;
+
+        if (initialValue) {
+          $.getJSON("/admin/filter-options", {
+            kind,
+            id: initialValue,
+            employer: kind === "branch" ? controls.employer?.val() || "" : "",
+          }).done(function (response) {
+            if ($select.val() !== initialValue || !response.results?.[0]) {
               return;
             }
 
-            controls[kind] = $select;
+            const record = response.results[0];
 
-            if (initialValue) {
-              $.getJSON("/admin/filter-options", {
-                kind,
-                id: initialValue,
-                employer: kind === "branch"
-                  ? controls.employer?.val() || ""
-                  : ""
-              }).done(function (response) {
-                if (
-                  $select.val() !== initialValue ||
-                  !response.results?.[0]
-                ) return;
-
-                const record = response.results[0];
-
-                if (record.id !== initialValue) return;
-
-                for (const option of select.options) {
-                  if (option.value === initialValue) {
-                    option.textContent = record.text;
-                  }
-                }
-
-                $select.trigger("change.select2");
-              });
+            if (record.id !== initialValue) {
+              return;
             }
+
+            for (const option of select.options) {
+              if (option.value === initialValue) {
+                option.textContent = record.text;
+              }
+            }
+
+            $select.trigger("change.select2");
           });
-
-        if (controls.employer && controls.branch) {
-          controls.employer.on(
-            "change.loqumAdminFilters",
-            function () {
-              controls.branch.empty()
-                .append(new Option("", ""))
-                .val(null)
-                .trigger("change.select2");
-            }
-          );
         }
       });
 
-    document.querySelectorAll("[data-admin-page-size-form]")
-      .forEach(form => {
-        const select = form.querySelector('select[name="pageSize"]');
+      if (controls.employer && controls.branch) {
+        controls.employer.on("change.loqumAdminFilters", function () {
+          controls.branch.empty().append(new Option("", "")).val(null).trigger("change.select2");
+        });
+      }
+    });
 
-        if (!select || form.dataset.pageSizeReady) return;
+    document.querySelectorAll("[data-admin-page-size-form]").forEach((form) => {
+      const select = form.querySelector('select[name="pageSize"]');
 
-        form.dataset.pageSizeReady = "true";
+      if (!select || form.dataset.pageSizeReady) {
+        return;
+      }
 
-        const submit = () => form.requestSubmit();
+      form.dataset.pageSizeReady = "true";
 
-        if ($ && typeof $.fn.select2 === "function") {
-          if (!$(select).data("select2")) {
-            $(select).select2({
-              width: "125px",
-              minimumResultsForSearch: Infinity
-            });
-          }
+      const submit = () => form.requestSubmit();
 
-          $(select).on("change.loqumPageSize", submit);
-        } else {
-          select.addEventListener("change", submit);
+      if ($ && typeof $.fn.select2 === "function") {
+        if (!$(select).data("select2")) {
+          $(select).select2({
+            width: "125px",
+            minimumResultsForSearch: Infinity,
+          });
         }
-      });
-  }
 
-  function initialize() {
+        $(select).on("change.loqumPageSize", submit);
+      } else {
+        select.addEventListener("change", submit);
+      }
+    });
+  };
+
+  // ───────── Initialization ─────────
+
+  const initialize = () => {
     const root = document.getElementById("kt_app_content") || document.getElementById("main");
 
     decorateStatuses(root);
@@ -589,119 +749,17 @@
     initializeSidebar();
     initializeFilters();
     initializeAdminListFilters();
-  }
+  };
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initialize, { once: true });
-  } else {
-    initialize();
-  }
-})([
-  "accepted",
-  "active",
-  "application received",
-  "applied",
-  "approved",
-  "approved for release",
-  "approved for shifts",
-  "assigned",
-  "available",
-  "awaiting approval",
-  "awaiting employer update",
-  "awaiting payment",
-  "awaiting response",
-  "awaiting review",
-  "banned",
-  "booked",
-  "busy",
-  "canceled",
-  "cancelled",
-  "checked in",
-  "checked out",
-  "closed",
-  "complete",
-  "completed",
-  "confirmed",
-  "current",
-  "deactivated",
-  "declined",
-  "deleted",
-  "disputed",
-  "draft",
-  "ended",
-  "error",
-  "expired",
-  "failed",
-  "filled",
-  "frozen",
-  "funded",
-  "hidden",
-  "in progress",
-  "incomplete",
-  "interview scheduled",
-  "invited",
-  "licence expired",
-  "licence rejected",
-  "licence review pending",
-  "live",
-  "marketplace not visible",
-  "marketplace ready",
-  "missing",
-  "needs review",
-  "no show",
-  "not available",
-  "not checked",
-  "not eligible",
-  "not funded",
-  "not onboarded",
-  "not started",
-  "not verified",
-  "open",
-  "outstanding",
-  "paid",
-  "paused",
-  "payment pending",
-  "pending",
-  "pending approval",
-  "pending funding",
-  "pending payment",
-  "pending review",
-  "pending settlement",
-  "processing",
-  "published",
-  "ready",
-  "ready for approval",
-  "reconciled",
-  "recorded",
-  "refund pending",
-  "refunded",
-  "rejected",
-  "release pending",
-  "released",
-  "removed",
-  "rescheduled",
-  "resolved",
-  "restricted",
-  "retired",
-  "reversed",
-  "review required",
-  "revoked",
-  "scheduled",
-  "settled",
-  "setup pending",
-  "shortlisted",
-  "status unavailable",
-  "submitted",
-  "success",
-  "suspended",
-  "unavailable",
-  "under review",
-  "unknown",
-  "unpaid",
-  "unpublished",
-  "unresolved",
-  "verification needs review",
-  "verified",
-  "visible",
-  "withdrawn"
-]);
+  return {
+    init: function () {
+      initialize();
+    },
+  };
+})();
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", SharedFrontend.init, { once: true });
+} else {
+  SharedFrontend.init();
+}

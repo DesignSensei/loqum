@@ -24,7 +24,8 @@ const LEGAL_NAME_FIELDS = [
   "legalNameEvidence",
 ];
 
-const IDENTITY_FIELDS = [...LEGAL_NAME_FIELDS, "role"];
+const ADMIN_ACCESS_FIELDS = ["adminLevel", "adminInvitationPending", "adminSessionVersion"];
+const IDENTITY_FIELDS = [...LEGAL_NAME_FIELDS, "role", ...ADMIN_ACCESS_FIELDS];
 const CLOSED_EMAIL_SUFFIX = "@closed.loqum.invalid";
 
 function closedAccountEmail(id) {
@@ -222,6 +223,26 @@ const userSchema = new mongoose.Schema(
       required: true,
     },
 
+    // Administrative privileges are separate from the platform account category.
+    // Existing administrators without a level remain ordinary administrators.
+    adminLevel: {
+      type: String,
+      default: null,
+      validate: {
+        validator: (value) => value == null || ["admin", "super_admin"].includes(value),
+        message: "Invalid administrator access level.",
+      },
+    },
+    adminInvitationPending: { type: Boolean, default: false },
+    adminSessionVersion: {
+      type: Number,
+      default: 0,
+      validate: {
+        validator: (value) => Number.isSafeInteger(value) && value >= 0,
+        message: "Invalid administrator session version.",
+      },
+    },
+
     professionalProfile: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "ProfessionalProfile",
@@ -309,6 +330,21 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+// Privileged fields must never be assigned through ordinary account updates.
+userSchema.pre("validate", function validateAdminAccess() {
+  if (!this.isNew && !this.isModified("role") &&
+      !ADMIN_ACCESS_FIELDS.some((field) => this.isModified(field))) return;
+  if (this.role !== "admin" &&
+      (this.adminLevel != null || this.adminInvitationPending === true ||
+       (this.adminSessionVersion || 0) !== 0)) {
+    this.invalidate("adminLevel", "Administrator access is only available to administrator accounts.");
+  }
+  if (this.adminInvitationPending === true &&
+      (this.role !== "admin" || this.isVerified === true || this.authProvider !== "local")) {
+    this.invalidate("adminInvitationPending", "Invalid pending administrator invitation.");
+  }
+});
+
 // ───────────────────── ACCOUNT CLOSURE PROTECTION ─────────────────────
 
 userSchema.pre("validate", function validateAccountClosure() {
@@ -357,12 +393,22 @@ userSchema.pre("save", async function protectAccountClosure() {
 
   const previous = await this.constructor
     .findById(this._id)
-    .select("accountStatus closedAt")
+    .select("accountStatus closedAt role")
     .session(this.$session())
     .lean();
 
   if (!previous) {
     throw new Error("Original account was not found.");
+  }
+
+  if (this.isModified("role") && (previous.role === "admin" || this.role === "admin")) {
+    throw new Error("Administrator account categories cannot be changed through account updates.");
+  }
+
+  if ((ADMIN_ACCESS_FIELDS.some((field) => this.isModified(field)) ||
+       (previous.role === "admin" && this.isModified("accountStatus"))) &&
+      this.$locals.adminAccessWrite !== true) {
+    throw new Error("Administrator access changes require the trusted administrator access service.");
   }
 
   if (previous.accountStatus === "closed" && this.isModified()) {
@@ -710,6 +756,14 @@ function assertSafeIdentityUpdate(filter, update, options = {}, operation) {
   return true;
 }
 
+function changesAccountStatus(update) {
+  return Object.entries(update || {}).some(([operator, value]) =>
+    operator === "accountStatus" ||
+    (operator.startsWith("$") && Object.keys(value || {}).some((path) =>
+      path === "accountStatus" || path.startsWith("accountStatus.")))
+  );
+}
+
 userSchema.pre(
   ["updateOne", "updateMany", "findOneAndUpdate", "replaceOne", "findOneAndReplace"],
   function () {
@@ -718,7 +772,8 @@ userSchema.pre(
     }
 
     this.setQuery({
-      $and: [this.getFilter(), { accountStatus: { $ne: "closed" } }],
+      $and: [this.getFilter(), { accountStatus: { $ne: "closed" } },
+        ...(changesAccountStatus(this.getUpdate()) ? [{ role: { $ne: "admin" } }] : [])],
     });
   }
 );
@@ -739,7 +794,8 @@ userSchema.pre("bulkWrite", function (operations) {
         );
 
         operation[name].filter = {
-          $and: [operation[name].filter, { accountStatus: { $ne: "closed" } }],
+          $and: [operation[name].filter, { accountStatus: { $ne: "closed" } },
+            ...(changesAccountStatus(operation[name].update) ? [{ role: { $ne: "admin" } }] : [])],
         };
       }
     }

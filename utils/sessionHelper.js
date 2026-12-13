@@ -76,6 +76,7 @@ exports.getSessionUser = (user) => {
     email: user.email,
     photo: user.photo,
     role: user.role,
+    adminLevel: user.role === "admin" ? user.adminLevel || "admin" : null,
     authProvider: user.authProvider,
     accountStatus: user.accountStatus,
     isVerified: user.isVerified,
@@ -144,6 +145,7 @@ exports.refreshSessionUser = async (req, user) => {
   req.user.isOnboarded = user.isOnboarded;
   req.user.twoFactorEnabled = user.twoFactorEnabled;
   req.user.role = user.role;
+  req.user.adminLevel = user.adminLevel;
   req.user.professionalProfile = user.professionalProfile;
   req.user.employerProfile = user.employerProfile;
 

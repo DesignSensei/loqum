@@ -23,7 +23,11 @@
 
               <span class="symbol symbol-45px flex-shrink-0">
                 <span class="symbol-label bg-light-primary">
-                  <i class="ki-outline <%= metric.icon %> fs-2 text-primary"></i>
+                  <i class="ki-duotone <%= metric.icon %> fs-2 text-primary">
+                    <% for (let path = 1; path <= 10; path++) { %>
+                    <span class="path<%= path %>"></span>
+                    <% } %>
+                  </i>
                 </span>
               </span>
             </div>
@@ -54,7 +58,11 @@
           <div class="card-body d-flex align-items-center gap-4">
             <span class="symbol symbol-45px flex-shrink-0">
               <span class="symbol-label bg-light">
-                <i class="ki-outline <%= workspace.icon %> fs-2 text-gray-700"></i>
+                <i class="ki-duotone <%= workspace.icon %> fs-2 text-gray-700">
+                  <% for (let path = 1; path <= 10; path++) { %>
+                  <span class="path<%= path %>"></span>
+                  <% } %>
+                </i>
               </span>
             </span>
 
@@ -64,7 +72,10 @@
               <div class="text-muted fs-7"><%= workspace.description %></div>
             </div>
 
-            <i class="ki-outline ki-arrow-right fs-3 text-muted"></i>
+            <i class="ki-duotone ki-arrow-right fs-3 text-muted">
+              <span class="path1"></span>
+              <span class="path2"></span>
+            </i>
           </div>
         </a>
       </div>

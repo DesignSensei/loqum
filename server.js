@@ -5,7 +5,7 @@ require("dotenv").config();
 
 const express = require("express");
 const session = require("express-session");
-const MongoStore = require("connect-mongo");
+const MongoStore = require("connect-mongo").default;
 const methodOverride = require("method-override");
 const expressLayouts = require("express-ejs-layouts");
 const csrf = require("@dr.pogodin/csurf");

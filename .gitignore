@@ -1,8 +1,23 @@
+# .gitignore
+
+# Dependencies
 node_modules/
+
+# Environment configuration
 .env
+.env.*
+!.env.example
+
+# Build output
 dist/
+
+# Application logs
 logs/
 
-# Uploaded user files
+# Public uploaded files
 public/uploads/*
 !public/uploads/.gitkeep
+
+# Private uploaded files
+storage/uploads/*
+!storage/uploads/.gitkeep

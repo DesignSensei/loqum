@@ -38,13 +38,18 @@ const webhookRoutes = require("./routes/webhookRoutes");
 
 const app = express();
 
+app.set("trust proxy", "loopback");
+app.disable("x-powered-by");
+
 const PORT = process.env.PORT || 3000;
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const HOST = IS_PRODUCTION ? "127.0.0.1" : undefined;
+
+const BACKGROUND_JOBS_ENABLED = IS_PRODUCTION && process.env.BACKGROUND_JOBS_ENABLED === "true";
 
 let server = null;
 let isShuttingDown = false;
 let backgroundJobsStarted = false;
-
-app.disable("x-powered-by");
 
 // ───────────────────── WEBHOOKS ─────────────────────
 
@@ -96,7 +101,7 @@ app.use(
     cookie: {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      secure: IS_PRODUCTION,
       maxAge: 1000 * 60 * 60 * 24 * 7,
     },
   })
@@ -231,11 +236,11 @@ process.on("SIGTERM", () => {
   try {
     await connectDB();
 
-    server = app.listen(PORT, async () => {
-      logger.info(`Server running on http://localhost:${PORT}`);
+    server = app.listen(PORT, HOST, async () => {
+      logger.info(`Server running on http://${HOST || "localhost"}:${PORT}`);
 
-      if (process.env.NODE_ENV !== "production") {
-        logger.info("Background jobs disabled in development.");
+      if (!BACKGROUND_JOBS_ENABLED) {
+        logger.info("Background jobs disabled.");
         return;
       }
 

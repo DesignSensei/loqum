@@ -168,6 +168,7 @@ class InviteService {
 
     const ownedBusinessQuery = EmployerProfile.findOne({
       user: user._id,
+      accountStatus: { $ne: "closed" },
     }).select("_id");
 
     if (session) {
@@ -205,7 +206,19 @@ class InviteService {
       const previousMembership = await previousMembershipQuery;
 
       if (!previousMembership) {
-        throw createInviteServiceError("This user is linked to another employer business without a confirmed removed membership.", 409);
+        const previousOwnedBusiness = await EmployerProfile.exists({
+          _id: previousBusinessId,
+          user: user._id,
+          accountStatus: "closed",
+          closedAt: { $type: "date" },
+        }).session(session);
+
+        if (!previousOwnedBusiness) {
+          throw createInviteServiceError(
+            "This user's previous business association requires reconciliation.",
+            409
+          );
+        }
       }
     }
 

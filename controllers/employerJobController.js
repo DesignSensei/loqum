@@ -157,7 +157,7 @@ exports.getJobs = async (req, res, next) => {
       csrfToken: req.csrfToken(),
       jobsView,
       scripts: [
-        '<script src="/js/form-controls.js" defer></script>',
+        '<script src="/js/shared/form-controls.js" defer></script>',
         '<script src="/js/employer/job-list.js" defer></script>',
       ].join("\n"),
     });
@@ -261,7 +261,7 @@ exports.getCreateJob = async (req, res, next) => {
       jobCreateView,
 
       scripts: [
-        '<script src="/js/form-controls.js" defer></script>',
+        '<script src="/js/shared/form-controls.js" defer></script>',
         '<script src="/js/employer/job-create.js" defer></script>',
       ].join("\n"),
     });
@@ -324,7 +324,7 @@ exports.getEditJob = async (req, res, next) => {
       jobEditView,
 
       scripts: [
-        '<script src="/js/form-controls.js" defer></script>',
+        '<script src="/js/shared/form-controls.js" defer></script>',
         '<script src="/js/employer/job-edit.js" defer></script>',
       ].join("\n"),
     });
@@ -361,7 +361,7 @@ exports.getPublicationReview = async (req, res, next) => {
       publicationView,
       scripts: [
         '<script src="https://js.paystack.co/v2/inline.js" defer></script>',
-        '<script src="/js/form-controls.js" defer></script>',
+        '<script src="/js/shared/form-controls.js" defer></script>',
         '<script src="/js/employer/job-publish.js" defer></script>',
       ].join("\n"),
     });

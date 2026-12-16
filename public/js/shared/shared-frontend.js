@@ -1,4 +1,4 @@
-// public/js/shared-frontend.js
+// public/js/shared/shared-frontend.js
 
 "use strict";
 

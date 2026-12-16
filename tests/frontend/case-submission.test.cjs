@@ -244,7 +244,7 @@ function browserFixture({
     },
   };
   vm.runInNewContext(
-    fs.readFileSync(path.join(repositoryRoot, "public/js/cases.js"), "utf8"),
+    fs.readFileSync(path.join(repositoryRoot, "public/js/shared/cases.js"), "utf8"),
     context
   );
   return { requests, form, message, button };
@@ -292,43 +292,81 @@ test("attendance submission converts local dates to explicit instants without pa
   assert(!("expectedBaseProfessionalPay" in issue));
 });
 
-test("background registry starts and cleans up case deadlines without executing real jobs", () => {
+test("background registry starts and cleans up schedulers without executing real jobs", () => {
+  const schedulerNames = [
+    "shiftCaseDeadlineScheduler",
+    "shiftLifecycleScheduler",
+    "shiftSettlementScheduler",
+    "withdrawalReversalScheduler",
+    "employerRefundBatchScheduler",
+    "providerEventRetryScheduler",
+    "dvaReconciliationScheduler",
+    "subscriptionLifecycleScheduler",
+    "facilityPermitActivationScheduler",
+    "jobPublicationExpiryScheduler",
+  ];
+
   for (const failStartup of [false, true]) {
     const started = [];
     const stopped = [];
     const dependencies = {};
-    for (const name of [
-      "shiftCaseDeadlineScheduler",
-      "shiftLifecycleScheduler",
-      "shiftSettlementScheduler",
-      "withdrawalReversalScheduler",
-      "employerRefundBatchScheduler",
-      "providerEventRetryScheduler",
-      "subscriptionLifecycleScheduler",
-      "facilityPermitActivationScheduler",
-    ]) {
+
+    for (const name of schedulerNames) {
       dependencies[`./${name}`] = {
         start(options) {
           started.push({ name, options });
-          if (failStartup && name === "shiftSettlementScheduler")
+
+          if (failStartup && name === "shiftSettlementScheduler") {
             throw new Error("Fixture startup failure");
+          }
         },
+
         stop() {
           stopped.push(name);
         },
       };
     }
+
     const registry = loadModule("jobs/index.js", dependencies);
-    if (failStartup) assert.throws(() => registry.startBackgroundJobs(), /Fixture/);
-    else {
+
+    if (failStartup) {
+      assert.throws(() => registry.startBackgroundJobs(), /Fixture/);
+
+      assert.deepEqual(
+        started.map((entry) => entry.name),
+        schedulerNames.slice(0, 3)
+      );
+    } else {
       registry.startBackgroundJobs();
+
+      assert.deepEqual(
+        started.map((entry) => entry.name),
+        schedulerNames
+      );
+
+      const dva = started.find((entry) => entry.name === "dvaReconciliationScheduler");
+
+      assert.equal(dva.options.intervalMinutes, 2);
+      assert.equal(dva.options.limit, 20);
+      assert.equal(dva.options.runImmediately, true);
+
+      const jobPublication = started.find(
+        (entry) => entry.name === "jobPublicationExpiryScheduler"
+      );
+
+      assert.equal(jobPublication.options.intervalMinutes, 5);
+      assert.equal(jobPublication.options.limit, 100);
+      assert.equal(jobPublication.options.runImmediately, false);
+
       registry.stopBackgroundJobs();
     }
+
     const deadline = started.find((entry) => entry.name === "shiftCaseDeadlineScheduler");
+
     assert.equal(deadline.options.runImmediately, false);
     assert.equal(deadline.options.claimEmployerReviewLimit, 100);
-    assert(stopped.includes("shiftCaseDeadlineScheduler"));
-    assert.equal(stopped.length, 8);
+
+    assert.deepEqual(stopped, schedulerNames);
   }
 });
 
@@ -383,7 +421,7 @@ test("professional shift details render the selected owned occurrence submission
       emptyMessage: "No new notifications",
     },
     scripts:
-      '<script src="/js/professional/shift-details.js"></script><script src="/js/cases.js"></script>',
+      '<script src="/js/professional/shift-details.js"></script><script src="/js/shared/cases.js"></script>',
   };
   const filename = path.join(repositoryRoot, "views/professional/shifts/show.ejs");
   const body = ejs.render(fs.readFileSync(filename, "utf8"), locals, { filename });
@@ -394,5 +432,5 @@ test("professional shift details render the selected owned occurrence submission
     { filename: layout }
   );
   assert(html.includes("data-case-submission"));
-  assert(html.includes('src="/js/cases.js"'));
+  assert(html.includes('src="/js/shared/cases.js"'));
 });

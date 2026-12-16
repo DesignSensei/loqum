@@ -80,6 +80,11 @@ router.get(
   employerController.getBusinessClosureEligibility
 );
 
+router.post(
+  "/business-profile/closure/send-otp",
+  employerController.postSendBusinessClosureOTP
+);
+
 router.post("/business-profile/closure", employerController.postCloseBusiness);
 
 router.post(

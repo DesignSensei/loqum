@@ -70,6 +70,8 @@ class EmailService {
       });
 
       if (error) {
+        if (logLabel === "sensitive action OTP")
+          throw new Error("Sensitive verification delivery failed.");
         logger.error(`Resend ${logLabel} error for ${to}: ${JSON.stringify(error)}`);
         throw new Error(error.message || `Failed to send ${logLabel} email`);
       }
@@ -78,22 +80,38 @@ class EmailService {
 
       return data;
     } catch (error) {
-      logger.error(`Failed to send ${logLabel} email to ${to}: ${error.message}`);
+      logger.error(
+        `Failed to send ${logLabel} email to ${to}: ${logLabel === "sensitive action OTP" ? "Provider delivery failed." : error.message}`
+      );
       throw new Error(`Failed to send ${logLabel} email`);
     }
   }
 
-  static async sendOTP(email, otp) {
+  static async sendOTP(email, otp, options = {}) {
+    const {
+      title = "Your One-Time Password",
+      description = "Use the code below to complete your verification.",
+      expiryMinutes = 10,
+      securityTip = "Never share this code with anyone. Loqum will never ask for your OTP via phone or email.",
+      unrequestedMessage = "If you did not request this code, you can safely ignore this email. Someone may have entered your email address by mistake.",
+      sensitiveAction = false,
+    } = options;
+
     const safeOtp = EmailService.escapeHtml(otp);
+    const safeTitle = EmailService.escapeHtml(title);
+    const safeDescription = EmailService.escapeHtml(description);
+    const safeExpiry = EmailService.escapeHtml(expiryMinutes);
+    const safeSecurityTip = EmailService.escapeHtml(securityTip);
+    const safeUnrequestedMessage = EmailService.escapeHtml(unrequestedMessage);
 
     const html = EmailService.getEmailShell(`
       <div style="padding: 40px;">
         <h2 style="color: ${TEXT_DARK}; font-size: 22px; font-weight: 700; margin: 0 0 12px;">
-          Your One-Time Password
+          ${safeTitle}
         </h2>
 
         <p style="color: ${TEXT_DARK}; font-size: 15px; line-height: 1.6; margin: 0 0 32px;">
-          Use the code below to complete your verification. This code expires in <strong>10 minutes</strong> and can only be used once.
+          ${safeDescription} This code expires in <strong>${safeExpiry} minutes</strong> and can only be used once.
         </p>
 
         <div style="background: ${BRAND_PURPLE_LIGHT}; border: 2px dashed ${BRAND_PURPLE}; border-radius: 12px; padding: 28px; text-align: center; margin-bottom: 32px;">
@@ -108,21 +126,21 @@ class EmailService {
 
         <div style="background: ${WARNING_BG}; border-left: 4px solid ${WARNING_BORDER}; border-radius: 4px; padding: 14px 16px; margin-bottom: 32px;">
           <p style="color: ${WARNING_TEXT}; font-size: 13px; margin: 0; line-height: 1.5;">
-            <strong>Security tip:</strong> Never share this code with anyone. Loqum will never ask for your OTP via phone or email.
+            <strong>Security tip:</strong> ${safeSecurityTip}
           </p>
         </div>
 
         <p style="color: ${TEXT_MUTED}; font-size: 13px; line-height: 1.6; margin: 0;">
-          If you did not request this code, you can safely ignore this email. Someone may have entered your email address by mistake.
+          ${safeUnrequestedMessage}
         </p>
       </div>
     `);
 
     return EmailService.sendEmail({
       to: email,
-      subject: "Your One-Time Password",
+      subject: title,
       html,
-      logLabel: "OTP",
+      logLabel: sensitiveAction ? "sensitive action OTP" : "OTP",
     });
   }
 

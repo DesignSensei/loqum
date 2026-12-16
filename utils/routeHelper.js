@@ -60,3 +60,14 @@ exports.userHasRole = (userRole, allowedRoles = []) => {
 
   return normalizedAllowedRoles.includes(normalizedUserRole);
 };
+
+// Resolve current workspace access before choosing an authenticated destination.
+// The synchronous helper remains available for role-based routing defaults.
+
+exports.resolvePostAuthRedirect = async (user, req = null) => {
+  const { resolveWorkspace } = require("../services/workspaceAccessService");
+
+  const workspace = await resolveWorkspace(user, req);
+
+  return workspace.homeUrl;
+};

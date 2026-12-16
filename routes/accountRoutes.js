@@ -10,6 +10,14 @@ const { isAuthenticated, isAccountAllowed, isVerified } = require("../middleware
 const { attachOptionalEmployerContext } = require("../middleware/employerMiddleware");
 
 router.get(
+  "/account/overview",
+  isAuthenticated,
+  isAccountAllowed,
+  isVerified,
+  accountController.getOverview
+);
+
+router.get(
   "/account/settings",
   isAuthenticated,
   isAccountAllowed,
@@ -97,6 +105,14 @@ router.get(
   isAccountAllowed,
   isVerified,
   accountController.getAccountClosureEligibility
+);
+
+router.post(
+  "/account/settings/closure/send-otp",
+  isAuthenticated,
+  isAccountAllowed,
+  isVerified,
+  accountController.postSendAccountClosureOTP
 );
 
 router.post(

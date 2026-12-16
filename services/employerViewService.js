@@ -689,7 +689,7 @@ class EmployerViewService {
     const scripts = ['<script src="/js/employer/business-profile.js"></script>'];
 
     if (activeTab === "branches" || activeTab === "business-details") {
-      scripts.unshift('<script src="/js/location-picker.js"></script>');
+      scripts.unshift('<script src="/js/shared/location-picker.js"></script>');
 
       scripts.push(`
       <script

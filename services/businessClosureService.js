@@ -3,6 +3,7 @@
 const mongoose = require("mongoose");
 
 const User = require("../models/User");
+const SensitiveActionOTPService = require("./sensitiveActionOTPService");
 const EmployerProfile = require("../models/EmployerProfile");
 const EmployerMember = require("../models/EmployerMember");
 
@@ -63,7 +64,7 @@ class BusinessClosureService {
       User.findById(requestingUserId).select("_id role accountStatus isVerified").lean(),
 
       EmployerProfile.findById(businessId)
-        .select("_id user businessName accountStatus closureStartedAt closedAt")
+        .select("_id user businessName accountStatus closureStartedAt closureOTPVerifiedAt closedAt")
         .lean(),
     ]);
 
@@ -618,6 +619,7 @@ class BusinessClosureService {
       businessName: business.businessName,
       accountStatus: business.accountStatus,
       closureStartedAt: business.closureStartedAt || null,
+      requiresOtp: !(business.accountStatus === "closing" && business.closureOTPVerifiedAt),
       ownerId: String(business.user),
       currentMemberCount,
       walletCount: wallets.length,
@@ -697,9 +699,8 @@ class BusinessClosureService {
     return eligibility;
   }
 
-  static async closeBusiness({ businessId, requestingUserId, confirmed = false } = {}) {
+  static async closeBusiness({ businessId, requestingUserId, sessionId, otp } = {}) {
     if (
-      confirmed !== true ||
       !mongoose.isValidObjectId(businessId) ||
       !mongoose.isValidObjectId(requestingUserId)
     ) {
@@ -713,6 +714,37 @@ class BusinessClosureService {
 
     const ownership = { businessId, requestingUserId };
 
+    const current = await EmployerProfile.findOne({
+      _id: businessId,
+      user: requestingUserId,
+    })
+      .select("accountStatus closureOTPVerifiedAt")
+      .lean();
+
+    if (!current) {
+      throw createServiceError({
+        name: "BusinessClosureServiceError",
+        code: "BUSINESS_CLOSURE_FORBIDDEN",
+        message: "Only the owner may close this business.",
+        statusCode: 403,
+      });
+    }
+
+    const alreadyAuthorized =
+      current.accountStatus === "closing" &&
+      current.closureOTPVerifiedAt;
+
+    const proof =
+      alreadyAuthorized || current.accountStatus === "closed"
+        ? null
+        : await SensitiveActionOTPService.prepare({
+            userId: requestingUserId,
+            sessionId,
+            otp,
+            purpose: "business_closure",
+            target: String(businessId),
+          });
+
     const prepared = await WalletService.runWithOptionalTransaction({}, async (session) => {
       const business = await this.lockBusinessForClosure({ ...ownership, session });
 
@@ -721,6 +753,17 @@ class BusinessClosureService {
       }
 
       await this.assertClosureEligible({ ...ownership, session });
+
+      const needsAuthorization =
+        business.accountStatus === "active" ||
+        !business.closureOTPVerifiedAt;
+
+      if (needsAuthorization) {
+        await SensitiveActionOTPService.consume(proof, session);
+
+        business.closureOTPVerifiedAt = new Date();
+        business.$locals.businessClosureTransition = true;
+      }
 
       if (business.accountStatus === "active") {
         const startedAt = new Date();
@@ -732,6 +775,8 @@ class BusinessClosureService {
         business.accountStatusUpdatedBy = requestingUserId;
         business.$locals.businessClosureTransition = true;
 
+        await business.save({ session });
+      } else if (needsAuthorization) {
         await business.save({ session });
       }
 

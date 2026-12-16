@@ -173,6 +173,7 @@ class DVAService {
     requestedAt,
     assignmentEmail,
     assignmentMode,
+    customerReuse = null,
   } = {}) {
     if (
       !dvaId ||
@@ -194,6 +195,17 @@ class DVAService {
       throw DVAService.createAssignmentError(
         "Paystack environment changed before assignment submission.",
         "DVA_ASSIGNMENT_DISPATCH_MODE_MISMATCH"
+      );
+    }
+
+    if (
+      DVAService.isLegacySyntheticAssignmentEmail(
+        assignmentEmail
+      )
+    ) {
+      throw DVAService.createAssignmentError(
+        "The prepared payment identity requires support reconciliation.",
+        "DVA_ASSIGNMENT_LEGACY_IDENTITY_REVIEW_REQUIRED"
       );
     }
 
@@ -235,6 +247,14 @@ class DVAService {
           "metadata.assignmentDispatchState": "dispatch_started",
 
           "metadata.assignmentDispatchStartedAt": dispatchStartedAt,
+
+          ...(customerReuse
+            ? {
+                "metadata.customerReuse": customerReuse,
+
+                "metadata.customerReuseReviewRequired": true,
+              }
+            : {}),
         },
       },
       {
@@ -330,11 +350,59 @@ class DVAService {
 
   /* ---------- Re-registration customer identity ---------- */
 
-  static historicalIdentityScope(email, employerProfileId) {
+  static historicalIdentityScope(email, employerProfileId, userId = null) {
     return {
       provider: "paystack",
       employer: { $ne: employerProfileId },
-      $or: [{ "metadata.assignmentEmail": email }, { "metadata.requestedWith.email": email }],
+      $or: [
+        { "metadata.assignmentEmail": email },
+        { "metadata.requestedWith.email": email },
+        ...(userId ? [{ ownerUser: userId }] : []),
+      ],
+    };
+  }
+
+  // Payment identity selection is independent of deployment
+  // environment. Use the verified account holder's actual email
+  // for new assignments and preserve prepared assignment identities.
+
+  static isLegacySyntheticAssignmentEmail(email) {
+    return /^loqum-dva-[a-f0-9]{24}@example\.com$/i.test(
+      String(email || "").trim()
+    );
+  }
+
+  static chooseAssignmentIdentity({
+    loginEmail,
+    existing,
+  } = {}) {
+    const kind =
+      existing?.metadata?.assignmentIdentityKind ||
+      "legacy_login_email";
+
+    const email = PaystackService.normalizeEmail(
+      existing
+        ? existing.metadata?.assignmentEmail
+        : loginEmail
+    );
+
+    // Do not silently rewrite an existing payment identity.
+    // Any previously prepared synthetic record requires
+    // controlled reconciliation rather than resubmission.
+
+    if (
+      kind !== "legacy_login_email" ||
+      DVAService.isLegacySyntheticAssignmentEmail(email)
+    ) {
+      throw DVAService.createAssignmentError(
+        "The prepared payment identity requires support reconciliation.",
+        "DVA_ASSIGNMENT_LEGACY_IDENTITY_REVIEW_REQUIRED"
+      );
+    }
+
+    return {
+      email,
+      kind: "legacy_login_email",
     };
   }
 
@@ -359,8 +427,17 @@ class DVAService {
     );
   }
 
-  static async assertHistoricalIdentityRetired(email, employerProfileId, session = null) {
-    const scope = DVAService.historicalIdentityScope(email, employerProfileId);
+  static async assertHistoricalIdentityRetired(
+    email,
+    employerProfileId,
+    session = null,
+    userId = null
+  ) {
+    const scope = DVAService.historicalIdentityScope(
+      email,
+      employerProfileId,
+      userId
+    );
 
     const unsafe = await DVA.exists({
       $and: [
@@ -449,6 +526,541 @@ class DVAService {
         "DVA_ASSIGNMENT_HISTORICAL_IDENTITY_CONFLICT"
       );
     }
+  }
+
+  /* ---------- Existing-customer assignment ---------- */
+
+  static reuseError(message) {
+    return DVAService.createAssignmentError(
+      message,
+      "DVA_CUSTOMER_REUSE_REVIEW_REQUIRED"
+    );
+  }
+
+  static async assertReusableCustomer(dva, proof, customer) {
+    const origin = await DVA.findById(proof.originDvaId);
+
+    const mode = dva.metadata?.assignmentMode;
+
+    if (
+      !origin ||
+      !["test", "live"].includes(mode) ||
+      mode !== PaystackService.getMode() ||
+      String(origin.ownerUser) !== String(dva.ownerUser) ||
+      origin.countryCode !== dva.countryCode ||
+      origin.currency !== dva.currency ||
+      origin.metadata?.assignmentMode !== mode ||
+      origin.metadata?.assignmentEmail !== dva.metadata?.assignmentEmail ||
+      !DVAService.customerMatchesAssignment(customer, origin) ||
+      DVAService.cleanNumber(customer.id) !== proof.customerId ||
+      DVAService.cleanString(customer.customer_code) !== proof.customerCode
+    ) {
+      throw DVAService.reuseError(
+        "Existing Paystack customer ownership could not be established."
+      );
+    }
+
+    const history = await DVA.find({
+      provider: "paystack",
+
+      _id: {
+        $ne: dva._id,
+      },
+
+      $or: [
+        {
+          paystackCustomerId: proof.customerId,
+        },
+        {
+          paystackCustomerCode: proof.customerCode,
+        },
+        {
+          "metadata.customerReuse.customerId": proof.customerId,
+        },
+        {
+          "metadata.customerReuse.customerCode": proof.customerCode,
+        },
+      ],
+    });
+
+    if (
+      !history.some(
+        row => String(row._id) === String(origin._id)
+      ) ||
+      history.some(row =>
+        String(row.ownerUser) !== String(dva.ownerUser) ||
+        row.status !== "deactivated" ||
+        row.metadata?.assignmentMode !== mode ||
+        row.countryCode !== dva.countryCode ||
+        row.currency !== dva.currency ||
+        row.paystackCustomerId !== proof.customerId ||
+        row.paystackCustomerCode !== proof.customerCode ||
+        !row.retirementStartedAt ||
+        !row.retirementConfirmedAt ||
+        !row.deactivatedAt ||
+        row.retirementResolution !== "provider_unassigned" ||
+        row.metadata?.retirementConfirmation?.assigned !== false ||
+        row.metadata?.retirementConfirmation?.mode !== mode ||
+        !row.paystackDedicatedAccountId ||
+        !row.accountNumber
+      )
+    ) {
+      throw DVAService.reuseError(
+        "A historical customer association is incomplete or not safely retired."
+      );
+    }
+
+    return history;
+  }
+
+  static async findReusableCustomer(dva, loginEmail) {
+    // The old customer must be tied to this same verified account and email.
+    // A changed email or incomplete history is not proof of ownership.
+
+    if (dva.metadata?.assignmentEmail !== loginEmail) {
+      return null;
+    }
+
+    const records = await DVA.find({
+      provider: "paystack",
+
+      ownerUser: dva.ownerUser,
+
+      _id: {
+        $ne: dva._id,
+      },
+
+      "metadata.assignmentEmail": loginEmail,
+
+      paystackCustomerId: {
+        $type: "number",
+      },
+
+      paystackCustomerCode: {
+        $type: "string",
+      },
+    });
+
+    if (!records.length) {
+      return null;
+    }
+
+    const customerId = DVAService.cleanNumber(
+      records[0].paystackCustomerId
+    );
+
+    const customerCode = DVAService.cleanString(
+      records[0].paystackCustomerCode
+    );
+
+    if (
+      !customerId ||
+      !customerCode ||
+      records.some(row =>
+        row.paystackCustomerId !== customerId ||
+        row.paystackCustomerCode !== customerCode
+      )
+    ) {
+      throw DVAService.reuseError(
+        "Historical customer identities disagree."
+      );
+    }
+
+    const customer = await PaystackService.fetchPaystackCustomer(
+      customerCode
+    );
+
+    const origin = records.find(row =>
+      DVAService.customerMatchesAssignment(customer, row)
+    );
+
+    if (!origin) {
+      throw DVAService.reuseError(
+        "Historical customer provenance could not be verified."
+      );
+    }
+
+    const proof = {
+      originDvaId: String(origin._id),
+      customerId,
+      customerCode,
+    };
+
+    const history = await DVAService.assertReusableCustomer(
+      dva,
+      proof,
+      customer
+    );
+
+    // A known unassigned historical account is acceptable.
+    // Any assigned or ambiguous account blocks the request.
+    // Never unassign it automatically.
+
+    for (const account of [
+      customer.dedicated_account,
+      customer.dedicatedAccount,
+    ]) {
+      if (
+        account != null &&
+        (
+          account.assigned !== false ||
+          !history.some(
+            row =>
+              row.paystackDedicatedAccountId ===
+              DVAService.cleanNumber(account.id)
+          )
+        )
+      ) {
+        throw DVAService.reuseError(
+          "The existing customer still has an unresolved dedicated account."
+        );
+      }
+    }
+
+    return proof;
+  }
+
+  static reuseAccountEvidence(account) {
+    return {
+      accountId: DVAService.cleanNumber(account?.id),
+
+      accountNumber: DVAService.cleanString(
+        account?.account_number
+      ),
+
+      bankId: DVAService.cleanNumber(account?.bank?.id),
+
+      bankSlug: DVAService.cleanString(account?.bank?.slug),
+
+      currency: DVAService.cleanString(account?.currency),
+
+      assigned: account?.assigned === true,
+
+      active: account?.active === true,
+    };
+  }
+
+  static async reconcileReusedCustomerDVA(
+    dva,
+    reconciliationClaimId = null
+  ) {
+    const meta = dva.metadata || {};
+
+    const proof = meta.customerReuse;
+
+    const evidence = meta.customerReuseEvidence;
+
+    const requested = meta.requestedWith || {};
+
+    const retiring = dva.status === "retiring";
+
+    // Do not discover a new dedicated account solely by customer identity.
+    // Require the account captured from this exact provider submission.
+
+    if (
+      !proof ||
+      !["pending", "retiring"].includes(dva.status) ||
+      meta.assignmentDispatchState !== "dispatch_started" ||
+      !meta.assignmentDispatchStartedAt ||
+      meta.assignmentSubmissionOutcome !== "acknowledged" ||
+      !meta.assignmentAcknowledgedAt ||
+      !evidence?.accountId ||
+      !evidence.accountNumber ||
+      !evidence.bankId ||
+      !evidence.bankSlug ||
+      evidence.currency !== dva.currency ||
+      !evidence.assigned ||
+      !evidence.active ||
+      String(requested.userId) !== String(dva.ownerUser) ||
+      String(requested.employerProfileId) !== String(dva.employer) ||
+      String(requested.walletId) !== String(dva.wallet) ||
+      requested.email !== meta.assignmentEmail ||
+      requested.countryCode !== dva.countryCode ||
+      requested.currency !== dva.currency ||
+      (
+        retiring
+          ? !dva.retirementStartedAt
+          : Boolean(dva.retirementStartedAt)
+      ) ||
+      dva.retirementResolution ||
+      dva.retirementConfirmedAt ||
+      dva.deactivatedAt
+    ) {
+      throw DVAService.reuseError(
+        "Exact existing-customer submission evidence is required. Do not resubmit."
+      );
+    }
+
+    const customer = await PaystackService.fetchPaystackCustomer(
+      proof.customerCode
+    );
+
+    await DVAService.assertReusableCustomer(
+      dva,
+      proof,
+      customer
+    );
+
+    // Independently fetch the dedicated account returned by the submission.
+
+    const account = await PaystackService.fetchDedicatedVirtualAccount(
+      evidence.accountId
+    );
+
+    const actual = DVAService.reuseAccountEvidence(account);
+
+    if (
+      Object.keys(evidence).some(
+        key => actual[key] !== evidence[key]
+      ) ||
+      DVAService.cleanNumber(account?.customer?.id) !== proof.customerId ||
+      DVAService.cleanString(account?.customer?.customer_code) !== proof.customerCode
+    ) {
+      throw DVAService.reuseError(
+        "The independently fetched account differs from the original submission response."
+      );
+    }
+
+    const fields = DVAService.extractDVAData(
+      {
+        ...account,
+        customer,
+      },
+      dva.providerSlug
+    );
+
+    DVAService.validateDVAData(fields);
+
+    if (
+      fields.paystackDedicatedAccountId !== evidence.accountId ||
+      fields.accountNumber !== evidence.accountNumber ||
+      fields.paystackCustomerId !== proof.customerId ||
+      fields.paystackCustomerCode !== proof.customerCode ||
+      fields.bankId !== evidence.bankId ||
+      fields.bankSlug !== evidence.bankSlug ||
+      (
+        dva.providerSlug &&
+        fields.providerSlug !== dva.providerSlug
+      ) ||
+      Object.entries(fields).some(
+        ([key, value]) =>
+          dva[key] != null &&
+          dva[key] !== "" &&
+          dva[key] !== value
+      )
+    ) {
+      throw DVAService.reuseError(
+        "The returned account conflicts with the prepared assignment."
+      );
+    }
+
+    // Keep dedicated-account ID and bank/account uniqueness permanent.
+    // A shared customer identity is not itself an account conflict.
+
+    if (
+      await DVA.exists({
+        provider: "paystack",
+
+        _id: {
+          $ne: dva._id,
+        },
+
+        $or: [
+          {
+            paystackDedicatedAccountId:
+              fields.paystackDedicatedAccountId,
+          },
+          {
+            bankId: fields.bankId,
+            accountNumber: fields.accountNumber,
+          },
+          {
+            providerSlug: fields.providerSlug,
+            accountNumber: fields.accountNumber,
+          },
+          {
+            bankSlug: fields.bankSlug,
+            accountNumber: fields.accountNumber,
+          },
+        ],
+      })
+    ) {
+      throw DVAService.reuseError(
+        "Paystack returned a previously used dedicated account. Manual review is required."
+      );
+    }
+
+    const wallet = await Wallet.findOne({
+      _id: dva.wallet,
+
+      employer: dva.employer,
+
+      ownerType: "employer",
+
+      countryCode: dva.countryCode,
+
+      currency: dva.currency,
+
+      ...(retiring
+        ? {}
+        : {
+            status: "active",
+            closedAt: null,
+          }),
+    });
+
+    if (
+      !wallet ||
+      (
+        !retiring &&
+        !(await EmployerProfile.exists({
+          _id: dva.employer,
+          user: dva.ownerUser,
+          accountStatus: "active",
+        }))
+      )
+    ) {
+      throw DVAService.reuseError(
+        "The original employer wallet is not available."
+      );
+    }
+
+    const now = new Date();
+
+    // Match the original dispatch and every captured provider identifier.
+
+    const filter = {
+      _id: dva._id,
+
+      employer: dva.employer,
+
+      wallet: dva.wallet,
+
+      ownerUser: dva.ownerUser,
+
+      provider: "paystack",
+
+      status: dva.status,
+
+      requestedAt: dva.requestedAt,
+
+      retirementStartedAt: dva.retirementStartedAt ?? null,
+
+      retirementResolution: null,
+
+      retirementConfirmedAt: null,
+
+      deactivatedAt: null,
+
+      paystackDedicatedAccountId:
+        dva.paystackDedicatedAccountId ?? null,
+
+      paystackCustomerId:
+        dva.paystackCustomerId ?? null,
+
+      paystackCustomerCode:
+        dva.paystackCustomerCode ?? null,
+
+      accountNumber:
+        dva.accountNumber ?? null,
+
+      "metadata.assignmentMode": meta.assignmentMode,
+
+      "metadata.assignmentDispatchState": "dispatch_started",
+
+      "metadata.assignmentDispatchStartedAt":
+        meta.assignmentDispatchStartedAt,
+
+      "metadata.assignmentSubmissionOutcome": "acknowledged",
+
+      "metadata.customerReuse": proof,
+
+      "metadata.customerReuseEvidence": evidence,
+
+      ...(reconciliationClaimId
+        ? {
+            "metadata.reconciliationClaimId":
+              reconciliationClaimId,
+          }
+        : {}),
+    };
+
+    const updated = await DVA.findOneAndUpdate(
+      filter,
+      {
+        $set: {
+          ...fields,
+
+          lastSyncedAt: now,
+
+          "metadata.customerReuseReviewRequired": false,
+
+          "metadata.customerReuseVerifiedAt": now,
+
+          ...(retiring
+            ? {
+                isDefault: false,
+
+                "metadata.retirementAssignmentReconciledAt": now,
+
+                "metadata.retirementAssignmentReconciliation": {
+                  source: "verified_existing_customer_submission",
+
+                  customerId: proof.customerId,
+
+                  customerCode: proof.customerCode,
+
+                  dedicatedAccountId: evidence.accountId,
+
+                  reconciledAt: now,
+                },
+              }
+            : {
+                status: "active",
+
+                activatedAt: now,
+
+                failedAt: null,
+
+                failureReason: null,
+
+                "metadata.initialReconciliationPending": false,
+
+                "metadata.lastReconciledAt": now,
+
+                "metadata.reconciliationSource":
+                  "verified_existing_customer_submission",
+
+                "metadata.assignmentSubmissionOutcome":
+                  "confirmed_success",
+
+                "metadata.reconciliationLastErrorCode": null,
+              }),
+        },
+
+        $unset: {
+          "metadata.reconciliationClaimId": "",
+
+          "metadata.reconciliationNextAttemptAt": "",
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (!updated) {
+      throw DVAService.createAssignmentError(
+        "The original assignment changed during reconciliation.",
+        "DVA_REUSE_CONCURRENT_UPDATE",
+        {
+          retryable: true,
+        }
+      );
+    }
+
+    return updated;
   }
 
   /* ---------- Automatic pending DVA reconciliation ---------- */
@@ -655,6 +1267,13 @@ class DVAService {
 
     if (DVAService.isNeverDispatchedAssignment(dva) || dva.retirementStartedAt) {
       return dva;
+    }
+
+    if (dva.metadata?.customerReuse) {
+      return DVAService.reconcileReusedCustomerDVA(
+        dva,
+        reconciliationClaimId
+      );
     }
 
     const email = DVAService.cleanString(dva.metadata?.assignmentEmail)?.toLowerCase();
@@ -1063,6 +1682,10 @@ class DVAService {
         "DVA is not eligible for assignment retirement reconciliation.",
         "DVA_RETIREMENT_RECONCILIATION_STATE_INVALID"
       );
+    }
+
+    if (dva.metadata?.customerReuse) {
+      return DVAService.reconcileReusedCustomerDVA(dva);
     }
 
     const metadata = dva.metadata || {};
@@ -1816,6 +2439,49 @@ class DVAService {
     );
 
     const accountId = DVAService.cleanNumber(normalizedPayload.paystackDedicatedAccountId);
+
+    const reuseKeys = [
+      ...(customerId
+        ? [{
+            "metadata.customerReuse.customerId": customerId,
+          }]
+        : []),
+
+      ...(customerCode
+        ? [{
+            "metadata.customerReuse.customerCode": customerCode,
+          }]
+        : []),
+
+      ...(customerEmail
+        ? [{
+            "metadata.assignmentEmail": customerEmail,
+          }]
+        : []),
+
+      ...(accountId
+        ? [{
+            "metadata.customerReuseEvidence.accountId": accountId,
+          }]
+        : []),
+    ];
+
+    if (
+      reuseKeys.length &&
+      await DVA.exists({
+        provider: "paystack",
+
+        "metadata.customerReuse": {
+          $type: "object",
+        },
+
+        $or: reuseKeys,
+      })
+    ) {
+      throw DVAService.reuseError(
+        "Shared-customer assignment event requires review; only the recorded submission can establish ownership."
+      );
+    }
 
     const identityKeys = [];
 
@@ -3087,14 +3753,39 @@ class DVAService {
 
       PaystackService.assertConfigured();
 
-      const email = existing
-        ? PaystackService.normalizeEmail(existing.metadata?.assignmentEmail)
-        : PaystackService.normalizeEmail(user.email);
+      const loginEmail = PaystackService.normalizeEmail(
+        user.email
+      );
 
-      // Confirm historical DVA retirement before preparing
-      // a new assignment using a previously registered email.
+      // Retirement checks include owner identity so changing
+      // the personal email cannot bypass financial history.
 
-      await DVAService.assertHistoricalIdentityRetired(email, employerProfile._id, session);
+      await DVAService.assertHistoricalIdentityRetired(
+        loginEmail,
+        employerProfile._id,
+        session,
+        user._id
+      );
+
+      const {
+        email,
+        kind: identityKind,
+      } = DVAService.chooseAssignmentIdentity({
+        loginEmail,
+        existing,
+      });
+
+      // An existing prepared assignment may retain an earlier
+      // verified account email. Check both identities.
+
+      if (email !== loginEmail) {
+        await DVAService.assertHistoricalIdentityRetired(
+          email,
+          employerProfile._id,
+          session,
+          user._id
+        );
+      }
 
       const assignmentMode = PaystackService.getMode();
 
@@ -3221,6 +3912,7 @@ class DVAService {
           return {
             action: "submit_prepared",
             dva: resumed,
+            loginEmail,
 
             assignment: {
               email,
@@ -3242,6 +3934,7 @@ class DVAService {
         return {
           action: "submit_prepared",
           dva: existing,
+          loginEmail,
 
           assignment: {
             email,
@@ -3328,6 +4021,8 @@ class DVAService {
 
               assignmentEmail: email,
 
+              assignmentIdentityKind: identityKind,
+
               assignmentMode,
 
               assignmentDispatchState: "prepared",
@@ -3346,6 +4041,7 @@ class DVAService {
       return {
         action: "submit_prepared",
         dva: pendingDVA,
+        loginEmail,
 
         assignment: {
           email,
@@ -3405,13 +4101,51 @@ class DVAService {
     // transaction. A failed identity check does not mark
     // the assignment as dispatched.
 
-    const hasHistory = await DVAService.assertHistoricalIdentityRetired(
-      preparation.assignment.email,
-      employerProfileId
-    );
+    // Recheck retirement immediately before provider dispatch.
+    // Neither an email change nor a prepared assignment may bypass
+    // an unresolved previous financial lifecycle.
 
-    if (hasHistory) {
-      await DVAService.verifyFreshCustomerIdentity(pendingDVA);
+    const hasLoginHistory =
+      await DVAService.assertHistoricalIdentityRetired(
+        preparation.loginEmail,
+        employerProfileId,
+        null,
+        userId
+      );
+
+    const hasAssignmentHistory =
+      await DVAService.assertHistoricalIdentityRetired(
+        preparation.assignment.email,
+        employerProfileId,
+        null,
+        userId
+      );
+
+    const identity = DVAService.chooseAssignmentIdentity({
+      loginEmail: preparation.loginEmail,
+      existing: pendingDVA,
+    });
+
+    if (identity.email !== preparation.assignment.email) {
+      throw DVAService.createAssignmentError(
+        "The prepared payment identity changed.",
+        "DVA_ASSIGNMENT_PREPARED_IDENTITY_MISMATCH"
+      );
+    }
+
+    let customerReuse = null;
+
+    if (hasLoginHistory || hasAssignmentHistory) {
+      customerReuse = await DVAService.findReusableCustomer(
+        pendingDVA,
+        preparation.loginEmail
+      );
+
+      if (!customerReuse) {
+        await DVAService.verifyFreshCustomerIdentity(
+          pendingDVA
+        );
+      }
     }
 
     // Acquire durable dispatch claim
@@ -3430,6 +4164,7 @@ class DVAService {
       assignmentEmail: preparation.assignment.email,
 
       assignmentMode: preparation.assignmentMode,
+      customerReuse,
     });
 
     if (!dispatch.claimed) {
@@ -3472,7 +4207,15 @@ class DVAService {
     try {
       logger.info(`Creating Paystack DVA for employer profile: ${employerProfileId}`);
 
-      response = await PaystackService.assignDedicatedVirtualAccount(preparation.assignment);
+      response = customerReuse
+        ? await PaystackService.createDVAForExistingCustomer({
+            customerCode: customerReuse.customerCode,
+
+            preferredBank: preparation.assignment.preferredBank,
+          })
+        : await PaystackService.assignDedicatedVirtualAccount(
+            preparation.assignment
+          );
     } catch (error) {
       const failedAt = new Date();
 
@@ -3534,6 +4277,13 @@ class DVAService {
           "metadata.assignmentSubmissionOutcome": "acknowledged",
 
           "metadata.assignmentAcknowledgedAt": acknowledgedAt,
+
+          ...(customerReuse
+            ? {
+                "metadata.customerReuseEvidence":
+                  DVAService.reuseAccountEvidence(response),
+              }
+            : {}),
 
           "metadata.assignmentMessage":
             response?.pending === true ? response.message || null : null,

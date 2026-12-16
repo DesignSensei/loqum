@@ -307,8 +307,8 @@ exports.getProfessionalOnboarding = (req, res) => {
     googleMapsApiKey: process.env.GOOGLE_MAPS_BROWSER_KEY,
 
     scripts: `
-      <script src="/js/location-picker.js"></script>
-      <script src="/js/specialty-picker.js"></script>
+      <script src="/js/shared/location-picker.js"></script>
+      <script src="/js/shared/specialty-picker.js"></script>
       <script src="/js/onboarding/onboarding-professional.js"></script>
       <script
         async
@@ -334,7 +334,15 @@ exports.getEmployerOnboarding = (req, res) => {
   return res.render("onboarding/employer", {
     employerTypeCards,
     layout: "layouts/onboarding-layout",
-    title: "Employer Profile",
+    title:
+      req.businessRegistrationMode === "repeat"
+        ? "Register a Business"
+        : "Employer Profile",
+
+    businessRegistrationMode:
+      req.businessRegistrationMode === "repeat"
+        ? "repeat"
+        : "initial",
 
     locations: JSON.stringify(locations),
 
@@ -343,7 +351,7 @@ exports.getEmployerOnboarding = (req, res) => {
     googleMapsApiKey: process.env.GOOGLE_MAPS_BROWSER_KEY,
 
     scripts: `
-      <script src="/js/location-picker.js"></script>
+      <script src="/js/shared/location-picker.js"></script>
       <script src="/js/onboarding/onboarding-employer.js"></script>
       <script
         async
@@ -396,6 +404,10 @@ exports.verifyEmployerCAC = async (req, res) => {
     const result = await PreOnboardingCACVerificationService.verifyCAC({
       userId,
       registrationNumber: cacRegistrationNumber,
+      registrationMode:
+        req.businessRegistrationMode === "repeat"
+          ? "repeat"
+          : "initial",
     });
 
     /*
@@ -689,7 +701,24 @@ exports.postEmployerOnboarding = async (req, res, next) => {
       });
     }
 
-    await OnboardingService.completeEmployerOnboarding(userId, req.body);
+    const profile = await OnboardingService.completeEmployerOnboarding(
+      userId,
+      req.body,
+      {
+        registrationMode:
+          req.businessRegistrationMode === "repeat"
+            ? "repeat"
+            : "initial",
+      }
+    );
+
+    if (req.session?.user) {
+      req.session.user.employerProfile = profile._id;
+    }
+
+    if (req.user) {
+      req.user.employerProfile = profile._id;
+    }
 
     if (req.session?.user) {
       req.session.user.isOnboarded = true;

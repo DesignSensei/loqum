@@ -5,7 +5,7 @@ const InviteService = require("../services/inviteService");
 const logger = require("../utils/logger");
 const { getGoogleOAuthErrorMessage } = require("../utils/googleOAuthErrors");
 
-const { getPostAuthRedirect } = require("../utils/routeHelper");
+const { resolvePostAuthRedirect } = require("../utils/routeHelper");
 
 const { saveSession, loginUserToRequest, getSessionUser } = require("../utils/sessionHelper");
 
@@ -220,7 +220,7 @@ exports.postLogin = async (req, res) => {
         statusCode: 403,
       });
     }
-    const redirectUrl = invite.redirectUrl || getPostAuthRedirect(authenticatedUser, req);
+    const redirectUrl = invite.redirectUrl || (await resolvePostAuthRedirect(authenticatedUser, req));
     const message = invite.failed
       ? "You have logged in, but the invitation could not be accepted. Please contact the inviter."
       : invite.accepted
@@ -488,7 +488,7 @@ exports.postVerifyOTP = async (req, res, next) => {
         statusCode: 403,
       });
     }
-    const redirectUrl = invite.redirectUrl || getPostAuthRedirect(user, req);
+    const redirectUrl = invite.redirectUrl || (await resolvePostAuthRedirect(user, req));
     const message = invite.failed
       ? "Verification succeeded, but the invitation could not be accepted. Please contact the inviter."
       : invite.accepted

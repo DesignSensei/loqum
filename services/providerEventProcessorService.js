@@ -408,6 +408,22 @@ class ProviderEventProcessorService {
     return ProviderEventProcessorService.hasShiftFundingRecoveryMarker(error);
   }
 
+  static isManualDVAReviewFailure(event, error) {
+    return (
+      (
+        event.eventCategory ===
+          "employer_wallet_funding" &&
+        error.code ===
+          "DVA_FUNDING_DESTINATION_REQUIRED"
+      ) ||
+      (
+        event.eventCategory === "dva_assignment" &&
+        error.code ===
+          "DVA_CUSTOMER_REUSE_REVIEW_REQUIRED"
+      )
+    );
+  }
+
   static isRetryableProcessingError(error) {
     if (typeof error?.retryable === "boolean") {
       return error.retryable;
@@ -1837,7 +1853,14 @@ class ProviderEventProcessorService {
           ProviderEventProcessorService.eventCategories.shiftCheckoutPayment
         ) && ProviderEventProcessorService.isShiftFundingRecoveryError(error);
 
-      const retryable = ProviderEventProcessorService.isRetryableProcessingError(error);
+      const retryable =
+        !ProviderEventProcessorService.isManualDVAReviewFailure(
+          providerEvent,
+          error
+        ) &&
+        ProviderEventProcessorService.isRetryableProcessingError(
+          error
+        );
 
       const failedAt = new Date(normalizedCurrentTime.getTime());
 
@@ -1861,6 +1884,29 @@ class ProviderEventProcessorService {
                 : null,
               errorDetails: error.details || null,
               shiftFundingRecoveryRequired,
+
+              ...(providerEvent.eventCategory === "dva_assignment"
+                ? {
+                    dvaAssignmentReviewRequired: !retryable,
+
+                    dvaAssignmentReviewReason: !retryable
+                      ? error.code ||
+                        "DVA_ASSIGNMENT_REVIEW_REQUIRED"
+                      : null,
+                  }
+                : {}),
+
+              ...(providerEvent.eventCategory ===
+                "employer_wallet_funding"
+                ? {
+                    dvaFundingReviewRequired: !retryable,
+
+                    dvaFundingReviewReason: !retryable
+                      ? error.code ||
+                        "DVA_FUNDING_RECONCILIATION_REQUIRED"
+                      : null,
+                  }
+                : {}),
             },
             currentTime: failedAt,
           },
@@ -3721,6 +3767,138 @@ class ProviderEventProcessorService {
     };
   }
 
+  static async assertDVAReviewIsolation(
+    event,
+    payment,
+    dva,
+    session = null
+  ) {
+    if (
+      await ProviderEventService.hasOtherVerifiedCharge({
+        eventId: event._id,
+
+        reference: payment.providerReference,
+
+        session,
+      })
+    ) {
+      throw this.createProcessingError({
+        message:
+          "Another verified charge record has this payment reference. Review the original financial disposition.",
+
+        code:
+          "DVA_FUNDING_DUPLICATE_CHARGE_REVIEW_REQUIRED",
+
+        statusCode: 409,
+
+        retryable: false,
+      });
+    }
+
+    const conflicts = [];
+
+    if (dva.paystackDedicatedAccountId != null) {
+      conflicts.push({
+        "metadata.customerReuseEvidence.accountId":
+          dva.paystackDedicatedAccountId,
+      });
+    }
+
+    if (dva.accountNumber) {
+      // Conservative protection: an unverified reuse
+      // response containing the same account number
+      // requires review rather than establishing
+      // another payment destination.
+
+      conflicts.push({
+        "metadata.customerReuseEvidence.accountNumber":
+          dva.accountNumber,
+      });
+    }
+
+    const retired =
+      ["retiring", "deactivated"].includes(dva.status) ||
+      Boolean(dva.retirementStartedAt);
+
+    const customerKeys = [];
+
+    if (dva.paystackCustomerId != null) {
+      customerKeys.push({
+        "metadata.customerReuse.customerId":
+          dva.paystackCustomerId,
+      });
+    }
+
+    if (dva.paystackCustomerCode) {
+      customerKeys.push({
+        "metadata.customerReuse.customerCode":
+          dva.paystackCustomerCode,
+      });
+    }
+
+    if (retired && customerKeys.length) {
+      // A subsequent provider dispatch may have
+      // reassigned the historical account even when
+      // the acknowledgement was lost.
+      //
+      // Do not infer a historical liability or credit
+      // another wallet until that assignment is resolved.
+
+      conflicts.push({
+        status: {
+          $in: ["pending", "retiring", "failed"],
+        },
+
+        "metadata.assignmentDispatchState":
+          "dispatch_started",
+
+        $or: customerKeys,
+      });
+    }
+
+    if (!conflicts.length) {
+      return;
+    }
+
+    const query = DVA.exists({
+      _id: {
+        $ne: dva._id,
+      },
+
+      provider: "paystack",
+
+      countryCode: payment.countryCode,
+
+      currency: payment.currency,
+
+      "metadata.assignmentMode": payment.mode,
+
+      "metadata.customerReuse": {
+        $type: "object",
+      },
+
+      $or: conflicts,
+    });
+
+    if (session) {
+      query.session(session);
+    }
+
+    if (await query) {
+      throw this.createProcessingError({
+        message:
+          "Another DVA assignment has conflicting or unresolved receiving-account evidence. Manual reconciliation is required.",
+
+        code:
+          "DVA_FUNDING_ASSIGNMENT_REVIEW_REQUIRED",
+
+        statusCode: 409,
+
+        retryable: false,
+      });
+    }
+  }
+
   static async resolveDVAFundingRouting(providerEvent, payment, options = {}) {
     const identity = payment.identity || {};
 
@@ -3764,14 +3942,31 @@ class ProviderEventProcessorService {
       });
     };
 
-    addNumericIdentity("paystackDedicatedAccountId", identity.paystackDedicatedAccountId);
+    // Select receiving accounts by their dedicated account
+    // identity, not by the customer's reusable identity.
+    //
+    // Customer ID and code are verified against the selected
+    // DVA below and must never independently select a wallet.
 
-    addNumericIdentity("paystackCustomerId", identity.paystackCustomerId);
+    addNumericIdentity(
+      "paystackDedicatedAccountId",
+      identity.paystackDedicatedAccountId
+    );
 
-    if (identity.paystackCustomerCode) {
-      conditions.push({
-        paystackCustomerCode: identity.paystackCustomerCode,
-      });
+    if (identity.paystackCustomerId != null) {
+      const customerId = Number(identity.paystackCustomerId);
+
+      if (
+        !Number.isSafeInteger(customerId) ||
+        customerId <= 0
+      ) {
+        throw ProviderEventProcessorService.createProcessingError({
+          message: "Invalid DVA funding customer identity.",
+          code: "INVALID_DVA_FUNDING_PROVIDER_IDENTITY",
+          statusCode: 409,
+          retryable: false,
+        });
+      }
     }
 
     if (identity.accountNumber) {
@@ -3803,6 +3998,12 @@ class ProviderEventProcessorService {
     }
 
     // Search all DVA generations, including retired accounts.
+    // Never restrict this lookup to active accounts or the
+    // user's current business.
+    //
+    // Provider mode and every supplied account/customer
+    // identifier are independently verified below.
+
     const query = DVA.find({
       provider: "paystack",
       countryCode: payment.countryCode,
@@ -3955,9 +4156,18 @@ class ProviderEventProcessorService {
 
     const payment = await ProviderEventProcessorService.verifyDVAFundingPayment(providerEvent);
 
-    const { routing } = await ProviderEventProcessorService.resolveDVAFundingRouting(
+    const {
+      routing,
+      dva: resolvedDVA,
+    } = await ProviderEventProcessorService.resolveDVAFundingRouting(
       providerEvent,
       payment
+    );
+
+    await ProviderEventProcessorService.assertDVAReviewIsolation(
+      providerEvent,
+      payment,
+      resolvedDVA
     );
 
     // Preserve historical ownership independently.
@@ -3979,6 +4189,13 @@ class ProviderEventProcessorService {
         currentEvent,
         payment,
         { session }
+      );
+
+      await ProviderEventProcessorService.assertDVAReviewIsolation(
+        currentEvent,
+        payment,
+        dva,
+        session
       );
 
       const fundingKey = WalletFundingService.buildFundingIdempotencyKey({

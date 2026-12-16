@@ -274,6 +274,7 @@ class ShiftCreationService {
 
     const profile = await EmployerProfile.findOne({
       user: normalizedUserId,
+      accountStatus: { $ne: "closed" },
     }).lean();
 
     if (!profile) {

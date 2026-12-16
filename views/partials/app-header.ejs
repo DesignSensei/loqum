@@ -106,7 +106,14 @@
                     </div>
 
                     <div class="text-muted fs-8 mt-1"><%= notification.message %></div>
-                    <% if (notification.actionUrl) { %>
+                    <% if (
+    notification.actionUrl &&
+    !(
+      typeof workspaceMode !== "undefined" &&
+      ["account_only", "employer_closing"].includes(workspaceMode) &&
+      /^\/employer(?:[/?#]|$)/.test(notification.actionUrl)
+    )
+  ) { %>
                       <a class="d-inline-block mt-2 fs-7" href="<%= notification.actionUrl %>">View details</a>
                     <% } %>
 

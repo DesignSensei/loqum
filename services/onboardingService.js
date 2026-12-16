@@ -9,6 +9,7 @@ const ProfessionalProfile = require("../models/ProfessionalProfile");
 const EmployerProfile = require("../models/EmployerProfile");
 const Branch = require("../models/Branch");
 const User = require("../models/User");
+const Registration = require("./businessRegistrationService");
 const KYCVerification = require("../models/KYCVerification");
 const NINIdentityClaimService = require("./ninIdentityClaimService");
 
@@ -768,7 +769,7 @@ class OnboardingService {
    * No provider request is made here.
    */
 
-  static async preparePreOnboardingCACVerification({ userId, profileData, session }) {
+  static async preparePreOnboardingCACVerification({ userId, profileData, session, registrationMode = "initial" }) {
     if (!session || typeof session.inTransaction !== "function" || !session.inTransaction()) {
       throw new Error("An active onboarding transaction is required to prepare CAC evidence.");
     }
@@ -787,6 +788,7 @@ class OnboardingService {
       userId,
       registrationNumber: profileData.cacRegistrationNumber,
       session,
+      registrationMode,
     });
 
     if (!evidence) {
@@ -1380,7 +1382,20 @@ class OnboardingService {
 
   // ───────────────────── EMPLOYER ONBOARDING ─────────────────────
 
-  static async completeEmployerOnboarding(userId, data) {
+  static async completeEmployerOnboarding(
+    userId,
+    data,
+    { registrationMode = "initial" } = {}
+  ) {
+    if (!["initial", "repeat"].includes(registrationMode)) {
+      throw new Error("Invalid registration mode.");
+    }
+
+    const repeat = registrationMode === "repeat";
+
+    if (repeat) {
+      await Registration.assertRepeatRegistration(userId);
+    }
     const isEnabledEmployerType = employerTypes.some(
       (item) => item.value === data?.type && item.enabled === true
     );
@@ -1419,11 +1434,17 @@ class OnboardingService {
         preOnboardingCACResult = null;
         initialBranch = null;
 
-        await this.assertCanCompleteOnboarding({
-          userId,
-          role: "employer",
-          session,
-        });
+        if (repeat) {
+          await Registration.assertRepeatRegistration(userId, {
+            session,
+          });
+        } else {
+          await this.assertCanCompleteOnboarding({
+            userId,
+            role: "employer",
+            session,
+          });
+        }
 
         // ───────── VALIDATE CAC BEFORE PROFILE CREATION ─────────
 
@@ -1439,6 +1460,7 @@ class OnboardingService {
             cacRegistrationNumber: submittedProfileData.cacRegistrationNumber,
           },
           session,
+          registrationMode,
         });
 
         // ───────── BUILD REGISTRY-AUTHORITATIVE PROFILE DATA ─────────
@@ -1491,9 +1513,29 @@ class OnboardingService {
 
         // ───────── CREATE EMPLOYER PROFILE ─────────
 
-        profile = await EmployerProfile.findOne({
-          user: userId,
-        }).session(session);
+        // Repeat registration always creates a new business document.
+        // Initial onboarding must never select a historical profile.
+
+        if (
+          !repeat &&
+          await EmployerProfile.exists({
+            user: userId,
+            accountStatus: "closed",
+          }).session(session)
+        ) {
+          throw this.createError({
+            message: "Your prior business history requires reconciliation.",
+            code: "ONBOARDING_CLOSED_PROFILE",
+            statusCode: 409,
+          });
+        }
+
+        profile = repeat
+          ? null
+          : await EmployerProfile.findOne({
+              user: userId,
+              accountStatus: { $ne: "closed" },
+            }).session(session);
 
         if (profile && profile.accountStatus === "closed") {
           throw this.createError({
@@ -1560,12 +1602,48 @@ class OnboardingService {
 
         // ───────── COMPLETE ONBOARDING ─────────
 
-        await this.markUserOnboarded({
-          userId,
-          role: "employer",
-          profileId: profile._id,
-          session,
-        });
+        if (repeat) {
+          // The invitation acceptance transaction also writes User.
+          // A competing association change forces a transaction conflict.
+
+          const updated = await User.findOneAndUpdate(
+            {
+              _id: userId,
+              role: "employer",
+              accountStatus: "active",
+              isVerified: true,
+              isOnboarded: true,
+            },
+            {
+              $set: {
+                employerProfile: profile._id,
+              },
+              $inc: {
+                __v: 1,
+              },
+            },
+            {
+              session,
+              returnDocument: "after",
+              runValidators: true,
+            }
+          );
+
+          if (!updated) {
+            throw this.createError({
+              message: "Your account association changed. Please try again.",
+              code: "BUSINESS_REGISTRATION_STATE_CHANGED",
+              statusCode: 409,
+            });
+          }
+        } else {
+          await this.markUserOnboarded({
+            userId,
+            role: "employer",
+            profileId: profile._id,
+            session,
+          });
+        }
       });
     } finally {
       await session.endSession();

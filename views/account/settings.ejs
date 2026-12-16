@@ -448,7 +448,7 @@
 <section id="accountClosure" class="card mb-5 mb-xl-10"
   data-closure-panel
   data-closure-url="/account/settings/closure"
-  data-confirmation="CLOSE MY ACCOUNT"
+  data-closure-kind="account"
   data-redirect="/login"
   data-execution-enabled="true">
   <input type="hidden" data-closure-csrf value="<%= csrfToken %>" />
@@ -460,7 +460,7 @@
   </div>
 
   <div class="card-body border-top p-9">
-    <p class="text-gray-700">Closing your account ends your access to Loqum. Owned businesses must be closed first.</p>
+    <p class="text-gray-700">Closing your account ends your access to Loqum. <% if (accountSettingsView.profileView.accountTypeLabel === "Employer") { %>Owned businesses must be closed first.<% } %></p>
 
     <p class="text-muted mb-6">
       Outstanding commitments and payments must be resolved.
@@ -475,6 +475,7 @@
 
       <ul class="mb-0 text-gray-700"
         data-closure-blockers hidden></ul>
+      <a href="/employer/business-profile?tab=closure" class="btn btn-sm btn-light-primary mt-3" data-closure-business-link hidden>Go to Business Closure</a>
     </div>
 
     <p class="text-muted" data-closure-unavailable>

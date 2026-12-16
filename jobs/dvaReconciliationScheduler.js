@@ -28,8 +28,7 @@ class DVAReconciliationScheduler {
 
       return result;
     } catch (error) {
-      const errorCode =
-        error.code || "DVA_RECONCILIATION_SCHEDULER_FAILED";
+      const errorCode = error.code || "DVA_RECONCILIATION_SCHEDULER_FAILED";
 
       logger.error("DVA reconciliation scheduler run failed.", {
         code: errorCode,
@@ -44,38 +43,29 @@ class DVAReconciliationScheduler {
     }
   }
 
-  static start({
-    intervalMinutes = 2,
-    limit = 20,
-    runImmediately = true,
-  } = {}) {
+  static start({ intervalMinutes = 2, limit = 20, runImmediately = true } = {}) {
     if (this.intervalHandle) {
       return this.intervalHandle;
     }
 
-    if (
-      !Number.isSafeInteger(intervalMinutes) ||
-      intervalMinutes < 1 ||
-      intervalMinutes > 60
-    ) {
-      throw new Error(
-        "DVA reconciliation interval must be between 1 and 60 minutes."
-      );
+    if (!Number.isSafeInteger(intervalMinutes) || intervalMinutes < 1 || intervalMinutes > 60) {
+      throw new Error("DVA reconciliation interval must be between 1 and 60 minutes.");
     }
 
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
-      throw new Error(
-        "DVA reconciliation limit must be between 1 and 100."
-      );
+      throw new Error("DVA reconciliation limit must be between 1 and 100.");
     }
 
     if (typeof runImmediately !== "boolean") {
       throw new Error("DVA reconciliation runImmediately must be a boolean.");
     }
 
-    this.intervalHandle = setInterval(() => {
-      void this.runOnce({ limit });
-    }, intervalMinutes * 60 * 1000);
+    this.intervalHandle = setInterval(
+      () => {
+        void this.runOnce({ limit });
+      },
+      intervalMinutes * 60 * 1000
+    );
 
     logger.info("DVA reconciliation scheduler started.", {
       intervalMinutes,

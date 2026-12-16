@@ -105,4 +105,60 @@ router.post(
   onboardingController.postEmployerOnboarding
 );
 
+// ───────────────────── REPEAT BUSINESS REGISTRATION ─────────────────────
+
+// Repeat registration reuses the existing form and controllers.
+
+const Registration = require("../services/businessRegistrationService");
+
+async function requireRepeatRegistration(req, res, next) {
+  try {
+    await Registration.assertRepeatRegistration(req.user?._id);
+
+    req.businessRegistrationMode = "repeat";
+
+    return next();
+  } catch (error) {
+    if (![403, 503].includes(error.statusCode)) {
+      return next(error);
+    }
+
+    if (req.method === "GET") {
+      return res.redirect("/account/overview");
+    }
+
+    return res.status(error.statusCode).json({
+      success: false,
+      code: error.code,
+      message: error.message,
+    });
+  }
+}
+
+const repeatGuards = [
+  isAuthenticated,
+  isAccountAllowed,
+  isVerified,
+  hasRole("employer"),
+  requireRepeatRegistration,
+];
+
+router.get(
+  "/employer/register",
+  ...repeatGuards,
+  onboardingController.getEmployerOnboarding
+);
+
+router.post(
+  "/employer/register/verify-cac",
+  ...repeatGuards,
+  onboardingController.verifyEmployerCAC
+);
+
+router.post(
+  "/employer/register",
+  ...repeatGuards,
+  onboardingController.postEmployerOnboarding
+);
+
 module.exports = router;

@@ -1,4 +1,4 @@
-// public/js/app-notices.js
+// public/js/shared/app-notices.js
 
 "use strict";
 

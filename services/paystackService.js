@@ -1933,6 +1933,42 @@ class PaystackService {
     });
   }
 
+  // Do not update the existing customer's historical metadata.
+
+  static async createDVAForExistingCustomer({ customerCode, preferredBank }) {
+    const customer = PaystackService.cleanString(customerCode);
+
+    if (!customer || !/^CUS_[A-Za-z0-9]+$/.test(customer)) {
+      throw PaystackService.createPaystackError({
+        message: "A verified Paystack customer code is required.",
+        code: "PAYSTACK_DVA_CUSTOMER_CODE_REQUIRED",
+        statusCode: 400,
+      });
+    }
+
+    const response = await PaystackService.request({
+      method: "post",
+      path: "/dedicated_account",
+      data: {
+        customer,
+        preferred_bank: PaystackService.getPreferredDVABank(preferredBank),
+      },
+    });
+
+    if (
+      !response.data ||
+      typeof response.data !== "object" ||
+      Array.isArray(response.data)
+    ) {
+      throw PaystackService.createPaystackError({
+        message: "The existing-customer assignment response requires reconciliation.",
+        code: "PAYSTACK_DVA_REUSE_RESPONSE_UNCONFIRMED",
+      });
+    }
+
+    return response.data;
+  }
+
   static async fetchPaystackCustomer(emailOrCode) {
     const identifier = PaystackService.cleanString(emailOrCode);
 

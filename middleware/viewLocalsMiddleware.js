@@ -1,6 +1,7 @@
 // middleware/viewLocalsMiddleware.js
 
-const { getPostAuthRedirect } = require("../utils/routeHelper");
+const { resolveWorkspace } = require("../services/workspaceAccessService");
+const { getCurrentUser } = require("../utils/sessionHelper");
 
 function getUserDisplayName(user) {
   if (!user) return "";
@@ -68,25 +69,51 @@ function getUserRoleBadge(user) {
   );
 }
 
-module.exports = function attachViewLocals(req, res, next) {
-  const currentUser = req.user || req.session.user || null;
+module.exports = async function attachViewLocals(req, res, next) {
+  try {
+    const currentUser = getCurrentUser(req);
 
-  res.locals.user = currentUser;
-  res.locals.currentUser = currentUser;
+    res.locals.user = currentUser;
+    res.locals.currentUser = currentUser;
 
-  res.locals.csrfToken = req.csrfToken();
+    res.locals.csrfToken = req.csrfToken();
 
-  res.locals.userHome = currentUser ? getPostAuthRedirect(currentUser) : "/";
+    res.locals.userDisplayName = getUserDisplayName(currentUser);
+    res.locals.userInitials = getUserInitials(currentUser);
+    res.locals.userEmail = currentUser?.email || "";
+    res.locals.userPhoto = currentUser?.photo || "";
+    res.locals.userRoleBadge = getUserRoleBadge(currentUser);
+    res.locals.userAccountUrl = getUserAccountUrl(currentUser);
 
-  res.locals.userDisplayName = getUserDisplayName(currentUser);
-  res.locals.userInitials = getUserInitials(currentUser);
-  res.locals.userEmail = currentUser?.email || "";
-  res.locals.userPhoto = currentUser?.photo || "";
-  res.locals.userRoleBadge = getUserRoleBadge(currentUser);
-  res.locals.userAccountUrl = getUserAccountUrl(currentUser);
+    res.locals.currentPath = req.path;
+    res.locals.breadcrumbs = res.locals.breadcrumbs || [];
 
-  res.locals.currentPath = req.path;
-  res.locals.breadcrumbs = res.locals.breadcrumbs || [];
+    res.locals.workspaceMode = "guest";
+    res.locals.userHome = "/";
 
-  next();
+    if (currentUser) {
+      const workspace = await resolveWorkspace(currentUser);
+
+      res.locals.workspaceMode = workspace.mode;
+      res.locals.userHome = workspace.homeUrl;
+
+      if (workspace.mode === "account_only") {
+        res.locals.userRoleBadge = {
+          label: "Employer · Account only",
+          className: "badge-light-secondary",
+        };
+      }
+
+      if (workspace.mode === "employer_closing") {
+        res.locals.userRoleBadge = {
+          label: "Business closing",
+          className: "badge-light-warning",
+        };
+      }
+    }
+
+    return next();
+  } catch (error) {
+    return next(error);
+  }
 };

@@ -2,6 +2,7 @@
 
 const EmployerService = require("../services/employerService");
 const BusinessClosureService = require("../services/businessClosureService");
+const SensitiveActionOTPService = require("../services/sensitiveActionOTPService");
 const EmployerViewService = require("../services/employerViewService");
 const locations = require("../config/locations");
 const logger = require("../utils/logger");
@@ -283,7 +284,7 @@ exports.getBusinessProfile = async (req, res, next) => {
       breadcrumbs: [
         {
           label: "Home",
-          url: "/employer/dashboard",
+          url: res.locals.userHome,
         },
         {
           label: "Business Profile",
@@ -300,7 +301,7 @@ exports.getBusinessProfile = async (req, res, next) => {
 
       googleMapsApiKey: process.env.GOOGLE_MAPS_BROWSER_KEY,
 
-      scripts: EmployerViewService.getBusinessProfileScripts(
+      scripts: '<script src="/js/shared/closure.js"></script>\n' + EmployerViewService.getBusinessProfileScripts(
         activeTab,
         process.env.GOOGLE_MAPS_BROWSER_KEY
       ),
@@ -394,6 +395,74 @@ exports.getBusinessClosureEligibility = async (req, res, next) => {
   }
 };
 
+exports.postSendBusinessClosureOTP = async (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+
+  try {
+    const user = req.user;
+    const business = req.employerProfile;
+
+    if (!user?._id) {
+      return sendUnauthorized(res);
+    }
+
+    if (
+      user.role !== "employer" ||
+      user.accountStatus !== "active" ||
+      user.isVerified !== true ||
+      !business?._id ||
+      req.employerContext?.isPrimaryEmployer !== true ||
+      String(business.user) !== String(user._id)
+    ) {
+      return sendForbidden(
+        res,
+        "Only the business owner may close this business."
+      );
+    }
+
+    const eligibility =
+      await BusinessClosureService.getBusinessClosureEligibility({
+        businessId: business._id,
+        requestingUserId: user._id,
+      });
+
+    if (!eligibility.canClose) {
+      return res.status(409).json({
+        success: false,
+        eligibility,
+        message: "Resolve outstanding business commitments before closure.",
+      });
+    }
+
+    if (eligibility.requiresOtp === false) {
+      return res.json({
+        success: true,
+        requiresOtp: false,
+      });
+    }
+
+    const result = await SensitiveActionOTPService.issue({
+      userId: user._id,
+      sessionId: req.sessionID,
+      purpose: "business_closure",
+      target: String(business._id),
+      businessName: eligibility.businessName,
+    });
+
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    if ([400, 403, 409, 429, 502, 503].includes(error.statusCode)) {
+      return res.status(error.statusCode).json({
+        success: false,
+        code: error.code,
+        message: error.message,
+      });
+    }
+
+    return next(error);
+  }
+};
+
 exports.postCloseBusiness = async (req, res, next) => {
   res.set("Cache-Control", "no-store");
 
@@ -416,14 +485,11 @@ exports.postCloseBusiness = async (req, res, next) => {
       return sendForbidden(res, "Only the business owner may close this business.");
     }
 
-    if (req.body?.confirmation !== "CLOSE MY BUSINESS") {
-      return sendBadRequest(res, "Enter CLOSE MY BUSINESS to confirm business closure.");
-    }
-
     const result = await BusinessClosureService.closeBusiness({
       businessId: business._id,
       requestingUserId: user._id,
-      confirmed: true,
+      sessionId: req.sessionID,
+      otp: req.body?.otp,
     });
 
     if (result?.closed !== true) {
@@ -434,14 +500,14 @@ exports.postCloseBusiness = async (req, res, next) => {
       success: true,
       closed: true,
       message: "Your business has been closed successfully.",
-      redirectUrl: "/account/settings",
+      redirectUrl: "/account/overview",
     });
   } catch (error) {
     logger.error("Business closure error:", error);
 
     const statusCode = error?.statusCode;
 
-    if ([400, 401, 403, 404, 409, 429].includes(statusCode)) {
+    if ([400, 401, 403, 404, 409, 429, 503].includes(statusCode)) {
       return res.status(statusCode).json({
         success: false,
         code: error.code || "BUSINESS_CLOSURE_FAILED",

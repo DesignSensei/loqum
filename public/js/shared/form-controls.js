@@ -1,4 +1,4 @@
-// public/js/form-controls.js
+// public/js/shared/form-controls.js
 
 "use strict";
 

@@ -73,6 +73,15 @@ class EmployerBillingService {
       filter._id = employerProfile._id;
     }
 
+    // Without an explicit historical business identifier,
+    // resolve only the current non-closed owned business.
+
+    if (!employerProfile?._id) {
+      filter.accountStatus = {
+        $ne: "closed",
+      };
+    }
+
     const profile = await EmployerProfile.findOne(filter);
 
     if (!profile) {

@@ -965,6 +965,42 @@ class ProviderEventService {
 
   /* ---------- LINK DVA FUNDING ---------- */
 
+  static async hasOtherVerifiedCharge({
+    eventId,
+    reference,
+    session = null,
+  }) {
+    if (
+      !eventId ||
+      typeof reference !== "string" ||
+      !reference.trim()
+    ) {
+      throw new Error(
+        "Complete provider payment identity is required."
+      );
+    }
+
+    const query = ProviderEvent.exists({
+      _id: {
+        $ne: eventId,
+      },
+
+      provider: "paystack",
+
+      eventName: "charge.success",
+
+      isVerified: true,
+
+      providerReference: reference,
+    });
+
+    if (session) {
+      query.session(session);
+    }
+
+    return Boolean(await query);
+  }
+
   static async linkDVAFundingRouting(
     { providerEventRecordId, processingClaimId, routing },
     options = {}

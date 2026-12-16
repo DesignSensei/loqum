@@ -5,9 +5,8 @@ const { rememberJobIntent } = require("../utils/jobIntent");
 const User = require("../models/User");
 
 const {
-  getHomeRoute,
   getOnboardingRoute,
-  getPostAuthRedirect,
+  resolvePostAuthRedirect,
   userHasRole,
 } = require("../utils/routeHelper");
 
@@ -85,12 +84,18 @@ exports.isAuthenticated = (req, res, next) => {
 
 // ───────────────────── GUEST ACCESS ─────────────────────
 
-exports.isGuest = (req, res, next) => {
-  if (!hasAuthenticatedUser(req)) {
-    return next();
-  }
+exports.isGuest = async (req, res, next) => {
+  try {
+    if (!hasAuthenticatedUser(req)) {
+      return next();
+    }
 
-  return res.redirect(getPostAuthRedirect(req.user, req));
+    return res.redirect(
+      await resolvePostAuthRedirect(req.user, req)
+    );
+  } catch (error) {
+    return next(error);
+  }
 };
 
 // ───────────────────── ROLE AUTHORIZATION ─────────────────────
@@ -188,7 +193,7 @@ exports.hasPendingAuth = async (req, res, next) => {
     }
 
     if (hasAuthenticatedUser(req)) {
-      return res.redirect(getPostAuthRedirect(req.user, req));
+      return res.redirect(await resolvePostAuthRedirect(req.user, req));
     }
 
     return requireLogin(req, res);
@@ -199,20 +204,24 @@ exports.hasPendingAuth = async (req, res, next) => {
 
 // ───────────────────── INCOMPLETE ONBOARDING ─────────────────────
 
-exports.isNotOnboarded = (req, res, next) => {
-  if (!hasAuthenticatedUser(req)) {
-    return requireLogin(req, res);
-  }
+exports.isNotOnboarded = async (req, res, next) => {
+  try {
+    if (!hasAuthenticatedUser(req)) {
+      return requireLogin(req, res);
+    }
 
-  if (!req.user.isOnboarded) {
-    return next();
-  }
+    if (!req.user.isOnboarded) {
+      return next();
+    }
 
-  return redirectOrError(req, res, {
-    redirectUrl: getHomeRoute(req.user.role),
-    statusCode: 409,
-    message: "Onboarding has already been completed.",
-  });
+    return redirectOrError(req, res, {
+      redirectUrl: await resolvePostAuthRedirect(req.user),
+      statusCode: 409,
+      message: "Onboarding has already been completed.",
+    });
+  } catch (error) {
+    return next(error);
+  }
 };
 
 // ───────────────────── COMPLETED ONBOARDING ─────────────────────

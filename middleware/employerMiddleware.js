@@ -1,8 +1,14 @@
 // middleware/employerMiddleware.js
+
 const SandboxEligibility = require("../services/sandboxEligibilityService");
 
 const EmployerProfile = require("../models/EmployerProfile");
-const EmployerMember = require("../models/EmployerMember");
+const {
+  ACCOUNT_OVERVIEW_URL,
+  BUSINESS_CLOSURE_URL,
+  loadEmployerMember,
+  resolveEmployerProfileAndMember,
+} = require("../services/workspaceAccessService");
 
 const EmployerDelinquencyService = require("../services/employerDelinquencyService");
 
@@ -27,93 +33,11 @@ async function isBusinessEligibleToOperate(profile) {
   );
 }
 
-async function loadEmployerMember({ userId, businessId }) {
-  if (!userId || !businessId) {
-    return null;
-  }
-
-  return EmployerMember.findOne({
-    user: userId,
-    business: businessId,
-    accountStatus: "active",
-    isCurrent: true,
-  }).lean();
-}
-
-async function resolveEmployerProfileAndMember(user) {
-  if (
-    !user ||
-    !user._id ||
-    user.role !== "employer" ||
-    user.accountStatus !== "active" ||
-    user.isVerified !== true
-  ) {
-    return {
-      profile: null,
-      employerMember: null,
-    };
-  }
-
-  const ownedProfile = await EmployerProfile.findOne({
-    user: user._id,
-    accountStatus: { $ne: "closed" },
-  });
-
-  if (ownedProfile) {
-    return {
-      profile: ownedProfile,
-
-      employerMember: await loadEmployerMember({
-        userId: user._id,
-        businessId: ownedProfile._id,
-      }),
-    };
-  }
-
-  if (user.employerProfile) {
-    const businessId = getId(user.employerProfile);
-
-    const member = await loadEmployerMember({
-      userId: user._id,
-      businessId,
-    });
-
-    if (!member) {
-      return {
-        profile: null,
-        employerMember: null,
-      };
-    }
-
-    const profile = await EmployerProfile.findOne({
-      _id: businessId,
-      accountStatus: { $ne: "closed" },
-    });
-
-    if (!profile) {
-      return {
-        profile: null,
-        employerMember: null,
-      };
-    }
-
-    return {
-      profile,
-      employerMember: member,
-    };
-  }
-
-  return {
-    profile: null,
-    employerMember: null,
-  };
-}
-
 async function buildEmployerContext({ user, profile, currentTime = new Date() }) {
   if (
     !user?._id ||
     !profile?._id ||
-    profile.accountStatus === "closed" ||
+    !["active", "restricted", "suspended", "closing"].includes(profile.accountStatus) ||
     user.role !== "employer" ||
     user.accountStatus !== "active" ||
     user.isVerified !== true
@@ -262,15 +186,39 @@ async function buildEmployerContext({ user, profile, currentTime = new Date() })
   };
 }
 
+function isBrowserNavigation(req) {
+  return (
+    ["GET", "HEAD"].includes(req.method) &&
+    !expectsJSON(req) &&
+    (req.get("Accept") || "").includes("text/html")
+  );
+}
+
 function noEmployerAccess(req, res) {
-  if (!req.user?.isOnboarded) {
-    return res.redirect("/onboarding/employer");
+  const isActiveEmployer =
+    req.user?.role === "employer" &&
+    req.user.accountStatus === "active" &&
+    req.user.isVerified === true;
+
+  const redirectUrl =
+    isActiveEmployer && !req.user.isOnboarded
+      ? "/onboarding/employer"
+      : ACCOUNT_OVERVIEW_URL;
+
+  if (
+    isActiveEmployer &&
+    req.baseUrl === "/employer" &&
+    isBrowserNavigation(req)
+  ) {
+    return res.redirect(redirectUrl);
   }
 
-  if (expectsJSON(req)) {
+  if (expectsJSON(req) || !isBrowserNavigation(req)) {
     return res.status(403).json({
       success: false,
-      message: "You do not have access to an active employer business.",
+      code: "EMPLOYER_WORKSPACE_UNAVAILABLE",
+      message: "You do not have access to an employer business.",
+      ...(isActiveEmployer ? { redirectUrl } : {}),
     });
   }
 
@@ -342,14 +290,42 @@ exports.attachEmployerContext = async (req, res, next) => {
     res.locals.employerMember = employerMember;
     res.locals.employerContext = employerContext;
 
-    // Preserve owner closure retries while blocking other mutations.
+    // Closing businesses retain only the owner closure workspace.
+    if (
+      req.employerProfile.accountStatus === "closing" &&
+      req.baseUrl === "/employer" &&
+      ["GET", "HEAD"].includes(req.method)
+    ) {
+      const closurePage =
+        req.path === "/business-profile" &&
+        req.query?.tab === "closure";
+
+      const closureEligibility =
+        req.path === "/business-profile/closure/eligibility";
+
+      if (!closurePage && !closureEligibility) {
+        if (isBrowserNavigation(req)) {
+          return res.redirect(BUSINESS_CLOSURE_URL);
+        }
+
+        return res.status(409).json({
+          success: false,
+          code: "BUSINESS_CLOSURE_IN_PROGRESS",
+          message: "Business closure is in progress.",
+          redirectUrl: BUSINESS_CLOSURE_URL,
+        });
+      }
+    }
+
+    // Preserve owner closure verification and retries while blocking other mutations.
     if (
       req.employerProfile.accountStatus === "closing" &&
       !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
       !(
+        employerContext.isPrimaryEmployer === true &&
         req.method === "POST" &&
         req.baseUrl === "/employer" &&
-        req.path === "/business-profile/closure"
+        ["/business-profile/closure", "/business-profile/closure/send-otp"].includes(req.path)
       )
     ) {
       return res.status(409).json({

@@ -1,4 +1,4 @@
-// public/js/specialty-picker.js
+// public/js/shared/specialty-picker.js
 
 "use strict";
 

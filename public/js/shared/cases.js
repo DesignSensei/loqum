@@ -1,4 +1,4 @@
-// public/js/cases.js
+// public/js/shared/cases.js
 
 "use strict";
 

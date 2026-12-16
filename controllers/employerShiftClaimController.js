@@ -484,7 +484,7 @@ exports.getCases = async (req, res, next) => {
 
       casesView,
 
-      scripts: '<script src="/js/cases.js"></script>',
+      scripts: '<script src="/js/shared/cases.js"></script>',
     });
   } catch (error) {
     logger.error("Employer cases page error:", error);

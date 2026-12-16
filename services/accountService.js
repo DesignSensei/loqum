@@ -1,6 +1,5 @@
 // services/accountService.js
 
-const crypto = require("crypto");
 const mongoose = require("mongoose");
 
 const User = require("../models/User");
@@ -21,7 +20,7 @@ const Wallet = require("../models/Wallet");
 const Transaction = require("../models/Transaction");
 const FinancialObligationService = require("./financialObligationService");
 const AuthService = require("./authService");
-const EmailService = require("./emailService");
+const SensitiveActionOTPService = require("./sensitiveActionOTPService");
 
 const WalletService = require("./walletService");
 const { createServiceError } = require("./helpers/serviceErrorHelper");
@@ -560,8 +559,8 @@ class AccountService {
 
   /* ---------- ACCOUNT CLOSURE ---------- */
 
-  static async closeAccount({ userId, confirmed = false } = {}) {
-    if (confirmed !== true || !mongoose.isValidObjectId(userId)) {
+  static async closeAccount({ userId, sessionId, otp } = {}) {
+    if (!mongoose.isValidObjectId(userId)) {
       throw createServiceError({
         name: "AccountServiceError",
         code: "ACCOUNT_CLOSURE_CONFIRMATION_REQUIRED",
@@ -569,6 +568,8 @@ class AccountService {
         statusCode: 400,
       });
     }
+
+    const proof = await SensitiveActionOTPService.prepare({ userId, sessionId, otp, purpose: "account_closure", target: String(userId) });
 
     return WalletService.runWithOptionalTransaction({}, async (session) => {
       const existing = await User.findById(userId)
@@ -624,6 +625,7 @@ class AccountService {
           details: { eligibility },
         });
 
+      await SensitiveActionOTPService.consume(proof, session);
       const closedAt = new Date();
 
       if (user.role === "professional") {
@@ -869,178 +871,103 @@ class AccountService {
     return true;
   }
 
-  static buildEmailChangeChallenge({ userId, currentEmail, newEmail, nonce, otp }) {
-    const digest = crypto
-      .createHash("sha256")
-      .update(
-        JSON.stringify(["email_change:v1", String(userId), currentEmail, newEmail, nonce, otp])
-      )
-      .digest("hex");
+  static async sendChangeEmailOTP({ userId, newEmail, sessionId }) {
+    const target = this.normalizeEmail(newEmail);
 
-    return `email_change:v1:${nonce}:${digest}`;
-  }
-
-  static async sendChangeEmailOTP({ userId, newEmail }) {
-    if (!userId) throw new Error("User is required.");
-
-    const normalizedEmail = this.normalizeEmail(newEmail);
-    if (!this.isValidEmail(normalizedEmail)) {
+    if (!this.isValidEmail(target)) {
       throw new Error("Enter a valid email address.");
     }
 
-    const user = await User.findById(userId);
-    if (!user) throw new Error("User not found.");
-    if (!["active", "restricted"].includes(user.accountStatus)) {
-      throw new Error("This account is not permitted to change its email address.");
-    }
-    if (this.normalizeEmail(user.email) === normalizedEmail) {
-      throw new Error("This is already your current email address.");
-    }
-
-    const existingUser = await User.findOne({
-      email: normalizedEmail,
-      _id: { $ne: user._id },
-    });
-    if (existingUser) {
+    if (
+      await User.exists({
+        email: target,
+        _id: { $ne: userId },
+      })
+    ) {
       throw new Error("Another account already uses this email address.");
     }
 
-    const now = new Date();
-    const otp = crypto.randomInt(100000, 1000000).toString();
-    const nonce = crypto.randomBytes(16).toString("hex");
-    const challenge = this.buildEmailChangeChallenge({
-      userId: user._id,
-      currentEmail: user.email,
-      newEmail: normalizedEmail,
-      nonce,
+    await SensitiveActionOTPService.issue({
+      userId,
+      sessionId,
+      purpose: "email_change",
+      target,
+    });
+
+    return { newEmail: target };
+  }
+
+  static async confirmEmailChange({
+    userId,
+    newEmail,
+    sessionId,
+    otp,
+    newOtp,
+  }) {
+    const target = this.normalizeEmail(newEmail);
+
+    if (!this.isValidEmail(target)) {
+      throw new Error("Enter a valid email address.");
+    }
+
+    const proof = await SensitiveActionOTPService.prepare({
+      userId,
+      sessionId,
       otp,
+      newOtp,
+      purpose: "email_change",
+      target,
     });
-
-    // Reuse the existing private OTP field, but store a purpose-bound digest.
-    // The generic six-digit OTP verifier cannot accept this challenge.
-    // A later OTP request replaces it, safely invalidating the email change.
-    const claimed = await User.findOneAndUpdate(
-      {
-        _id: user._id,
-        email: user.email,
-        accountStatus: { $in: ["active", "restricted"] },
-        $or: [
-          { otpLastSentAt: null },
-          { otpLastSentAt: { $lte: new Date(now.getTime() - 60 * 1000) } },
-        ],
-      },
-      {
-        $set: {
-          otp: challenge,
-          otpExpiry: new Date(now.getTime() + 10 * 60 * 1000),
-          otpAttempts: 0,
-          otpLastSentAt: now,
-        },
-        $inc: { __v: 1 },
-      },
-      { new: true, runValidators: true }
-    );
-
-    if (!claimed) {
-      throw new Error(
-        "Email change request could not be started. Please wait 60 seconds and try again."
-      );
-    }
-
-    // Send only after successfully claiming the shared resend window.
-    await EmailService.sendOTP(normalizedEmail, otp);
-    return { newEmail: normalizedEmail };
-  }
-
-  static async confirmEmailChange({ userId, newEmail, otp }) {
-    if (!userId) throw new Error("User is required.");
-
-    const normalizedEmail = this.normalizeEmail(newEmail);
-    if (!this.isValidEmail(normalizedEmail)) {
-      throw new Error("Enter a valid email address.");
-    }
-    if (!otp) throw new Error("OTP is required.");
-
-    const user = await User.findById(userId).select("+otp +otpExpiry");
-    if (!user) throw new Error("User not found.");
-    if (!["active", "restricted"].includes(user.accountStatus)) {
-      throw new Error("This account is not permitted to change its email address.");
-    }
-    if (user.otpAttempts >= 5) {
-      throw new Error("Too many attempts. Please request a new email-change OTP.");
-    }
-
-    const stored =
-      typeof user.otp === "string"
-        ? /^email_change:v1:([a-f0-9]{32}):([a-f0-9]{64})$/.exec(user.otp)
-        : null;
-    if (!stored || !user.otpExpiry || user.otpExpiry <= new Date()) {
-      throw new Error("Email-change OTP has expired or was replaced. Please request a new one.");
-    }
-
-    const candidate = typeof otp === "string" || typeof otp === "number" ? String(otp).trim() : "";
-    const expected = this.buildEmailChangeChallenge({
-      userId: user._id,
-      currentEmail: user.email,
-      newEmail: normalizedEmail,
-      nonce: stored[1],
-      otp: candidate,
-    });
-    const matches =
-      /^\d{6}$/.test(candidate) &&
-      crypto.timingSafeEqual(Buffer.from(user.otp, "utf8"), Buffer.from(expected, "utf8"));
-
-    // Compare-and-set protects against resends, concurrent confirmations,
-    // expiry, account restrictions and changes to the current email address.
-    const challengeFilter = () => ({
-      _id: user._id,
-      email: user.email,
-      accountStatus: { $in: ["active", "restricted"] },
-      otp: user.otp,
-      otpLastSentAt: user.otpLastSentAt,
-      otpExpiry: { $eq: user.otpExpiry, $gt: new Date() },
-      otpAttempts: { $lt: 5 },
-    });
-
-    if (!matches) {
-      const failed = await User.findOneAndUpdate(
-        challengeFilter(),
-        { $inc: { otpAttempts: 1, __v: 1 } },
-        { new: true, runValidators: true }
-      );
-      if (!failed) {
-        throw new Error("Email-change OTP is no longer available. Please request a new one.");
-      }
-      throw new Error(`Invalid email-change OTP. ${5 - failed.otpAttempts} attempts remaining.`);
-    }
-
-    const existingUser = await User.findOne({
-      email: normalizedEmail,
-      _id: { $ne: user._id },
-    });
-    if (existingUser) {
-      throw new Error("Another account already uses this email address.");
-    }
 
     try {
-      // Consume the exact challenge and change the email in one atomic write.
-      const updatedUser = await User.findOneAndUpdate(
-        challengeFilter(),
-        {
-          $set: { email: normalizedEmail, isVerified: true, otpAttempts: 0 },
-          $unset: { otp: 1, otpExpiry: 1 },
-          $inc: { __v: 1 },
-        },
-        { new: true, runValidators: true }
+      return await WalletService.runWithOptionalTransaction(
+        {},
+        async (session) => {
+          await SensitiveActionOTPService.consume(proof, session);
+
+          const user = await User.findOneAndUpdate(
+            {
+              _id: userId,
+              email: proof.email,
+              isVerified: true,
+              accountStatus: { $in: ["active", "restricted"] },
+            },
+            {
+              $set: {
+                email: target,
+                otpAttempts: 0,
+              },
+              $unset: {
+                otp: 1,
+                otpExpiry: 1,
+                resetPasswordToken: 1,
+                resetPasswordExpiry: 1,
+              },
+              $inc: { __v: 1 },
+            },
+            {
+              session,
+              new: true,
+              runValidators: true,
+            }
+          );
+
+          if (!user) {
+            throw new Error(
+              "Your account changed. Start the email change again."
+            );
+          }
+
+          return user;
+        }
       );
-      if (!updatedUser) {
-        throw new Error("Email-change OTP is no longer available. Please request a new one.");
-      }
-      return updatedUser;
     } catch (error) {
-      if (error.code === 11000 && error.keyPattern?.email) {
-        throw new Error("Another account already uses this email address.");
+      if (error.code === 11000) {
+        throw new Error(
+          "Another account already uses this email address."
+        );
       }
+
       throw error;
     }
   }

@@ -17,7 +17,7 @@ const {
 
 const { generateGoogleOAuthState, clearGoogleOAuthContext } = require("../utils/googleOAuthState");
 
-const { getPostAuthRedirect } = require("../utils/routeHelper");
+const { resolvePostAuthRedirect } = require("../utils/routeHelper");
 
 const { saveSession, getSessionUser, loginUserToRequest } = require("../utils/sessionHelper");
 
@@ -181,7 +181,7 @@ router.get(
 
       let authenticatedUser = req.user;
 
-      let redirectUrl = getPostAuthRedirect(authenticatedUser, req);
+      let redirectUrl = (await resolvePostAuthRedirect(authenticatedUser, req));
 
       // ───────────────────── EMPLOYER INVITATION ─────────────────────
 
@@ -196,7 +196,7 @@ router.get(
         redirectUrl =
           inviteResult.redirectTo ||
           inviteResult.redirectUrl ||
-          getPostAuthRedirect(authenticatedUser, req);
+          (await resolvePostAuthRedirect(authenticatedUser, req));
       }
 
       // ───────────────────── ESTABLISH LOGIN SESSION ─────────────────────

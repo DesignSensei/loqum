@@ -1,8 +1,14 @@
 // controllers/accountController.js
 
+const BusinessRegistration = require("../services/businessRegistrationService");
+
 const AccountService = require("../services/accountService");
+const SensitiveActionOTPService = require("../services/sensitiveActionOTPService");
 const logger = require("../utils/logger");
-const { getPostAuthRedirect } = require("../utils/routeHelper");
+const {
+  resolveWorkspace,
+  buildAccountOverview,
+} = require("../services/workspaceAccessService");
 const { getCurrentUser, refreshSessionUser, saveSession } = require("../utils/sessionHelper");
 
 function sendBadRequest(res, message) {
@@ -11,6 +17,46 @@ function sendBadRequest(res, message) {
     message,
   });
 }
+
+exports.getOverview = async (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+
+  try {
+    const user = getCurrentUser(req);
+
+    if (!user) {
+      return res.redirect("/login");
+    }
+
+    const workspace = await resolveWorkspace(user);
+
+    if (workspace.mode !== "account_only") {
+      return res.redirect(workspace.homeUrl);
+    }
+
+    const accountOverview = await buildAccountOverview(user);
+
+    res.locals.workspaceMode = workspace.mode;
+    res.locals.userHome = workspace.homeUrl;
+
+    return res.render("account/overview", {
+      businessRegistrationAvailable: await BusinessRegistration.canStartRepeat(req.user?._id),
+      layout: "layouts/app-layout",
+      title: "Account Overview",
+
+      breadcrumbs: [
+        {
+          label: "Account Overview",
+          url: null,
+        },
+      ],
+
+      accountOverview,
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
 
 exports.getSettings = async (req, res, next) => {
   try {
@@ -32,7 +78,7 @@ exports.getSettings = async (req, res, next) => {
       breadcrumbs: [
         {
           label: "Home",
-          url: getPostAuthRedirect(currentUser),
+          url: res.locals.userHome,
         },
         {
           label: "Account Settings",
@@ -42,6 +88,7 @@ exports.getSettings = async (req, res, next) => {
       accountSettingsView,
 
       scripts: `
+        <script src="/js/shared/closure.js"></script>
         <script src="/js/account/settings.js"></script>
       `,
     });
@@ -147,6 +194,7 @@ exports.postSendChangeEmailOTP = async (req, res) => {
     const result = await AccountService.sendChangeEmailOTP({
       userId: currentUser._id,
       newEmail: req.body.newEmail,
+      sessionId: req.sessionID,
     });
 
     req.session.pendingEmailChange = {
@@ -157,12 +205,12 @@ exports.postSendChangeEmailOTP = async (req, res) => {
 
     return res.json({
       success: true,
-      message: "OTP sent to your new email address.",
+      message: "Verification codes sent to your current and new email addresses.",
     });
   } catch (error) {
     logger.error("Send change email OTP error:", error);
 
-    return sendBadRequest(res, error.message || "Unable to send OTP.");
+    return res.status([400, 403, 429, 502, 503].includes(error.statusCode) ? error.statusCode : 400).json({ success: false, code: error.code, message: error.message || "Unable to send OTP." });
   }
 };
 
@@ -183,7 +231,9 @@ exports.postConfirmEmailChange = async (req, res) => {
     const updatedUser = await AccountService.confirmEmailChange({
       userId: currentUser._id,
       newEmail: pendingEmailChange.newEmail,
+      sessionId: req.sessionID,
       otp: req.body.otp,
+      newOtp: req.body.newOtp,
     });
 
     delete req.session.pendingEmailChange;
@@ -337,6 +387,63 @@ exports.getAccountClosureEligibility = async (req, res, next) => {
   }
 };
 
+exports.postSendAccountClosureOTP = async (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+
+  try {
+    const user = getCurrentUser(req);
+
+    if (!user?._id) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication is required.",
+      });
+    }
+
+    if (
+      user.accountStatus !== "active" ||
+      user.isVerified !== true ||
+      !["employer", "professional"].includes(user.role)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "This account is not eligible for closure.",
+      });
+    }
+
+    const eligibility = await AccountService.getAccountClosureEligibility({
+      userId: user._id,
+    });
+
+    if (!eligibility.canClose) {
+      return res.status(409).json({
+        success: false,
+        eligibility,
+        message: "Resolve outstanding commitments before closure.",
+      });
+    }
+
+    const result = await SensitiveActionOTPService.issue({
+      userId: user._id,
+      sessionId: req.sessionID,
+      purpose: "account_closure",
+      target: String(user._id),
+    });
+
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    if ([400, 403, 409, 429, 502, 503].includes(error.statusCode)) {
+      return res.status(error.statusCode).json({
+        success: false,
+        code: error.code,
+        message: error.message,
+      });
+    }
+
+    return next(error);
+  }
+};
+
 exports.postCloseAccount = async (req, res, next) => {
   res.set("Cache-Control", "no-store");
 
@@ -361,16 +468,10 @@ exports.postCloseAccount = async (req, res, next) => {
       });
     }
 
-    if (req.body?.confirmation !== "CLOSE MY ACCOUNT") {
-      return res.status(400).json({
-        success: false,
-        message: "Enter CLOSE MY ACCOUNT to confirm account closure.",
-      });
-    }
-
     const result = await AccountService.closeAccount({
       userId: user._id,
-      confirmed: true,
+      sessionId: req.sessionID,
+      otp: req.body?.otp,
     });
 
     if (result?.closed !== true) {
@@ -425,7 +526,7 @@ exports.postCloseAccount = async (req, res, next) => {
 
     const statusCode = error?.statusCode;
 
-    if ([400, 401, 403, 404, 409, 429].includes(statusCode)) {
+    if ([400, 401, 403, 404, 409, 429, 503].includes(statusCode)) {
       return res.status(statusCode).json({
         success: false,
         code: error.code || "ACCOUNT_CLOSURE_FAILED",

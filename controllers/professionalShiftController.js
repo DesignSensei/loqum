@@ -230,7 +230,7 @@ exports.getShiftDetails = async (req, res, next) => {
       csrfToken: req.csrfToken(),
       shiftDetailsView,
       scripts:
-        '<script src="/js/professional/shift-details.js"></script><script src="/js/cases.js"></script>',
+        '<script src="/js/professional/shift-details.js"></script><script src="/js/shared/cases.js"></script>',
     });
   } catch (error) {
     logger.error("Professional shift details page error:", error);

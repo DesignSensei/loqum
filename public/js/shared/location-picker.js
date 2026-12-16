@@ -1,4 +1,4 @@
-// public/js/location-picker.js
+// public/js/shared/location-picker.js
 
 "use strict";
 

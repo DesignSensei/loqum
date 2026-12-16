@@ -5,11 +5,11 @@
     <!-- Home -->
     <a
       href="<%= userHome %>"
-      aria-current="<%= currentPath === userHome ? 'page' : 'false' %>"
-      class="loqum-sidebar-link <%= currentPath === userHome ? 'active bg-light-primary text-primary' : '' %>"
+      aria-current="<%= currentPath === userHome.split("?")[0] ? 'page' : 'false' %>"
+      class="loqum-sidebar-link <%= currentPath === userHome.split("?")[0] ? 'active bg-light-primary text-primary' : '' %>"
       data-bs-toggle="tooltip"
       data-bs-placement="right"
-      title="Home"
+      title="<%= typeof workspaceMode !== 'undefined' && workspaceMode === 'account_only' ? 'Account Overview' : typeof workspaceMode !== 'undefined' && workspaceMode === 'employer_closing' ? 'Business Closure' : 'Home' %>"
     >
       <i class="ki-duotone ki-home-2 fs-1">
         <span class="path1"></span>
@@ -205,7 +205,12 @@
       ></i>
     </a>
 
-    <% } else if (user && user.role === "employer") { %>
+    <% } else if (
+      user &&
+      user.role === "employer" &&
+      typeof workspaceMode !== "undefined" &&
+      workspaceMode === "employer_workspace"
+    ) { %>
 
     <!-- Manage Shifts -->
     <div
@@ -849,7 +854,8 @@
     <% } else { %>
     <a
       href="/account/settings"
-      class="loqum-sidebar-link"
+      class="loqum-sidebar-link <%= currentPath === '/account/settings' ? 'active bg-light-primary text-primary' : '' %>"
+      aria-current="<%= currentPath === '/account/settings' ? 'page' : 'false' %>"
       data-bs-toggle="tooltip"
       data-bs-placement="right"
       title="Account Settings"

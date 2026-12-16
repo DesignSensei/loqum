@@ -7,6 +7,7 @@ const mongoose = require("mongoose");
 const crypto = require("crypto");
 
 const User = require("../models/User");
+const Registration = require("./businessRegistrationService");
 
 const PreOnboardingCACVerification = require("../models/PreOnboardingCACVerification");
 
@@ -208,7 +209,14 @@ class PreOnboardingCACVerificationService {
 
   // ───────────────────── USER AUTHORIZATION ─────────────────────
 
-  static async assertEmployerCanVerify(userId, session = null) {
+  static async assertEmployerCanVerify(userId, session = null, registrationMode = "initial") {
+    if (registrationMode === "repeat") {
+      return Registration.assertRepeatRegistration(userId, { session });
+    }
+
+    if (registrationMode !== "initial") {
+      throw new Error("Invalid registration mode.");
+    }
     this.normalizeUserId(userId);
 
     const query = User.findById(userId).select("role accountStatus isVerified isOnboarded");
@@ -674,7 +682,7 @@ class PreOnboardingCACVerificationService {
   }
 
   static async acquireLookupClaimInTransaction(
-    { userId, input, context, claimId, requestReference },
+    { userId, input, context, claimId, requestReference, registrationMode = "initial" },
     session
   ) {
     /*
@@ -683,7 +691,7 @@ class PreOnboardingCACVerificationService {
      */
 
     const now = new Date();
-    await this.assertEmployerCanVerify(userId, session);
+    await this.assertEmployerCanVerify(userId, session, registrationMode);
 
     const existing = await PreOnboardingCACVerification.findOne({
       user: userId,
@@ -709,7 +717,7 @@ class PreOnboardingCACVerificationService {
 
     // ───────── CONSUMED EVIDENCE ─────────
 
-    if (existing?.status === "consumed") {
+    if (existing?.status === "consumed" && registrationMode !== "repeat") {
       throw this.createError({
         message: "This CAC verification has already been used.",
         code: "CAC_ONBOARDING_ALREADY_CONSUMED",
@@ -755,7 +763,18 @@ class PreOnboardingCACVerificationService {
      * matching persistent audit entry.
      */
 
-    if (existing && this.isReusableResult(existing, input, context, now)) {
+    if (
+      existing &&
+      this.isReusableResult(existing, input, context, now) &&
+      (
+        registrationMode !== "repeat" ||
+        await Registration.hasFreshRepeatEvidence(
+          userId,
+          existing,
+          session
+        )
+      )
+    ) {
       await this.assertRecordedOutcome(existing, session);
       return {
         record: existing,
@@ -1096,8 +1115,8 @@ class PreOnboardingCACVerificationService {
    * newly acquired claim.
    */
 
-  static async verifyCAC({ userId, registrationNumber } = {}) {
-    await this.assertEmployerCanVerify(userId);
+  static async verifyCAC({ userId, registrationNumber, registrationMode = "initial" } = {}) {
+    await this.assertEmployerCanVerify(userId, null, registrationMode);
 
     const input = this.normalizeInput({
       registrationNumber,
@@ -1115,6 +1134,7 @@ class PreOnboardingCACVerificationService {
       context,
       claimId,
       requestReference,
+      registrationMode,
     });
 
     // ───────── CACHED EVIDENCE ─────────
@@ -1362,8 +1382,8 @@ class PreOnboardingCACVerificationService {
    * as the legal registry name.
    */
 
-  static async getEvidenceForOnboarding({ userId, registrationNumber, session = null } = {}) {
-    await this.assertEmployerCanVerify(userId, session);
+  static async getEvidenceForOnboarding({ userId, registrationNumber, session = null, registrationMode = "initial" } = {}) {
+    await this.assertEmployerCanVerify(userId, session, registrationMode);
 
     const input = this.normalizeInput({
       registrationNumber,
@@ -1420,6 +1440,21 @@ class PreOnboardingCACVerificationService {
     if (!this.hasNotExpired(evidence, now) || evidence.consumedAt) {
       throw this.createError({
         message: "CAC verification has expired. Please verify again.",
+        code: "CAC_ONBOARDING_EVIDENCE_EXPIRED",
+        statusCode: 409,
+      });
+    }
+
+    if (
+      registrationMode === "repeat" &&
+      !(await Registration.hasFreshRepeatEvidence(
+        userId,
+        evidence,
+        session
+      ))
+    ) {
+      throw this.createError({
+        message: "Please complete a fresh CAC verification for this business.",
         code: "CAC_ONBOARDING_EVIDENCE_EXPIRED",
         statusCode: 409,
       });
@@ -1507,7 +1542,7 @@ class PreOnboardingCACVerificationService {
    * representation or grant marketplace approval.
    */
 
-  static async consumeForOnboarding({ userId, registrationNumber, session } = {}) {
+  static async consumeForOnboarding({ userId, registrationNumber, session, registrationMode = "initial" } = {}) {
     if (!session || typeof session.inTransaction !== "function" || !session.inTransaction()) {
       throw this.createError({
         message: "An active onboarding transaction is required.",
@@ -1520,6 +1555,7 @@ class PreOnboardingCACVerificationService {
       userId,
       registrationNumber,
       session,
+      registrationMode,
     });
     if (!evidence) {
       return null;

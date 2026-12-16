@@ -183,14 +183,6 @@ const employerProfileSchema = new mongoose.Schema(
       immutable: true,
     },
 
-    // Scope shared provider fixtures to individual sandbox owners.
-    cacSandboxOwner: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      default: null,
-      immutable: true,
-    },
-
     cacVerificationStatus: {
       type: String,
       enum: ["pending", "verified", "rejected", "needs_review"],
@@ -340,6 +332,8 @@ const employerProfileSchema = new mongoose.Schema(
       required: true,
     },
 
+    closureOTPVerifiedAt: { type: Date, default: null },
+
     closureStartedAt: {
       type: Date,
       default: null,
@@ -412,7 +406,20 @@ const employerProfileSchema = new mongoose.Schema(
 
 // ───────── Indexes ─────────
 
+// Keep the legacy ownership constraint until the repeat-registration cutover.
 employerProfileSchema.index({ user: 1 }, { unique: true });
+
+// Prepared replacement: historical closed profiles are excluded.
+employerProfileSchema.index(
+  { user: 1 },
+  {
+    name: "unique_open_employer_owner",
+    unique: true,
+    partialFilterExpression: {
+      accountStatus: { $in: ["active", "restricted", "suspended", "closing"] },
+    },
+  }
+);
 
 employerProfileSchema.index({
   accountStatus: 1,
@@ -560,6 +567,19 @@ employerProfileSchema.pre("validate", function validateEmployerProfile() {
   if (this.user && this.cacVerifiedBy && String(this.user) === String(this.cacVerifiedBy)) {
     this.invalidate("cacVerifiedBy", "An employer cannot verify their own CAC registration.");
   }
+  if (
+    this.closureOTPVerifiedAt &&
+    (
+      this.isNew ||
+      !["closing", "closed"].includes(this.accountStatus)
+    )
+  ) {
+    this.invalidate(
+      "closureOTPVerifiedAt",
+      "Closure OTP evidence is only allowed on an existing closing or closed business."
+    );
+  }
+
   if (this.isNew && ["closing", "closed"].includes(this.accountStatus)) {
     this.invalidate("accountStatus", "New businesses cannot start in closure.");
   }
@@ -665,9 +685,39 @@ employerProfileSchema.pre("save", async function () {
   if (
     this.$locals.businessClosureTransition !== true ||
     !this.$session()?.inTransaction?.() ||
+    !this.closureOTPVerifiedAt ||
     (!starting && !finishing)
   ) {
     throw new Error("Business closure requires an authorized transactional transition.");
+  }
+});
+
+employerProfileSchema.pre("save", async function protectClosureOTP() {
+  if (!this.isModified("closureOTPVerifiedAt")) return;
+
+  if (this.isNew && !this.closureOTPVerifiedAt) return;
+
+  const previous = this.isNew
+    ? null
+    : await this.constructor
+        .findById(this._id)
+        .select("accountStatus closureOTPVerifiedAt")
+        .session(this.$session())
+        .lean();
+
+  if (
+    !previous ||
+    previous.closureOTPVerifiedAt ||
+    !["active", "closing"].includes(previous.accountStatus) ||
+    this.accountStatus !== "closing" ||
+    !(this.closureOTPVerifiedAt instanceof Date) ||
+    !Number.isFinite(this.closureOTPVerifiedAt.getTime()) ||
+    this.$locals.businessClosureTransition !== true ||
+    !this.$session()?.inTransaction?.()
+  ) {
+    throw new Error(
+      "Closure OTP evidence requires an authorized transactional transition."
+    );
   }
 });
 
@@ -679,8 +729,8 @@ function isAccountStatusUpdate(update) {
     const target = operator === "$rename" ? String(value).split(".")[0] : null;
 
     if (
-      ["closureStartedAt", "closedAt"].includes(root) ||
-      ["closureStartedAt", "closedAt", "accountStatus"].includes(target)
+      ["closureOTPVerifiedAt", "closureStartedAt", "closedAt"].includes(root) ||
+      ["closureOTPVerifiedAt", "closureStartedAt", "closedAt", "accountStatus"].includes(target)
     ) {
       throw new Error("Closure fields require the business closure service.");
     }
@@ -801,6 +851,7 @@ employerProfileSchema.pre(
 
 employerProfileSchema.pre("bulkWrite", function (operations) {
   for (const operation of operations) {
+    if (operation.insertOne?.document?.closureOTPVerifiedAt != null) throw new Error("Bulk insertion cannot establish closure authorization.");
     if (operation.replaceOne) {
       throw new Error("Bulk employer profile replacement is unsupported; use document save().");
     }

@@ -626,7 +626,7 @@ preOnboardingCACVerificationSchema.pre("validate", function () {
   if (
     this.status === "consumed" &&
     this.providerEnvironment !== "production" &&
-    !isSandboxOnboardingAllowed(this.providerEnvironment)
+    !isSandboxOnboardingAllowed(this.providerEnvironment, "cac", this.provider)
   ) {
     throw new Error("Staging CAC evidence cannot be consumed for production onboarding.");
   }

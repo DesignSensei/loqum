@@ -441,11 +441,7 @@ router.post(
 
 router.get("/billing", canViewWallet, employerBillingController.getBilling);
 
-router.get(
-  "/billing/subscriptions",
-  canViewWallet,
-  employerBillingController.getSubscriptions
-);
+router.get("/billing/subscriptions", canViewWallet, employerBillingController.getSubscriptions);
 
 // ───────────────────── BILLING PLANS AND SUBSCRIPTION ─────────────────────
 
@@ -538,6 +534,12 @@ router.post(
 );
 
 // ───────────────────── WALLET MANAGEMENT ─────────────────────
+
+router.get(
+  "/billing/dva-status",
+  canViewWallet,
+  employerBillingController.getDVAStatus
+);
 
 router.post("/billing/setup-dva", canManageWallet, employerBillingController.postSetupDVA);
 

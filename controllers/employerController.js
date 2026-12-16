@@ -240,10 +240,8 @@ exports.getBusinessProfile = async (req, res, next) => {
 
     if (
       activeTab === "closure" &&
-      (
-        employerContext?.isPrimaryEmployer !== true ||
-        !["active", "closing"].includes(employerProfile.accountStatus)
-      )
+      (employerContext?.isPrimaryEmployer !== true ||
+        !["active", "closing"].includes(employerProfile.accountStatus))
     ) {
       return sendForbiddenPage(res);
     }

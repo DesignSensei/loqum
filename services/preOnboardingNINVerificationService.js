@@ -297,8 +297,7 @@ class PreOnboardingNINVerificationService {
 
   static assertNamePreviewAllowed(provider, environment) {
     if (
-      provider === "ninja" &&
-      isSandboxOnboardingAllowed(environment, "nin")
+      isSandboxOnboardingAllowed(environment, "nin", provider)
     ) {
       return;
     }
@@ -642,8 +641,7 @@ class PreOnboardingNINVerificationService {
       record.nameAcknowledgedRequestReference === record.requestReference;
 
     const sandboxOnboardingAllowed =
-      record.provider === "ninja" &&
-      isSandboxOnboardingAllowed(record.providerEnvironment, "nin");
+      isSandboxOnboardingAllowed(record.providerEnvironment, "nin", record.provider);
 
     const eligibleForOnboarding =
       acknowledged && (!stagingOnly || sandboxOnboardingAllowed);
@@ -1533,8 +1531,7 @@ class PreOnboardingNINVerificationService {
 
     if (
       evidence.providerEnvironment !== "production" &&
-      !(evidence.provider === "ninja" &&
-        isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin"))
+      !isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin", evidence.provider)
     ) {
       throw this.createError({
         message: "Live NIN verification is required.",
@@ -1817,8 +1814,7 @@ class PreOnboardingNINVerificationService {
 
     if (
       evidence.providerEnvironment !== "production" &&
-      !(evidence.provider === "ninja" &&
-        isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin"))
+      !isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin", evidence.provider)
     ) {
       throw this.createError({
         message: "Production NIN verification is required to continue.",

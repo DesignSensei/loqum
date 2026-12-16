@@ -35,7 +35,11 @@ function sendOnboardingError(res, error, operation) {
         ? 400
         : 500;
 
-  logger.error(`${operation}: ${error?.code || error?.name || "ONBOARDING_ERROR"}`);
+  logger.error(`${operation}: ${error.message}`, {
+    code: error.code,
+    name: error.name,
+    statusCode,
+  });
 
   return res.status(statusCode).json({
     success: false,
@@ -176,7 +180,10 @@ function sendVerificationError(res, error, operation) {
 
   const code = /^[A-Z][A-Z0-9_]{2,99}$/.test(rawCode) ? rawCode : "ONBOARDING_VERIFICATION_ERROR";
 
-  logger.warn(`${operation}: ${code}`);
+  logger.warn(`${operation}: ${code}`, {
+    name: error.name,
+    statusCode,
+  });
 
   // ───────── APPROVED RATE-LIMIT DETAILS ─────────
 
@@ -317,9 +324,7 @@ exports.getProfessionalOnboarding = (req, res) => {
 exports.getEmployerOnboarding = (req, res) => {
   setNoStoreHeaders(res);
 
-  const defaultEmployerType = employerTypes.find(
-    (item) => item.enabled === true
-  );
+  const defaultEmployerType = employerTypes.find((item) => item.enabled === true);
 
   const employerTypeCards = employerTypes.map((item) => ({
     ...item,
@@ -699,7 +704,7 @@ exports.postEmployerOnboarding = async (req, res, next) => {
         success: false,
         onboardingCompleted: true,
         message:
-          "Your business profile was saved, but the session could not be updated. Please sign in again.",
+          "Your business profile was saved, but the session could not be updated. Please sign in agaain.",
       });
     }
 

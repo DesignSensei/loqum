@@ -784,12 +784,20 @@ class PaystackService {
   static async request({ method, path, data = null, params = null }) {
     PaystackService.assertConfigured();
 
+    const headers = PaystackService.getHeaders();
+    const hasRequestBody = data !== null && data !== undefined;
+
+    // Bodyless requests must not advertise or transmit a JSON payload.
+    if (!hasRequestBody) {
+      delete headers["Content-Type"];
+    }
+
     try {
       const response = await axios({
         method,
         url: `${PaystackService.baseUrl}${path}`,
-        headers: PaystackService.getHeaders(),
-        data,
+        headers,
+        ...(hasRequestBody ? { data } : {}),
         params,
         timeout: 30000,
         maxRedirects: 0,

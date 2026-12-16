@@ -10,6 +10,7 @@ const EmployerProfile = require("../models/EmployerProfile");
 const Branch = require("../models/Branch");
 const User = require("../models/User");
 const KYCVerification = require("../models/KYCVerification");
+const NINIdentityClaimService = require("./ninIdentityClaimService");
 
 const logger = require("../utils/logger");
 
@@ -454,8 +455,7 @@ class OnboardingService {
     if (
       !["ninja", "dojah"].includes(evidence.provider) ||
       (evidence.providerEnvironment !== "production" &&
-        !(evidence.provider === "ninja" &&
-          isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin"))) ||
+        !isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin", evidence.provider)) ||
       evidence.status !== "matched" ||
       evidence.registryFound !== true
     ) {
@@ -531,8 +531,7 @@ class OnboardingService {
     const legalName = this.getAuthoritativeProfessionalName(evidence);
 
     if (
-      evidence.provider === "ninja" &&
-      isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin")
+      isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin", evidence.provider)
     ) {
       const records = await KYCVerification.create(
         [{
@@ -625,6 +624,17 @@ class OnboardingService {
      * These changes remain in the same transaction.
      * Any later failure rolls back evidence consumption.
      */
+
+    // Reserve production NIN ownership within the onboarding transaction.
+    if (evidence.providerEnvironment !== "production") {
+      throw new Error("Unauthorised NIN evidence environment.");
+    }
+
+    await NINIdentityClaimService.reserve({
+      userId,
+      valueHash: evidence.ninHash,
+      session,
+    });
 
     const reviewNote =
       "NIN registry name acknowledged and recorded. Identity-holder authentication remains outstanding.";
@@ -791,7 +801,7 @@ class OnboardingService {
     if (
       !["ninja", "dojah"].includes(evidence.provider) ||
       (evidence.providerEnvironment !== "production" &&
-        !(evidence.provider === "ninja" && isSandboxOnboardingAllowed(evidence.providerEnvironment))) ||
+        !isSandboxOnboardingAllowed(evidence.providerEnvironment, "cac", evidence.provider)) ||
       evidence.status !== "matched"
     ) {
       throw this.createError({
@@ -944,7 +954,24 @@ class OnboardingService {
 
     const { evidence, checkedAt, company, evaluation, registeredBusinessName } = prepared;
 
-    if (isSandboxOnboardingAllowed(evidence.providerEnvironment)) {
+    if (
+      evidence.providerEnvironment !== "production" &&
+      !isSandboxOnboardingAllowed(
+        evidence.providerEnvironment,
+        "cac",
+        evidence.provider
+      )
+    ) {
+      throw new Error("Sandbox CAC evidence is not authorised.");
+    }
+
+    if (
+      isSandboxOnboardingAllowed(
+        evidence.providerEnvironment,
+        "cac",
+        evidence.provider
+      )
+    ) {
       if (profile.cacVerificationStatus === "verified") {
         throw new Error("Sandbox onboarding cannot replace verified CAC evidence.");
       }
@@ -1487,9 +1514,16 @@ class OnboardingService {
 
           profile.set(employerProfileData);
         } else {
+          const isSandboxCAC = isSandboxOnboardingAllowed(
+            preparedCAC.evidence.providerEnvironment,
+            "cac",
+            preparedCAC.evidence.provider
+          );
+
           profile = new EmployerProfile({
             ...employerProfileData,
             user: userId,
+            cacSandboxOwner: isSandboxCAC ? userId : null,
           });
         }
 

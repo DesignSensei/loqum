@@ -131,10 +131,7 @@ function buildEmployerBillingRedirect({
 
   const anchor = section === "job-publication" ? "job-publications" : "subscription";
 
-  const baseUrl =
-    section === "subscription"
-      ? EMPLOYER_SUBSCRIPTIONS_URL
-      : EMPLOYER_BILLING_URL;
+  const baseUrl = section === "subscription" ? EMPLOYER_SUBSCRIPTIONS_URL : EMPLOYER_BILLING_URL;
 
   return `${baseUrl}?${params.toString()}#${anchor}`;
 }

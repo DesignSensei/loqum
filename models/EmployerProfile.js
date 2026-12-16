@@ -2,6 +2,11 @@
 
 const mongoose = require("mongoose");
 
+const {
+  isSandboxDatabaseConfigured,
+  isSandboxOnboardingAllowed,
+} = require("../config/sandboxOnboarding");
+
 const geoPointSchema = require("./helpers/geoPointSchema");
 const { minorUnitAmountField, nonNegativeIntegerField } = require("./helpers/schemaFields");
 const { hasAnyValue, validateVerificationState } = require("./helpers/employerProfileHelpers");
@@ -166,6 +171,24 @@ const employerProfileSchema = new mongoose.Schema(
         CAC_REGISTRATION_PATTERN,
         "cacRegistrationNumber must be a valid RC or BN registration number.",
       ],
+    },
+
+    // Isolates sandbox business identities without modifying
+    // the registration number returned by the verification provider.
+
+    cacSandboxOwner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      immutable: true,
+    },
+
+    // Scope shared provider fixtures to individual sandbox owners.
+    cacSandboxOwner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      immutable: true,
     },
 
     cacVerificationStatus: {
@@ -412,9 +435,12 @@ employerProfileSchema.index(
   {
     countryCode: 1,
     cacRegistrationNumber: 1,
+    ...(isSandboxDatabaseConfigured() ? { cacSandboxOwner: 1 } : {}),
   },
   {
-    name: "unique_open_cac_registration",
+    name: isSandboxDatabaseConfigured()
+      ? "unique_open_cac_registration_scoped"
+      : "unique_open_cac_registration",
     unique: true,
     partialFilterExpression: {
       accountStatus: {
@@ -449,6 +475,28 @@ employerProfileSchema.pre("validate", function validateEmployerProfile() {
       "cacRegistrationNumber",
       "A Nigerian employer requires a valid RC or BN registration number."
     );
+  }
+
+  // Sandbox identities must never establish production verification.
+  if (this.cacSandboxOwner != null) {
+    if (
+      !isSandboxDatabaseConfigured() ||
+      !this.user ||
+      String(this.cacSandboxOwner) !== String(this.user) ||
+      (this.isNew && !isSandboxOnboardingAllowed("staging", "cac"))
+    ) {
+      this.invalidate(
+        "cacSandboxOwner",
+        "Sandbox business identity is not permitted."
+      );
+    }
+
+    if (this.cacVerificationStatus === "verified") {
+      this.invalidate(
+        "cacVerificationStatus",
+        "Sandbox CAC cannot establish production verification."
+      );
+    }
   }
 
   // Validate CAC evidence.
@@ -580,26 +628,35 @@ employerProfileSchema.pre("validate", function validateEmployerProfile() {
 // ───────── Closure transition protection ─────────
 
 employerProfileSchema.pre("save", async function () {
-  if (this.isNew || !["accountStatus", "closureStartedAt", "closedAt"]
-    .some((path) => this.isModified(path))) return;
+  if (
+    this.isNew ||
+    !["accountStatus", "closureStartedAt", "closedAt"].some((path) => this.isModified(path))
+  )
+    return;
 
-  const previous = await this.constructor.findById(this._id)
+  const previous = await this.constructor
+    .findById(this._id)
     .select("accountStatus closureStartedAt closedAt")
-    .session(this.$session()).lean();
+    .session(this.$session())
+    .lean();
 
   if (!previous) throw new Error("Business profile no longer exists.");
 
   const closureTransition =
     ["closing", "closed"].includes(previous.accountStatus) ||
     ["closing", "closed"].includes(this.accountStatus) ||
-    this.isModified("closureStartedAt") || this.isModified("closedAt");
+    this.isModified("closureStartedAt") ||
+    this.isModified("closedAt");
 
   if (!closureTransition) return;
 
-  const starting = previous.accountStatus === "active" &&
-    this.accountStatus === "closing" && !previous.closureStartedAt;
+  const starting =
+    previous.accountStatus === "active" &&
+    this.accountStatus === "closing" &&
+    !previous.closureStartedAt;
 
-  const finishing = previous.accountStatus === "closing" &&
+  const finishing =
+    previous.accountStatus === "closing" &&
     this.accountStatus === "closed" &&
     previous.closureStartedAt &&
     this.closureStartedAt &&
@@ -621,14 +678,15 @@ function isAccountStatusUpdate(update) {
     const root = String(path).split(".")[0];
     const target = operator === "$rename" ? String(value).split(".")[0] : null;
 
-    if (["closureStartedAt", "closedAt"].includes(root) ||
-        ["closureStartedAt", "closedAt", "accountStatus"].includes(target)) {
+    if (
+      ["closureStartedAt", "closedAt"].includes(root) ||
+      ["closureStartedAt", "closedAt", "accountStatus"].includes(target)
+    ) {
       throw new Error("Closure fields require the business closure service.");
     }
 
     if (root === "accountStatus") {
-      if (operator !== "$set" ||
-          !["active", "restricted", "suspended"].includes(value)) {
+      if (operator !== "$set" || !["active", "restricted", "suspended"].includes(value)) {
         throw new Error("Closure status requires the business closure service.");
       }
       changesStatus = true;
@@ -682,7 +740,7 @@ function assertSafeIdentityUpdate(update, options = {}, operation) {
   }
 
   const protectedPath = (path) =>
-    ["user", "businessName", "cacRegistrationNumber", "countryCode", "type"].includes(
+    ["user", "businessName", "cacRegistrationNumber", "cacSandboxOwner", "countryCode", "type"].includes(
       String(path).split(".")[0]
     );
 
@@ -706,17 +764,36 @@ function assertSafeIdentityUpdate(update, options = {}, operation) {
   }
 }
 
+function changesCACVerificationStatus(update) {
+  const matches = (value) =>
+    String(value).split(".")[0] === "cacVerificationStatus";
+
+  return Object.entries(update || {}).some(([operator, values]) =>
+    !operator.startsWith("$")
+      ? matches(operator)
+      : Object.entries(values || {}).some(([key, value]) =>
+          matches(key) || (operator === "$rename" && matches(value))
+        )
+  );
+}
+
 employerProfileSchema.pre(
   ["updateOne", "updateMany", "findOneAndUpdate", "replaceOne", "findOneAndReplace"],
   function () {
     assertSafeIdentityUpdate(this.getUpdate(), this.getOptions(), this.op);
 
-    if (isAccountStatusUpdate(this.getUpdate())) {
+    if (changesCACVerificationStatus(this.getUpdate())) {
       this.setQuery({
         $and: [
           this.getFilter(),
-          { accountStatus: { $nin: ["closing", "closed"] } },
+          { cacSandboxOwner: null },
         ],
+      });
+    }
+
+    if (isAccountStatusUpdate(this.getUpdate())) {
+      this.setQuery({
+        $and: [this.getFilter(), { accountStatus: { $nin: ["closing", "closed"] } }],
       });
     }
   }
@@ -732,12 +809,18 @@ employerProfileSchema.pre("bulkWrite", function (operations) {
       if (operation[name]) {
         assertSafeIdentityUpdate(operation[name].update, operation[name], name);
 
-        if (isAccountStatusUpdate(operation[name].update)) {
+        if (changesCACVerificationStatus(operation[name].update)) {
           operation[name].filter = {
             $and: [
               operation[name].filter,
-              { accountStatus: { $nin: ["closing", "closed"] } },
+              { cacSandboxOwner: null },
             ],
+          };
+        }
+
+        if (isAccountStatusUpdate(operation[name].update)) {
+          operation[name].filter = {
+            $and: [operation[name].filter, { accountStatus: { $nin: ["closing", "closed"] } }],
           };
         }
       }

@@ -349,7 +349,7 @@ class PreOnboardingCACVerificationService {
 
     const verified = production && matched;
     const sandboxEligible =
-      matched && isSandboxOnboardingAllowed(record.providerEnvironment);
+      matched && isSandboxOnboardingAllowed(record.providerEnvironment, "cac", record.provider);
 
     const eligibleForOnboarding = verified || sandboxEligible;
     let message;
@@ -1443,7 +1443,7 @@ class PreOnboardingCACVerificationService {
 
     if (
       evidence.providerEnvironment !== "production" &&
-      !isSandboxOnboardingAllowed(evidence.providerEnvironment)
+      !isSandboxOnboardingAllowed(evidence.providerEnvironment, "cac", evidence.provider)
     ) {
       throw this.createError({
         message: "Production CAC verification is required to continue.",

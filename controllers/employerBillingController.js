@@ -6,6 +6,7 @@ const money = require("../utils/money");
 const WalletWithdrawalService = require("../services/walletWithdrawalService");
 const PaystackTransferService = require("../services/paystackTransferService");
 const EmployerBillingService = require("../services/employerBillingService");
+const DVAService = require("../services/dvaService");
 const JobPublicationPaymentService = require("../services/jobPublicationPaymentService");
 const SubscriptionService = require("../services/subscriptionService");
 const SubscriptionPaymentService = require("../services/subscriptionPaymentService");
@@ -358,6 +359,15 @@ exports.getBilling = async (req, res, next) => {
 
     assertCanViewWallet(req);
 
+    // Read the initial status before rendering the wallet data.
+    const dvaStatus = await DVAService.getEmployerDVAStatus({
+      employerProfileId: employerProfile._id,
+    });
+
+    const dvaPending =
+      dvaStatus.rawStatus === "pending" &&
+      dvaStatus.status === "setup_pending";
+
     const billingView = await EmployerBillingService.getEmployerBillingPageData({
       userId: req.user._id,
 
@@ -395,7 +405,7 @@ exports.getBilling = async (req, res, next) => {
         req.employerContext?.isBusinessAdmin === true,
 
       scripts: `
-          \<script src="/js/employer/billing.js">\</script>
+          \<script src="/js/employer/billing.js" data-dva-pending="${dvaPending}">\</script>
         `,
     });
   } catch (error) {
@@ -417,11 +427,10 @@ exports.getSubscriptions = async (req, res, next) => {
 
     assertCanViewWallet(req);
 
-    const billingView =
-      await EmployerBillingService.getEmployerSubscriptionsPageData({
-        userId: req.user._id,
-        employerProfile,
-      });
+    const billingView = await EmployerBillingService.getEmployerSubscriptionsPageData({
+      userId: req.user._id,
+      employerProfile,
+    });
 
     return res.render("employer/billing/subscriptions", {
       layout: "layouts/app-layout",
@@ -461,6 +470,47 @@ exports.getSubscriptions = async (req, res, next) => {
     }
 
     return next(error);
+  }
+};
+
+exports.getDVAStatus = async (req, res) => {
+  setNoStoreHeaders(res);
+
+  try {
+    assertCanViewWallet(req);
+
+    const employerProfile = getEmployerProfileFromRequest(req);
+
+    const result = await DVAService.getEmployerDVAStatus({
+      employerProfileId: employerProfile._id,
+    });
+
+    // Read-only status response. No Paystack request or DVA creation.
+    return res.json({
+      success: true,
+
+      data: {
+        pending:
+          result.rawStatus === "pending" &&
+          result.status === "setup_pending",
+
+        status: result.status,
+      },
+    });
+  } catch (error) {
+    const denied = error.statusCode === 403;
+
+    logger.warn("Employer DVA status request failed.", {
+      code: error.code || "DVA_STATUS_READ_FAILED",
+    });
+
+    return res.status(denied ? 403 : 500).json({
+      success: false,
+
+      message: denied
+        ? "You do not have permission to view this wallet."
+        : "Unable to retrieve wallet bank account status.",
+    });
   }
 };
 
@@ -1058,7 +1108,8 @@ exports.purchaseSubscriptionPlanChangeFromWallet = async (req, res) => {
       message: subscriptionPaymentMessage(result),
 
       redirectUrl:
-        `${EMPLOYER_SUBSCRIPTIONS_URL}` + "?subscription=plan-change-payment-completed#subscription",
+        `${EMPLOYER_SUBSCRIPTIONS_URL}` +
+        "?subscription=plan-change-payment-completed#subscription",
     });
   } catch (error) {
     return handleSubscriptionJsonError({
@@ -1347,7 +1398,8 @@ exports.requestSubscriptionCancellation = async (req, res) => {
 
       data: result,
 
-      redirectUrl: `${EMPLOYER_SUBSCRIPTIONS_URL}` + "?subscription=cancellation-scheduled#subscription",
+      redirectUrl:
+        `${EMPLOYER_SUBSCRIPTIONS_URL}` + "?subscription=cancellation-scheduled#subscription",
     });
   } catch (error) {
     return handleCommercialJsonError({

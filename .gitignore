@@ -21,3 +21,6 @@ public/uploads/*
 # Private uploaded files
 storage/uploads/*
 !storage/uploads/.gitkeep
+
+# Backup files
+backups/

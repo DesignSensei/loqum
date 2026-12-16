@@ -18,11 +18,7 @@ class AuthService {
       .toLowerCase()
       .trim();
 
-    if (
-      !normalizedEmail ||
-      normalizedEmail.endsWith("@closed.loqum.invalid") ||
-      !password
-    ) {
+    if (!normalizedEmail || normalizedEmail.endsWith("@closed.loqum.invalid") || !password) {
       throw new Error("Invalid email or password");
     }
 

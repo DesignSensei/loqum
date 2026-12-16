@@ -183,6 +183,145 @@ var EmployerBilling = (function () {
     });
   }
 
+  function handleDVAStatusPolling() {
+    var script = document.querySelector('script[data-dva-pending="true"]');
+
+    if (!script || window.location.pathname !== "/employer/billing") {
+      return;
+    }
+
+    var timer = null;
+    var stopped = false;
+    var interacted = false;
+    var statusChanged = false;
+
+    // Do not reload while the employer is editing or making a payment.
+    function markInteraction(event) {
+      if (event.target.closest("form, button, .modal, .swal2-container")) {
+        interacted = true;
+      }
+    }
+
+    function stop() {
+      stopped = true;
+
+      window.clearTimeout(timer);
+
+      document.removeEventListener("input", markInteraction, true);
+      document.removeEventListener("change", markInteraction, true);
+      document.removeEventListener("submit", markInteraction, true);
+      document.removeEventListener("click", markInteraction, true);
+    }
+
+    function schedule() {
+      if (!stopped) {
+        timer = window.setTimeout(checkStatus, 15000);
+      }
+    }
+
+    function refreshWhenSafe() {
+      if (
+        document.hidden ||
+        document.querySelector(".modal.show, .swal2-container") ||
+        document.activeElement?.closest("form")
+      ) {
+        schedule();
+        return;
+      }
+
+      stop();
+
+      if (!interacted) {
+        window.location.reload();
+        return;
+      }
+
+      // Preserve unsaved inputs instead of forcing a page reload.
+      var notice = document.createElement("div");
+
+      notice.className = "alert alert-info mb-4";
+      notice.setAttribute("role", "status");
+
+      notice.textContent =
+        "Your wallet bank account status has changed. ";
+
+      var link = document.createElement("a");
+
+      link.href = window.location.href;
+      link.textContent = "Refresh wallet when ready.";
+
+      notice.appendChild(link);
+
+      var form = document.querySelector("#kt_dva_setup_form");
+      var target = form || document.querySelector("main") || document.body;
+
+      if (form) {
+        form.before(notice);
+      } else {
+        target.prepend(notice);
+      }
+    }
+
+    async function checkStatus() {
+      if (stopped) return;
+
+      if (document.hidden) {
+        schedule();
+        return;
+      }
+
+      if (statusChanged) {
+        refreshWhenSafe();
+        return;
+      }
+
+      try {
+        var response = await axios.get("/employer/billing/dva-status", {
+          timeout: 10000,
+
+          headers: {
+            Accept: "application/json",
+          },
+        });
+
+        if (stopped) return;
+
+        // Authentication redirects can return HTML instead of JSON.
+        if (
+          response.data?.success !== true ||
+          typeof response.data?.data?.pending !== "boolean"
+        ) {
+          stop();
+          return;
+        }
+
+        if (!response.data.data.pending) {
+          statusChanged = true;
+
+          refreshWhenSafe();
+
+          return;
+        }
+      } catch (error) {
+        if ([401, 403, 404].includes(error?.response?.status)) {
+          stop();
+          return;
+        }
+      }
+
+      schedule();
+    }
+
+    document.addEventListener("input", markInteraction, true);
+    document.addEventListener("change", markInteraction, true);
+    document.addEventListener("submit", markInteraction, true);
+    document.addEventListener("click", markInteraction, true);
+
+    window.addEventListener("pagehide", stop, { once: true });
+
+    schedule();
+  }
+
   function handleWithdrawalAccountResolution() {
     withdrawalAccountForm = document.querySelector("#kt_withdrawal_account_form");
 
@@ -597,7 +736,8 @@ var EmployerBilling = (function () {
             var alertConfig = getSubscriptionPaymentAlert(response, "Payment completed.");
 
             showAlert(alertConfig).then(function () {
-              window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
+              window.location.href =
+                response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
             });
 
             return;
@@ -613,7 +753,8 @@ var EmployerBilling = (function () {
         var alertConfig = getSubscriptionPaymentAlert(response, successMessage);
 
         showAlert(alertConfig).then(function () {
-          window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
+          window.location.href =
+            response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
         });
       })
       .catch(function (error) {
@@ -815,7 +956,8 @@ var EmployerBilling = (function () {
               text: response.data.message || "Subscription cancellation scheduled successfully.",
               icon: "success",
             }).then(function () {
-              window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
+              window.location.href =
+                response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
             });
           })
           .catch(function (error) {
@@ -1059,7 +1201,8 @@ var EmployerBilling = (function () {
             showAlert(
               getSubscriptionPaymentAlert(response, "Subscription plan changed successfully.")
             ).then(function () {
-              window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
+              window.location.href =
+                response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
             });
 
             return;
@@ -1078,7 +1221,8 @@ var EmployerBilling = (function () {
         );
 
         showAlert(alertConfig).then(function () {
-          window.location.href = response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
+          window.location.href =
+            response.data.redirectUrl || "/employer/billing/subscriptions#subscription";
         });
       })
       .catch(function (error) {
@@ -1262,6 +1406,7 @@ var EmployerBilling = (function () {
   return {
     init: function () {
       handleDVASetupSubmission();
+      handleDVAStatusPolling();
       handleWithdrawalAccountResolution();
       handleWithdrawalAccountSubmission();
       handleWithdrawalAccountRemoval();
@@ -1289,9 +1434,7 @@ KTUtil.onDOMContentLoaded(function () {
       params.has("subscription")
     ) {
       window.location.replace(
-        "/employer/billing/subscriptions" +
-          window.location.search +
-          (hash || "#subscription")
+        "/employer/billing/subscriptions" + window.location.search + (hash || "#subscription")
       );
 
       return;

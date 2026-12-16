@@ -332,15 +332,27 @@ const userSchema = new mongoose.Schema(
 
 // Privileged fields must never be assigned through ordinary account updates.
 userSchema.pre("validate", function validateAdminAccess() {
-  if (!this.isNew && !this.isModified("role") &&
-      !ADMIN_ACCESS_FIELDS.some((field) => this.isModified(field))) return;
-  if (this.role !== "admin" &&
-      (this.adminLevel != null || this.adminInvitationPending === true ||
-       (this.adminSessionVersion || 0) !== 0)) {
-    this.invalidate("adminLevel", "Administrator access is only available to administrator accounts.");
+  if (
+    !this.isNew &&
+    !this.isModified("role") &&
+    !ADMIN_ACCESS_FIELDS.some((field) => this.isModified(field))
+  )
+    return;
+  if (
+    this.role !== "admin" &&
+    (this.adminLevel != null ||
+      this.adminInvitationPending === true ||
+      (this.adminSessionVersion || 0) !== 0)
+  ) {
+    this.invalidate(
+      "adminLevel",
+      "Administrator access is only available to administrator accounts."
+    );
   }
-  if (this.adminInvitationPending === true &&
-      (this.role !== "admin" || this.isVerified === true || this.authProvider !== "local")) {
+  if (
+    this.adminInvitationPending === true &&
+    (this.role !== "admin" || this.isVerified === true || this.authProvider !== "local")
+  ) {
     this.invalidate("adminInvitationPending", "Invalid pending administrator invitation.");
   }
 });
@@ -405,10 +417,14 @@ userSchema.pre("save", async function protectAccountClosure() {
     throw new Error("Administrator account categories cannot be changed through account updates.");
   }
 
-  if ((ADMIN_ACCESS_FIELDS.some((field) => this.isModified(field)) ||
-       (previous.role === "admin" && this.isModified("accountStatus"))) &&
-      this.$locals.adminAccessWrite !== true) {
-    throw new Error("Administrator access changes require the trusted administrator access service.");
+  if (
+    (ADMIN_ACCESS_FIELDS.some((field) => this.isModified(field)) ||
+      (previous.role === "admin" && this.isModified("accountStatus"))) &&
+    this.$locals.adminAccessWrite !== true
+  ) {
+    throw new Error(
+      "Administrator access changes require the trusted administrator access service."
+    );
   }
 
   if (previous.accountStatus === "closed" && this.isModified()) {
@@ -757,10 +773,13 @@ function assertSafeIdentityUpdate(filter, update, options = {}, operation) {
 }
 
 function changesAccountStatus(update) {
-  return Object.entries(update || {}).some(([operator, value]) =>
-    operator === "accountStatus" ||
-    (operator.startsWith("$") && Object.keys(value || {}).some((path) =>
-      path === "accountStatus" || path.startsWith("accountStatus.")))
+  return Object.entries(update || {}).some(
+    ([operator, value]) =>
+      operator === "accountStatus" ||
+      (operator.startsWith("$") &&
+        Object.keys(value || {}).some(
+          (path) => path === "accountStatus" || path.startsWith("accountStatus.")
+        ))
   );
 }
 
@@ -772,8 +791,11 @@ userSchema.pre(
     }
 
     this.setQuery({
-      $and: [this.getFilter(), { accountStatus: { $ne: "closed" } },
-        ...(changesAccountStatus(this.getUpdate()) ? [{ role: { $ne: "admin" } }] : [])],
+      $and: [
+        this.getFilter(),
+        { accountStatus: { $ne: "closed" } },
+        ...(changesAccountStatus(this.getUpdate()) ? [{ role: { $ne: "admin" } }] : []),
+      ],
     });
   }
 );
@@ -794,8 +816,11 @@ userSchema.pre("bulkWrite", function (operations) {
         );
 
         operation[name].filter = {
-          $and: [operation[name].filter, { accountStatus: { $ne: "closed" } },
-            ...(changesAccountStatus(operation[name].update) ? [{ role: { $ne: "admin" } }] : [])],
+          $and: [
+            operation[name].filter,
+            { accountStatus: { $ne: "closed" } },
+            ...(changesAccountStatus(operation[name].update) ? [{ role: { $ne: "admin" } }] : []),
+          ],
         };
       }
     }

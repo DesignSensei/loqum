@@ -270,6 +270,15 @@ dvaSchema.index({ provider: 1, providerSlug: 1 });
 dvaSchema.index({ countryCode: 1, currency: 1 });
 dvaSchema.index({ paystackCustomerCode: 1 });
 
+// Discover due pending reconciliation work within the active provider mode.
+dvaSchema.index({
+  provider: 1,
+  status: 1,
+  "metadata.assignmentMode": 1,
+  "metadata.reconciliationNextAttemptAt": 1,
+  _id: 1,
+});
+
 // --- VALIDATION / NORMALISATION ---
 
 dvaSchema.pre("validate", function () {

@@ -6,6 +6,7 @@ const ShiftSettlementScheduler = require("./shiftSettlementScheduler");
 const WithdrawalReversalScheduler = require("./withdrawalReversalScheduler");
 const EmployerRefundBatchScheduler = require("./employerRefundBatchScheduler");
 const ProviderEventRetryScheduler = require("./providerEventRetryScheduler");
+const DVAReconciliationScheduler = require("./dvaReconciliationScheduler");
 const SubscriptionLifecycleScheduler = require("./subscriptionLifecycleScheduler");
 const FacilityPermitActivationScheduler = require("./facilityPermitActivationScheduler");
 
@@ -45,6 +46,7 @@ const backgroundSchedulers = [
   WithdrawalReversalScheduler,
   EmployerRefundBatchScheduler,
   ProviderEventRetryScheduler,
+  DVAReconciliationScheduler,
   SubscriptionLifecycleScheduler,
   FacilityPermitActivationScheduler,
   JobPublicationExpiryScheduler,
@@ -104,6 +106,12 @@ exports.startBackgroundJobs = function startBackgroundJobs() {
       staleProcessingMinutes: 30,
       staleProcessingLimit: 100,
       runImmediately: false,
+    });
+
+    DVAReconciliationScheduler.start({
+      intervalMinutes: 2,
+      limit: 20,
+      runImmediately: true,
     });
 
     SubscriptionLifecycleScheduler.start({

@@ -101,7 +101,7 @@ app.use(
     cookie: {
       httpOnly: true,
       sameSite: "lax",
-      secure: IS_PRODUCTION,
+      secure: process.env.SESSION_COOKIE_SECURE !== "false" && IS_PRODUCTION,
       maxAge: 1000 * 60 * 60 * 24 * 7,
     },
   })

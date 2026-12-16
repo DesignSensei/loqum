@@ -45,10 +45,7 @@ class AccountService {
   static isValidEmail(email) {
     const value = this.normalizeEmail(email);
 
-    return (
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) &&
-      !value.endsWith("@closed.loqum.invalid")
-    );
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && !value.endsWith("@closed.loqum.invalid");
   }
 
   static isValidUrl(value) {
@@ -254,7 +251,8 @@ class AccountService {
     if (user.role === "professional") {
       const profile = await ProfessionalProfile.findOne({ user: user._id })
         .select("_id accountStatus")
-        .session(session).lean();
+        .session(session)
+        .lean();
 
       if (profile) {
         professionalProfileId = String(profile._id);
@@ -290,16 +288,22 @@ class AccountService {
           ]);
 
         if (openShiftApplication) {
-          addBlocker("ACCOUNT_CLOSURE_OPEN_SHIFT_APPLICATIONS",
-            "Resolve outstanding shift applications before account closure.");
+          addBlocker(
+            "ACCOUNT_CLOSURE_OPEN_SHIFT_APPLICATIONS",
+            "Resolve outstanding shift applications before account closure."
+          );
         }
         if (activeJobApplication) {
-          addBlocker("ACCOUNT_CLOSURE_OPEN_JOB_APPLICATIONS",
-            "Resolve outstanding permanent job applications before account closure.");
+          addBlocker(
+            "ACCOUNT_CLOSURE_OPEN_JOB_APPLICATIONS",
+            "Resolve outstanding permanent job applications before account closure."
+          );
         }
         if (scheduledAppointment) {
-          addBlocker("ACCOUNT_CLOSURE_OPEN_JOB_APPOINTMENTS",
-            "Resolve outstanding scheduled interviews before account closure.");
+          addBlocker(
+            "ACCOUNT_CLOSURE_OPEN_JOB_APPOINTMENTS",
+            "Resolve outstanding scheduled interviews before account closure."
+          );
         }
 
         const now = new Date();
@@ -387,9 +391,12 @@ class AccountService {
         }
 
         if (
-          await FinancialObligationService.hasOutstandingObligations({
-            professionalProfileId: profile._id,
-          }, { session })
+          await FinancialObligationService.hasOutstandingObligations(
+            {
+              professionalProfileId: profile._id,
+            },
+            { session }
+          )
         ) {
           addBlocker(
             "ACCOUNT_CLOSURE_OUTSTANDING_FINANCIAL_OBLIGATIONS",
@@ -515,8 +522,6 @@ class AccountService {
         );
       }
 
-
-
       // Business wallets, protected funding, refunds and DVAs belong to the
       // business closure workflow, not to an invited member's personal closure.
     }
@@ -558,8 +563,10 @@ class AccountService {
   static async closeAccount({ userId, confirmed = false } = {}) {
     if (confirmed !== true || !mongoose.isValidObjectId(userId)) {
       throw createServiceError({
-        name: "AccountServiceError", code: "ACCOUNT_CLOSURE_CONFIRMATION_REQUIRED",
-        message: "Explicit account closure confirmation is required.", statusCode: 400,
+        name: "AccountServiceError",
+        code: "ACCOUNT_CLOSURE_CONFIRMATION_REQUIRED",
+        message: "Explicit account closure confirmation is required.",
+        statusCode: 400,
       });
     }
 
@@ -573,36 +580,49 @@ class AccountService {
           userId: String(userId),
           closed: true,
           idempotent: true,
-          closedAt: existing.closedAt
+          closedAt: existing.closedAt,
         };
       }
 
-      const user = await User.findOneAndUpdate({
-        _id: userId, accountStatus: "active", isVerified: true,
-        role: { $in: ["professional", "employer"] },
-      }, { $inc: { __v: 1 } }, { session, new: true }).select("_id role");
+      const user = await User.findOneAndUpdate(
+        {
+          _id: userId,
+          accountStatus: "active",
+          isVerified: true,
+          role: { $in: ["professional", "employer"] },
+        },
+        { $inc: { __v: 1 } },
+        { session, new: true }
+      ).select("_id role");
 
-      if (!user) throw createServiceError({
-        name: "AccountServiceError", code: "ACCOUNT_CLOSURE_FORBIDDEN",
-        message: "This account requires manual closure review.", statusCode: 403,
-      });
+      if (!user)
+        throw createServiceError({
+          name: "AccountServiceError",
+          code: "ACCOUNT_CLOSURE_FORBIDDEN",
+          message: "This account requires manual closure review.",
+          statusCode: 403,
+        });
 
       // Coordinate closure with professional commitment-creating transactions.
-      const professionalProfile = user.role === "professional"
-        ? await ProfessionalProfile.findOneAndUpdate(
-            { user: user._id },
-            { $inc: { __v: 1 } },
-            { session, new: true, timestamps: false }
-          ).select("+licenceDocumentUrl +upcomingLicence.documentUrl")
-        : null;
+      const professionalProfile =
+        user.role === "professional"
+          ? await ProfessionalProfile.findOneAndUpdate(
+              { user: user._id },
+              { $inc: { __v: 1 } },
+              { session, new: true, timestamps: false }
+            ).select("+licenceDocumentUrl +upcomingLicence.documentUrl")
+          : null;
 
       const eligibility = await this.getAccountClosureEligibility({ userId, session });
 
-      if (!eligibility.canClose) throw createServiceError({
-        name: "AccountServiceError", code: "ACCOUNT_CLOSURE_BLOCKED",
-        message: "Resolve outstanding commitments before account closure.",
-        statusCode: 409, details: { eligibility },
-      });
+      if (!eligibility.canClose)
+        throw createServiceError({
+          name: "AccountServiceError",
+          code: "ACCOUNT_CLOSURE_BLOCKED",
+          message: "Resolve outstanding commitments before account closure.",
+          statusCode: 409,
+          details: { eligibility },
+        });
 
       const closedAt = new Date();
 
@@ -612,15 +632,18 @@ class AccountService {
         if (profile) {
           const wallets = await Wallet.find({
             ownerType: "professional",
-            professional: profile._id
+            professional: profile._id,
           }).session(session);
 
           for (const wallet of wallets) {
-            await WalletService.closeWalletForAccountClosure({
-              walletId: wallet._id,
-              ownerType: "professional",
-              ownerProfileId: profile._id,
-            }, { session });
+            await WalletService.closeWalletForAccountClosure(
+              {
+                walletId: wallet._id,
+                ownerType: "professional",
+                ownerProfileId: profile._id,
+              },
+              { session }
+            );
           }
 
           if (profile.accountStatus !== "closed") {
@@ -638,7 +661,7 @@ class AccountService {
       } else {
         const member = await EmployerMember.findOne({
           user: user._id,
-          isCurrent: true
+          isCurrent: true,
         }).session(session);
 
         if (member) {
@@ -650,28 +673,34 @@ class AccountService {
 
           if (!business || String(business.user) === String(user._id)) {
             throw createServiceError({
-              name: "AccountServiceError", code: "ACCOUNT_CLOSURE_MEMBERSHIP_CONFLICT",
-              message: "The current membership requires reconciliation.", statusCode: 409,
+              name: "AccountServiceError",
+              code: "ACCOUNT_CLOSURE_MEMBERSHIP_CONFLICT",
+              message: "The current membership requires reconciliation.",
+              statusCode: 409,
             });
           }
 
-          const removed = await EmployerMember.updateOne({
-            _id: member._id,
-            user: user._id,
-            business: member.business,
-            isCurrent: true,
-            accountStatus: { $in: ["active", "restricted", "suspended"] },
-          }, {
-            $set: {
-              accountStatus: "removed",
-              isCurrent: false,
-              removedAt: closedAt,
-              removedBy: user._id,
-              removalReason: "Personal account closure",
-              updatedBy: user._id,
+          const removed = await EmployerMember.updateOne(
+            {
+              _id: member._id,
+              user: user._id,
+              business: member.business,
+              isCurrent: true,
+              accountStatus: { $in: ["active", "restricted", "suspended"] },
             },
-            $inc: { __v: 1 }
-          }, { session, runValidators: true });
+            {
+              $set: {
+                accountStatus: "removed",
+                isCurrent: false,
+                removedAt: closedAt,
+                removedBy: user._id,
+                removalReason: "Personal account closure",
+                updatedBy: user._id,
+              },
+              $inc: { __v: 1 },
+            },
+            { session, runValidators: true }
+          );
 
           if (removed.modifiedCount !== 1) {
             throw new Error("Membership changed during closure.");
@@ -679,16 +708,19 @@ class AccountService {
         }
       }
 
-      await User.closeForAccountClosure({
-        userId: user._id,
-        currentTime: closedAt
-      }, { session });
+      await User.closeForAccountClosure(
+        {
+          userId: user._id,
+          currentTime: closedAt,
+        },
+        { session }
+      );
 
       return {
         userId: String(user._id),
         closed: true,
         idempotent: false,
-        closedAt
+        closedAt,
       };
     });
   }

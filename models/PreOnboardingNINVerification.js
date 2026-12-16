@@ -716,8 +716,7 @@ preOnboardingNINVerificationSchema.pre("validate", function () {
   if (this.status === "consumed") {
     if (
       (this.providerEnvironment !== "production" &&
-        !(this.provider === "ninja" &&
-          isSandboxOnboardingAllowed(this.providerEnvironment, "nin"))) ||
+        !isSandboxOnboardingAllowed(this.providerEnvironment, "nin", this.provider)) ||
       !this.consumedAt ||
       !this.nameAcknowledgedAt ||
       this.correctionRequestedAt ||

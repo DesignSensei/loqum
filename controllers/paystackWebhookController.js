@@ -1,6 +1,7 @@
 // controllers/paystackWebhookController.js
 
 const PaystackWebhookService = require("../services/paystackWebhookService");
+const ProviderEventProcessorService = require("../services/providerEventProcessorService");
 const logger = require("../utils/logger");
 
 exports.handleWebhook = async (req, res) => {
@@ -87,7 +88,30 @@ exports.handleWebhook = async (req, res) => {
       });
     }
 
-    // Acknowledge only after verified, durable recording.
+    // Acknowledge after durable recording. Fast-dispatch DVA assignments
+    // without delaying HTTP acknowledgement or bypassing processing claims.
+    // The existing scheduler recovers interrupted processing.
+    if (
+      process.env.NODE_ENV === "production" &&
+      process.env.BACKGROUND_JOBS_ENABLED === "true" &&
+      PaystackWebhookService.isDVAAssignmentEvent(payload.event)
+    ) {
+      const providerEventRecordId = result.providerEvent._id;
+
+      setImmediate(async () => {
+        try {
+          await ProviderEventProcessorService.processProviderEvent({
+            providerEventRecordId,
+          });
+        } catch (error) {
+          logger.warn("DVA webhook fast dispatch could not complete.", {
+            providerEventRecordId: String(providerEventRecordId),
+            code: error.code || "DVA_WEBHOOK_DISPATCH_FAILED",
+          });
+        }
+      });
+    }
+
     return res.status(200).json({
       success: true,
       message: "Webhook received.",

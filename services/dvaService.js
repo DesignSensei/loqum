@@ -1,5 +1,7 @@
 // services/dvaService.js
 
+const { randomUUID } = require("crypto");
+
 const DVA = require("../models/DVA");
 const KYCVerification = require("../models/KYCVerification");
 const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
@@ -449,9 +451,170 @@ class DVAService {
     }
   }
 
+  /* ---------- Automatic pending DVA reconciliation ---------- */
+
+  static async reconcileDueEmployerDVAs({ limit = 20 } = {}) {
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new Error("DVA reconciliation limit must be between 1 and 100.");
+    }
+
+    const mode = PaystackService.getMode();
+
+    // Never allow the hosted demo to reconcile against live Paystack.
+    if (!["test", "live"].includes(mode) || (process.env.APP_ENV === "demo" && mode !== "test")) {
+      return { skipped: true, reason: "paystack_mode_not_allowed" };
+    }
+
+    const result = {
+      inspected: 0,
+      activated: 0,
+      pending: 0,
+      errors: 0,
+      deferred: 0,
+    };
+
+    for (let index = 0; index < limit; index += 1) {
+      const now = new Date();
+      const claimId = randomUUID();
+
+      // Reserve one already-dispatched record. The deadline doubles as a
+      // recoverable lease: a crashed worker cannot strand the record forever.
+      const dva = await DVA.findOneAndUpdate(
+        {
+          provider: "paystack",
+          status: "pending",
+          retirementStartedAt: null,
+          retirementConfirmedAt: null,
+          retirementResolution: null,
+          deactivatedAt: null,
+
+          "metadata.assignmentMode": mode,
+          "metadata.assignmentDispatchState": "dispatch_started",
+
+          "metadata.assignmentDispatchStartedAt": {
+            $type: "date",
+            $lte: new Date(now.getTime() - 60 * 1000),
+          },
+
+          $or: [
+            { "metadata.reconciliationNextAttemptAt": null },
+            { "metadata.reconciliationNextAttemptAt": { $lte: now } },
+          ],
+        },
+        {
+          $set: {
+            "metadata.reconciliationClaimId": claimId,
+            "metadata.reconciliationLastAttemptAt": now,
+            "metadata.reconciliationNextAttemptAt": new Date(
+              now.getTime() + 5 * 60 * 1000
+            ),
+          },
+
+          $inc: {
+            "metadata.reconciliationAttemptCount": 1,
+          },
+        },
+        {
+          sort: {
+            "metadata.reconciliationNextAttemptAt": 1,
+            _id: 1,
+          },
+
+          returnDocument: "after",
+          runValidators: true,
+        }
+      );
+
+      if (!dva) break;
+
+      result.inspected += 1;
+
+      let errorCode = null;
+
+      try {
+        // Read-only provider verification. Never dispatch another assignment.
+        const reconciled = await DVAService.reconcilePendingEmployerDVA({
+          userId: dva.ownerUser,
+          employerProfileId: dva.employer,
+          dvaId: dva._id,
+          reconciliationClaimId: claimId,
+        });
+
+        if (reconciled?.status === "active") {
+          result.activated += 1;
+          continue;
+        }
+
+        if (
+          !reconciled ||
+          reconciled.status !== "pending" ||
+          reconciled.retirementStartedAt
+        ) {
+          result.deferred += 1;
+          continue;
+        }
+
+        result.pending += 1;
+      } catch (error) {
+        result.errors += 1;
+
+        errorCode = error.code || "DVA_RECONCILIATION_FAILED";
+
+        logger.warn("Automatic DVA reconciliation could not complete.", {
+          dvaId: String(dva._id),
+          code: errorCode,
+        });
+      }
+
+      // Retry after 2, 4, 8, 16, 32, then 60 minutes.
+      // Never reset the original provider dispatch boundary.
+      const attempts = Math.max(
+        1,
+        Number(dva.metadata?.reconciliationAttemptCount) || 1
+      );
+
+      const delayMinutes = Math.min(60, 2 ** Math.min(attempts, 6));
+
+      await DVA.updateOne(
+        {
+          _id: dva._id,
+          status: "pending",
+          requestedAt: dva.requestedAt,
+          retirementStartedAt: null,
+
+          "metadata.assignmentMode": mode,
+          "metadata.reconciliationClaimId": claimId,
+        },
+        {
+          $set: {
+            "metadata.reconciliationNextAttemptAt": new Date(
+              Date.now() + delayMinutes * 60 * 1000
+            ),
+
+            "metadata.reconciliationLastErrorCode": errorCode,
+          },
+
+          $unset: {
+            "metadata.reconciliationClaimId": "",
+          },
+        },
+        {
+          runValidators: true,
+        }
+      );
+    }
+
+    return result;
+  }
+
   /* ---------- Reconcile an existing pending DVA ---------- */
 
-  static async reconcilePendingEmployerDVA({ userId, employerProfileId }) {
+  static async reconcilePendingEmployerDVA({
+    userId,
+    employerProfileId,
+    dvaId = null,
+    reconciliationClaimId = null,
+  }) {
     const user = await User.findById(userId);
     const employer = await EmployerProfile.findById(employerProfileId);
 
@@ -464,6 +627,12 @@ class DVAService {
     }
 
     const dva = await DVA.findOne({
+      ...(dvaId ? { _id: dvaId } : {}),
+
+      ...(reconciliationClaimId
+        ? { "metadata.reconciliationClaimId": reconciliationClaimId }
+        : {}),
+
       ownerUser: user._id,
       employer: employer._id,
       provider: "paystack",
@@ -471,6 +640,16 @@ class DVAService {
     });
 
     if (!dva) {
+      // Scheduled recovery must never fall back to a different DVA.
+      if (dvaId) {
+        return DVA.findOne({
+          _id: dvaId,
+          ownerUser: user._id,
+          employer: employer._id,
+          provider: "paystack",
+        });
+      }
+
       return DVAService.getEmployerDVA({ employerProfileId });
     }
 
@@ -641,6 +820,30 @@ class DVAService {
         wallet: dva.wallet,
         provider: "paystack",
         status: "pending",
+
+        requestedAt: dva.requestedAt,
+        retirementStartedAt: null,
+        retirementConfirmedAt: null,
+        retirementResolution: null,
+        deactivatedAt: null,
+
+        paystackDedicatedAccountId: dva.paystackDedicatedAccountId ?? null,
+        paystackCustomerId: dva.paystackCustomerId ?? null,
+        paystackCustomerCode: dva.paystackCustomerCode ?? null,
+        accountNumber: dva.accountNumber ?? null,
+
+        "metadata.assignmentMode": mode,
+        "metadata.assignmentEmail": email,
+
+        "metadata.assignmentDispatchState":
+          dva.metadata?.assignmentDispatchState ?? null,
+
+        "metadata.assignmentDispatchStartedAt":
+          dva.metadata?.assignmentDispatchStartedAt ?? null,
+
+        ...(reconciliationClaimId
+          ? { "metadata.reconciliationClaimId": reconciliationClaimId }
+          : {}),
       },
       {
         $set: {
@@ -652,6 +855,14 @@ class DVAService {
           failureReason: null,
           "metadata.lastReconciledAt": now,
           "metadata.reconciliationSource": "verified_paystack_api",
+          "metadata.initialReconciliationPending": false,
+          "metadata.assignmentSubmissionOutcome": "confirmed_success",
+          "metadata.reconciliationLastErrorCode": null,
+        },
+
+        $unset: {
+          "metadata.reconciliationClaimId": "",
+          "metadata.reconciliationNextAttemptAt": "",
         },
       },
       {
@@ -2635,6 +2846,11 @@ class DVAService {
       assignmentFilter,
       {
         $set: update,
+
+        $unset: {
+          "metadata.reconciliationClaimId": "",
+          "metadata.reconciliationNextAttemptAt": "",
+        },
       },
       {
         new: true,
@@ -2773,9 +2989,9 @@ class DVAService {
         .session(session);
 
       if (
-        sandboxEvidence &&
-        (sandboxEvidence.provider !== "ninja" ||
-          !isSandboxOnboardingAllowed("staging") ||
+        (sandboxEvidence || employerProfile.cacSandboxOwner != null) &&
+        (!sandboxEvidence?.provider ||
+          !isSandboxOnboardingAllowed("staging", "cac", sandboxEvidence.provider) ||
           !PaystackService.isTestMode())
       ) {
         throw DVAService.createAssignmentError(

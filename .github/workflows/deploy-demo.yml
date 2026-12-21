@@ -149,7 +149,6 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-          role-session-name: LoqumDemoGitHubActions
           allowed-account-ids: '665333093480'
 
       # ───────────────────── S3 UPLOAD ─────────────────────
@@ -303,18 +302,24 @@ jobs:
       # ───────────────────── FAILURE DIAGNOSTICS ─────────────────────
 
       - name: Display Elastic Beanstalk failure events
-        if: failure() && steps.aws_auth.outcome == 'success' && env.DEPLOYMENT_START != ''
+        if: failure() && steps.aws_auth.outcome == 'success'
         continue-on-error: true
         run: |
-          echo "Retrieving Elastic Beanstalk warning and error events..."
+          if [[ -z "${DEPLOYMENT_START:-}" ]]; then
+            echo "Deployment was not initiated. Skipping event retrieval."
+            exit 0
+          fi
+
+          echo "Retrieving Elastic Beanstalk deployment events..."
 
           aws elasticbeanstalk describe-events \
             --environment-name "$EB_ENVIRONMENT_NAME" \
             --start-time "$DEPLOYMENT_START" \
-            --severity WARN \
-            --max-items 30 \
+            --severity TRACE \
+            --max-items 50 \
             --query 'Events[].{Time:EventDate,Severity:Severity,Message:Message}' \
-            --output table
+            --output table \
+            --no-cli-pager
 
       - name: Display environment status after failure
         if: failure() && steps.aws_auth.outcome == 'success'

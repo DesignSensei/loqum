@@ -90,9 +90,7 @@ exports.isGuest = async (req, res, next) => {
       return next();
     }
 
-    return res.redirect(
-      await resolvePostAuthRedirect(req.user, req)
-    );
+    return res.redirect(await resolvePostAuthRedirect(req.user, req));
   } catch (error) {
     return next(error);
   }

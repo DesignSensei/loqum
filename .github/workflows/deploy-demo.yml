@@ -4,21 +4,32 @@ on:
   push:
     branches:
       - demo
+
   workflow_dispatch:
+
+# ───────────────────── PERMISSIONS ─────────────────────
 
 permissions:
   contents: read
   id-token: write
 
+# ───────────────────── CONCURRENCY ─────────────────────
+
 concurrency:
   group: loqum-demo-deployment
   cancel-in-progress: false
 
+# ───────────────────── DEPLOYMENT ─────────────────────
+
 jobs:
   deploy:
+    name: Deploy and verify Loqum Demo
+
     if: github.ref == 'refs/heads/demo'
+
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+
+    timeout-minutes: 45
 
     env:
       AWS_REGION: ${{ vars.AWS_REGION }}
@@ -27,14 +38,51 @@ jobs:
       EB_S3_BUCKET: ${{ vars.EB_S3_BUCKET }}
 
     steps:
+      # ───────────────────── CHECKOUT ─────────────────────
+
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # ───────────────────── NODE.JS ─────────────────────
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
+
+      - name: Display runtime versions
+        run: |
+          node --version
+          npm --version
+
+      # ───────────────────── VALIDATION ─────────────────────
+
+      - name: Validate deployment configuration
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+
+          : "${AWS_ROLE_ARN:?Missing AWS_ROLE_ARN}"
+          : "${AWS_REGION:?Missing AWS_REGION}"
+          : "${EB_APPLICATION_NAME:?Missing EB_APPLICATION_NAME}"
+          : "${EB_ENVIRONMENT_NAME:?Missing EB_ENVIRONMENT_NAME}"
+          : "${EB_S3_BUCKET:?Missing EB_S3_BUCKET}"
+
+          if [[ "$EB_ENVIRONMENT_NAME" != "loqum-demo" ]]; then
+            echo "::error::Unexpected deployment environment."
+            exit 1
+          fi
+
+          if [[ "$EB_APPLICATION_NAME" != "Loqum" ]]; then
+            echo "::error::Unexpected application name."
+            exit 1
+          fi
+
+          echo "Deployment configuration validated."
 
       - name: Install production dependencies
         run: npm ci --omit=dev
@@ -42,10 +90,29 @@ jobs:
       - name: Validate application entry point
         run: node --check server.js
 
+      - name: Validate deployment files
+        run: |
+          set -euo pipefail
+
+          for file in server.js package.json package-lock.json; do
+            if ! git ls-files --error-unmatch "$file" > /dev/null 2>&1; then
+              echo "::error::Required tracked file missing: $file"
+              exit 1
+            fi
+          done
+
+          echo "Required deployment files are present."
+
+      # ───────────────────── PACKAGE ─────────────────────
+
       - name: Prepare deployment package
         run: |
+          set -euo pipefail
+
           VERSION_LABEL="demo-${GITHUB_SHA:0:12}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
           echo "VERSION_LABEL=$VERSION_LABEL" >> "$GITHUB_ENV"
+
           echo "S3_KEY=loqum-demo/$VERSION_LABEL.zip" >> "$GITHUB_ENV"
 
           git archive \
@@ -53,38 +120,228 @@ jobs:
             --output=/tmp/loqum-deployment.zip \
             HEAD
 
+          echo "Prepared application version: $VERSION_LABEL"
+
+          ls -lh /tmp/loqum-deployment.zip
+
+      - name: Check deployment package for sensitive files
+        run: |
+          set -euo pipefail
+
+          unzip -Z1 /tmp/loqum-deployment.zip \
+            > /tmp/loqum-package-files.txt
+
+          if grep -Ei '(^|/)\.env($|\.)|\.(pem|key|p12|pfx)$' \
+            /tmp/loqum-package-files.txt \
+            | grep -vE '(^|/)\.env\.example$'; then
+
+            echo "::error::Potentially sensitive files detected in deployment package."
+            exit 1
+          fi
+
+          echo "Deployment package filename check passed."
+
+      # ───────────────────── AWS AUTHENTICATION ─────────────────────
+
       - name: Authenticate with AWS
-        uses: aws-actions/configure-aws-credentials@v4
+        id: aws_auth
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: LoqumDemoGitHubActions
+          allowed-account-ids: '665333093480'
+
+      # ───────────────────── S3 UPLOAD ─────────────────────
 
       - name: Upload deployment package
         run: |
+          set -euo pipefail
+
           aws s3 cp /tmp/loqum-deployment.zip \
             "s3://$EB_S3_BUCKET/$S3_KEY"
 
+          echo "Deployment package uploaded successfully."
+
+      # ───────────────────── APPLICATION VERSION ─────────────────────
+
       - name: Create application version
         run: |
+          set -euo pipefail
+
           aws elasticbeanstalk create-application-version \
             --application-name "$EB_APPLICATION_NAME" \
             --version-label "$VERSION_LABEL" \
-            --source-bundle "S3Bucket=$EB_S3_BUCKET,S3Key=$S3_KEY"
+            --source-bundle "S3Bucket=$EB_S3_BUCKET,S3Key=$S3_KEY" \
+            --query 'ApplicationVersion.{Version:VersionLabel,Status:Status}' \
+            --output table
+
+      # ───────────────────── ENVIRONMENT UPDATE ─────────────────────
 
       - name: Deploy to Elastic Beanstalk
+        id: deploy_environment
         run: |
+          set -euo pipefail
+
+          DEPLOYMENT_START=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+          echo "DEPLOYMENT_START=$DEPLOYMENT_START" >> "$GITHUB_ENV"
+
+          echo "Deploying $VERSION_LABEL to $EB_ENVIRONMENT_NAME"
+
           aws elasticbeanstalk update-environment \
             --environment-name "$EB_ENVIRONMENT_NAME" \
-            --version-label "$VERSION_LABEL"
+            --version-label "$VERSION_LABEL" \
+            --query '{Environment:EnvironmentName,Status:Status,Version:VersionLabel}' \
+            --output table
 
-      - name: Wait for deployment
+      # ───────────────────── DEPLOYMENT VERIFICATION ─────────────────────
+
+      - name: Verify deployed version, environment health and login page
+        timeout-minutes: 30
         run: |
-          aws elasticbeanstalk wait environment-updated \
-            --environment-names "$EB_ENVIRONMENT_NAME"
+          set -euo pipefail
 
-      - name: Report deployment status
+          good=0
+          wrong=0
+
+          for attempt in {1..60}; do
+
+            state=$(aws elasticbeanstalk describe-environments \
+              --application-name "$EB_APPLICATION_NAME" \
+              --environment-names "$EB_ENVIRONMENT_NAME" \
+              --query 'Environments[0].[Status,Health,VersionLabel,CNAME]' \
+              --output text)
+
+            read -r status health version host <<< "$state"
+
+            echo "--------------------------------------------------"
+            echo "Verification attempt: $attempt/60"
+            echo "Environment status: $status"
+            echo "Environment health: $health"
+            echo "Expected version: $VERSION_LABEL"
+            echo "Running version: $version"
+
+            # Stop if the environment is unavailable.
+
+            case "$status" in
+              Terminating|Terminated|Aborting|None)
+                echo "::error::Environment is unavailable."
+                exit 1
+                ;;
+            esac
+
+            # Detect failed deployments and rollbacks.
+            # Allow a short delay for AWS status propagation.
+
+            if [[ "$status" == "Ready" && "$version" != "$VERSION_LABEL" ]]; then
+
+              wrong=$((wrong + 1))
+
+              if (( wrong >= 3 )); then
+                echo "::error::Deployment version mismatch or rollback detected."
+                echo "Expected: $VERSION_LABEL"
+                echo "Actual: $version"
+                exit 1
+              fi
+
+            else
+              wrong=0
+            fi
+
+            # Check application availability only after the
+            # intended version is active and health is green.
+
+            if [[ "$status" == "Ready" && \
+                  "$health" == "Green" && \
+                  "$version" == "$VERSION_LABEL" ]]; then
+
+              code=$(curl -sS \
+                --connect-timeout 5 \
+                --max-time 10 \
+                -o /dev/null \
+                -w '%{http_code}' \
+                "http://$host/login") || code=000
+
+              echo "GET /login HTTP status: $code"
+
+              if [[ "$code" == "200" ]]; then
+
+                good=$((good + 1))
+
+                echo "Consecutive successful checks: $good/2"
+
+                if (( good >= 2 )); then
+                  echo "--------------------------------------------------"
+                  echo "Deployment verified successfully."
+                  echo "Application: $EB_APPLICATION_NAME"
+                  echo "Environment: $EB_ENVIRONMENT_NAME"
+                  echo "Version: $version"
+                  echo "Health: $health"
+                  echo "Login page: HTTP 200"
+                  echo "--------------------------------------------------"
+
+                  exit 0
+                fi
+
+                sleep 15
+                continue
+              fi
+            fi
+
+            good=0
+
+            echo "Waiting for deployment verification..."
+
+            sleep 15
+
+          done
+
+          echo "::error::Deployment verification timed out."
+          exit 1
+
+      # ───────────────────── FAILURE DIAGNOSTICS ─────────────────────
+
+      - name: Display Elastic Beanstalk failure events
+        if: failure() && steps.aws_auth.outcome == 'success' && env.DEPLOYMENT_START != ''
+        continue-on-error: true
+        run: |
+          echo "Retrieving Elastic Beanstalk warning and error events..."
+
+          aws elasticbeanstalk describe-events \
+            --environment-name "$EB_ENVIRONMENT_NAME" \
+            --start-time "$DEPLOYMENT_START" \
+            --severity WARN \
+            --max-items 30 \
+            --query 'Events[].{Time:EventDate,Severity:Severity,Message:Message}' \
+            --output table
+
+      - name: Display environment status after failure
+        if: failure() && steps.aws_auth.outcome == 'success'
+        continue-on-error: true
         run: |
           aws elasticbeanstalk describe-environments \
             --environment-names "$EB_ENVIRONMENT_NAME" \
             --query 'Environments[0].{Status:Status,Health:Health,Version:VersionLabel,URL:CNAME}' \
             --output table
+
+      # ───────────────────── SUCCESS SUMMARY ─────────────────────
+
+      - name: Publish deployment summary
+        if: success()
+        run: |
+          {
+            echo "## Loqum Demo Deployment"
+            echo ""
+            echo "| Property | Result |"
+            echo "|---|---|"
+            echo "| Deployment | Successful |"
+            echo "| Application | $EB_APPLICATION_NAME |"
+            echo "| Environment | $EB_ENVIRONMENT_NAME |"
+            echo "| Version | $VERSION_LABEL |"
+            echo "| Region | $AWS_REGION |"
+            echo "| Environment health | Green |"
+            echo "| Login page | HTTP 200 |"
+            echo "| Consecutive successful checks | 2 |"
+            echo "| Commit | $GITHUB_SHA |"
+          } >> "$GITHUB_STEP_SUMMARY"

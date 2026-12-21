@@ -23,6 +23,14 @@ const { saveSession, getSessionUser, loginUserToRequest } = require("../utils/se
 
 /* ───────────────────── PUBLIC PAGES ───────────────────── */
 
+router.get("/", isGuest, (req, res) => {
+  if (req.session?.otpContext) {
+    return res.redirect("/two-factor");
+  }
+
+  return res.redirect("/login");
+});
+
 router.get("/login", isGuest, authController.getLogin);
 
 router.get("/signup", isGuest, authController.getSignup);
@@ -181,7 +189,7 @@ router.get(
 
       let authenticatedUser = req.user;
 
-      let redirectUrl = (await resolvePostAuthRedirect(authenticatedUser, req));
+      let redirectUrl = await resolvePostAuthRedirect(authenticatedUser, req);
 
       // ───────────────────── EMPLOYER INVITATION ─────────────────────
 

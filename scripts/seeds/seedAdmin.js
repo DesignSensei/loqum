@@ -1,10 +1,10 @@
-// scripts/seedAdmin.js
+// scripts/seeds/seedAdmin.js
 
 require("dotenv").config();
 
 const mongoose = require("mongoose");
-const User = require("../models/User");
-const logger = require("../utils/logger");
+const User = require("../../models/User");
+const logger = require("../../utils/logger");
 
 async function seedAdmin(email, password) {
   try {
@@ -55,7 +55,7 @@ async function seedAdmin(email, password) {
 const [email, password] = process.argv.slice(2);
 
 if (!email || !password) {
-  logger.error("Usage: node scripts/seedAdmin.js <email> <password>");
+  logger.error("Usage: node scripts/seeds/seedAdmin.js <email> <password>");
   process.exit(1);
 }
 

@@ -5,6 +5,7 @@ const ShiftOccurrenceDisputeService = require("../services/shiftOccurrenceDisput
 const ShiftOvertimeService = require("../services/shiftOvertimeService");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 const DEFAULT_INTERVAL_MINUTES = 5;
 
@@ -179,6 +180,10 @@ class ShiftCaseDeadlineScheduler {
 
     overtimeEmployerResponseLimit = DEFAULT_OVERTIME_EMPLOYER_RESPONSE_LIMIT,
   } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (ShiftCaseDeadlineScheduler.isRunning) {
       logger.info(
         "Shift case deadline scheduler skipped because the previous run is still active."

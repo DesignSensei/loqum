@@ -168,7 +168,7 @@ async function fenceActor(actorId, session) {
   const actor = await User.findOneAndUpdate(
     { _id: actorId, ...ACTIVE_SUPER },
     { $inc: { __v: 1 } },
-    { session, new: true }
+    { session, returnDocument: "after" }
   ).select("role adminLevel accountStatus isVerified adminInvitationPending adminSessionVersion");
 
   if (!superAdmin(actor)) {

@@ -1,4 +1,4 @@
-// scripts/migrateSandboxCACIndex.js
+// scripts/migrations/migrateSandboxCACIndex.js
 
 require("dotenv").config();
 
@@ -7,7 +7,7 @@ const mongoose = require("mongoose");
 const {
   isSandboxDatabaseConfigured,
   isSandboxOnboardingAllowed,
-} = require("../config/sandboxOnboarding");
+} = require("../../config/sandboxOnboarding");
 
 const OLD_INDEX = "unique_open_cac_registration";
 const NEW_INDEX = "unique_open_cac_registration_scoped";

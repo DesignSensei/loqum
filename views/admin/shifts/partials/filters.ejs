@@ -1,31 +1,20 @@
 <!-- views/admin/shifts/partials/filters.ejs -->
 
-<%
-  const movePageSize =
-    typeof separatePageSize !== "undefined" &&
-    separatePageSize === true;
-
-  const pageSizeField = pageControls.fields.find(
-    field => field.name === "pageSize"
-  );
-%>
-
 <form
   method="get"
   action="<%= pageControls.baseUrl %>"
   class="row g-4"
   data-admin-list-filters
 >
-  <% if (movePageSize && pageSizeField && pageSizeField.value) { %>
+  <% if (pageControls.pageSizeControl && pageControls.pageSizeControl.value) { %>
     <input
       type="hidden"
       name="pageSize"
-      value="<%= pageSizeField.value %>"
+      value="<%= pageControls.pageSizeControl.value %>"
     />
   <% } %>
 
-  <% pageControls.fields.forEach(function (field) { %>
-    <% if (movePageSize && field.name === "pageSize") return; %>
+  <% pageControls.filterFields.forEach(function (field) { %>
 
     <div class="col-12 col-md-6 col-xl-3">
       <label

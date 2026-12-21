@@ -149,6 +149,7 @@ window.LoqumClosure = {
 
     async function enterCode(issued) {
       let timer;
+      let inputs = [];
 
       const until = Date.now() + Number(issued.resendAfter || 60) * 1000;
 
@@ -157,27 +158,132 @@ window.LoqumClosure = {
 
         title: "Verify " + noun + " closure",
 
-        text: "Enter the six-digit code sent to your verified email. It expires in ten minutes.",
-
-        input: "text",
-        inputPlaceholder: "6-digit code",
-
-        inputAttributes: {
-          maxlength: 6,
-          inputmode: "numeric",
-          autocomplete: "one-time-code",
-        },
+        html: `
+      <div
+        role="group"
+        aria-label="Six-digit verification code"
+        style="
+          display: grid;
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+          gap: 8px;
+          width: 100%;
+          max-width: 340px;
+          margin: 24px auto;
+        "
+      >
+        ${Array.from(
+          { length: 6 },
+          (_, index) => `
+            <input
+              type="text"
+              inputmode="numeric"
+              pattern="[0-9]*"
+              maxlength="6"
+              autocomplete="${index === 0 ? "one-time-code" : "off"}"
+              aria-label="Digit ${index + 1} of 6"
+              class="form-control js-closure-otp-digit"
+              style="
+                width: 100%;
+                min-width: 0;
+                height: 54px;
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+                border: 1px solid #d1d5db;
+                border-radius: 8px;
+                background-color: #ffffff;
+                color: #4b5563;
+                font-size: 24px;
+                font-weight: 500;
+                text-align: center;
+              "
+            />
+          `
+        ).join("")}
+      </div>
+    `,
 
         showCancelButton: true,
+
         showDenyButton: true,
         denyButtonText: "Resend code",
+
         confirmButtonText: "Verify & Close",
+
+        focusConfirm: false,
         showLoaderOnConfirm: true,
 
         allowOutsideClick: () => !Swal.isLoading(),
         allowEscapeKey: () => !Swal.isLoading(),
 
         didOpen: function () {
+          inputs = Array.from(Swal.getPopup().querySelectorAll(".js-closure-otp-digit"));
+
+          function distributeDigits(value, startIndex) {
+            const digits = value.replace(/\D/g, "").slice(0, inputs.length - startIndex);
+
+            if (!digits.length) return;
+
+            digits.split("").forEach((digit, offset) => {
+              inputs[startIndex + offset].value = digit;
+            });
+
+            const nextIndex = Math.min(startIndex + digits.length, inputs.length - 1);
+
+            inputs[nextIndex].focus();
+          }
+
+          inputs.forEach((input, index) => {
+            input.addEventListener("focus", function () {
+              input.select();
+            });
+
+            input.addEventListener("input", function () {
+              const digits = input.value.replace(/\D/g, "");
+
+              input.value = "";
+
+              if (digits) {
+                distributeDigits(digits, digits.length === 6 ? 0 : index);
+              }
+            });
+
+            input.addEventListener("keydown", function (event) {
+              if (event.key === "Backspace" && !input.value && index > 0) {
+                event.preventDefault();
+
+                inputs[index - 1].value = "";
+                inputs[index - 1].focus();
+              }
+
+              if (event.key === "ArrowLeft" && index > 0) {
+                event.preventDefault();
+                inputs[index - 1].focus();
+              }
+
+              if (event.key === "ArrowRight" && index < inputs.length - 1) {
+                event.preventDefault();
+                inputs[index + 1].focus();
+              }
+            });
+
+            input.addEventListener("paste", function (event) {
+              event.preventDefault();
+
+              const value = event.clipboardData.getData("text").replace(/\D/g, "");
+
+              if (value.length === 6) {
+                distributeDigits(value, 0);
+              } else {
+                distributeDigits(value, index);
+              }
+            });
+          });
+
+          inputs[0]?.focus();
+
+          // Preserve the existing resend countdown.
+
           const tick = () => {
             const button = Swal.getDenyButton();
 
@@ -195,11 +301,24 @@ window.LoqumClosure = {
           timer = setInterval(tick, 1000);
         },
 
-        willClose: () => clearInterval(timer),
+        willClose: function () {
+          clearInterval(timer);
 
-        preConfirm: async (value) => {
-          if (!/^\d{6}$/.test(value || "")) {
+          inputs.forEach((input) => {
+            input.value = "";
+          });
+
+          inputs = [];
+        },
+
+        preConfirm: async function () {
+          const value = inputs.map((input) => input.value).join("");
+
+          if (!/^\d{6}$/.test(value)) {
             Swal.showValidationMessage("Enter a six-digit code.");
+
+            inputs.find((input) => !input.value)?.focus();
+
             return false;
           }
 
@@ -210,6 +329,13 @@ window.LoqumClosure = {
           } catch (error) {
             if (error.response?.data?.code === "SENSITIVE_OTP_INVALID") {
               Swal.showValidationMessage(message(error));
+
+              inputs.forEach((input) => {
+                input.value = "";
+              });
+
+              inputs[0]?.focus();
+
               return false;
             }
 

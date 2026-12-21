@@ -57,23 +57,7 @@
 
   <div class="card card-flush">
     <div class="card-header border-0 pt-5">
-      <%- include("../../partials/navigation-tabs", {
-        mode: "panel",
-        label: "User details sections",
-        tabs: userView.tabs.map(function (tab) {
-          return {
-            id: "adminUserTab-" + tab.key,
-            target: "adminUserPanel-" + tab.key,
-            label: tab.label,
-          ...({
-            "overview": { icon: "ki-chart-simple", iconPaths: 4 },
-            "verification": { icon: "ki-verify", iconPaths: 2 }
-          }[tab.key] || {}),
-            active: Boolean(tab.active),
-            requiresAttention: Boolean(tab.requiresAttention)
-          };
-        })
-      }) %>
+      <%- include("../../partials/navigation-tabs", navigation) %>
     </div>
 
     <div class="card-body pt-6">

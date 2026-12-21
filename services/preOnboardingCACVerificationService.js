@@ -834,7 +834,7 @@ class PreOnboardingCACVerificationService {
           },
         },
         {
-          new: true,
+          returnDocument: "after",
           runValidators: true,
           session,
         }
@@ -1049,7 +1049,7 @@ class PreOnboardingCACVerificationService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         session,
       }
@@ -1090,7 +1090,7 @@ class PreOnboardingCACVerificationService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         session,
       }
@@ -1610,7 +1610,7 @@ class PreOnboardingCACVerificationService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         session,
       }

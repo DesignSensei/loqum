@@ -5,6 +5,7 @@ const EmployerRefundBatch = require("../models/EmployerRefundBatch");
 const EmployerRefundBatchService = require("../services/employerRefundBatchService");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 const DEFAULT_INTERVAL_MINUTES = 5;
 
@@ -335,6 +336,10 @@ class EmployerRefundBatchScheduler {
 
     reconciliationMinAgeMs = DEFAULT_RECONCILIATION_MIN_AGE_MS,
   } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (EmployerRefundBatchScheduler.isRunning) {
       logger.info(
         "Employer refund batch scheduler skipped because the previous run is still active."

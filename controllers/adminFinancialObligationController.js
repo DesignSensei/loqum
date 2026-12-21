@@ -1,5 +1,6 @@
 // controllers/adminFinancialObligationController.js
 
+const NavigationTabsHelper = require("../services/helpers/navigationTabsHelper");
 const FinancialObligation = require("../models/FinancialObligation");
 const RefundService = require("../services/financialObligationRefundService");
 const PayoutService = require("../services/financialObligationPayoutService");
@@ -307,6 +308,9 @@ exports.getObligationPage = async (req, res, next) => {
 
     return res.render("admin/financial-obligations/show", {
       ...page,
+
+      navigation: NavigationTabsHelper.obligations(),
+
       layout: "layouts/app-layout",
       title: "Financial Obligation Details",
       breadcrumbs: [

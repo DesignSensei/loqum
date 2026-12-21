@@ -3,6 +3,7 @@
 const ShiftLifecycleService = require("../services/shiftLifecycleService");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 const DEFAULT_INTERVAL_MINUTES = 5;
 const DEFAULT_LIFECYCLE_LIMIT = 100;
@@ -55,6 +56,10 @@ class ShiftLifecycleScheduler {
   /* ─────────────────────────────── RUN ONCE ─────────────────────────────── */
 
   static async runOnce({ currentTime = new Date(), limit = DEFAULT_LIFECYCLE_LIMIT } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (ShiftLifecycleScheduler.isRunning) {
       logger.info("Shift lifecycle scheduler skipped because the previous run is still active.");
 

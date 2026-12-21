@@ -7,33 +7,29 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 function extract(file, start, end) {
-  const source = fs.readFileSync(
-    path.resolve(__dirname, "../..", file),
-    "utf8"
-  );
+  const source = fs.readFileSync(path.resolve(__dirname, "../..", file), "utf8");
 
   const a = source.indexOf(start);
 
-  const b = source.indexOf(
-    end,
-    a + start.length
-  );
+  const b = source.indexOf(end, a + start.length);
 
-  assert.ok(
-    a >= 0 && b > a,
-    "Missing method boundaries: " + start
-  );
+  assert.ok(a >= 0 && b > a, "Missing method boundaries: " + start);
 
   return source.slice(a, b);
 }
 
-const processorFile =
-  "services/providerEventProcessorService.js";
+const processorFile = "services/providerEventProcessorService.js";
 
 const isolation = extract(
   processorFile,
   "  static async assertDVAReviewIsolation(",
   "  static async resolveDVAFundingRouting("
+);
+
+const receivingAccountConfirmation = extract(
+  processorFile,
+  "  static async confirmDVAFundingReceivingAccount(",
+  "  /* ───────────────────────────────"
 );
 
 const funding = extract(
@@ -71,6 +67,8 @@ const payment = {
 
   mode: "test",
 
+  bankNameFallback: false,
+
   amount: 1000,
 
   providerFee: 10,
@@ -94,11 +92,7 @@ const retired = {
   paystackCustomerCode: "CUS_shared",
 };
 
-function fixture({
-  duplicateFound = false,
-  conflicts = [],
-  active = false,
-} = {}) {
+function fixture({ duplicateFound = false, conflicts = [], active = false } = {}) {
   const observed = {
     duplicate: [],
     conflicts: [],
@@ -112,9 +106,7 @@ function fixture({
   const dva = {
     ...retired,
 
-    ...(active
-      ? { status: "active" }
-      : {}),
+    ...(active ? { status: "active" } : {}),
   };
 
   const wallet = {
@@ -136,10 +128,7 @@ function fixture({
       },
 
       then(resolve, reject) {
-        return Promise.resolve(value).then(
-          resolve,
-          reject
-        );
+        return Promise.resolve(value).then(resolve, reject);
       },
     };
   }
@@ -151,10 +140,7 @@ function fixture({
 
         observed.duplicate.push(entry);
 
-        return query(
-          duplicateFound,
-          entry
-        );
+        return query(duplicateFound, entry);
       },
     },
 
@@ -164,10 +150,7 @@ function fixture({
 
         observed.conflicts.push(entry);
 
-        return query(
-          conflicts.shift() || null,
-          entry
-        );
+        return query(conflicts.shift() || null, entry);
       },
     },
 
@@ -178,12 +161,9 @@ function fixture({
     },
 
     WalletFundingService: {
-      buildFundingIdempotencyKey:
-        () => "funding-key",
+      buildFundingIdempotencyKey: () => "funding-key",
 
-      async creditEmployerWalletFromDvaFunding(
-        input
-      ) {
+      async creditEmployerWalletFromDvaFunding(input) {
         observed.credits++;
 
         observed.creditInput = input;
@@ -247,6 +227,8 @@ function fixture({
 
       isolation,
 
+      receivingAccountConfirmation,
+
       funding,
 
       classification,
@@ -275,314 +257,183 @@ function fixture({
   };
 }
 
-test(
-  "reference conflicts stop processing before ownership is linked",
+test("reference conflicts stop processing before ownership is linked", async () => {
+  const f = fixture({
+    duplicateFound: true,
+  });
 
-  async () => {
-    const f = fixture({
-      duplicateFound: true,
-    });
+  await assert.rejects(
+    f.service.processEmployerWalletFundingEvent(event, "claim"),
 
-    await assert.rejects(
-      f.service.processEmployerWalletFundingEvent(
-        event,
-        "claim"
-      ),
+    {
+      code: "DVA_FUNDING_DUPLICATE_CHARGE_REVIEW_REQUIRED",
+
+      retryable: false,
+    }
+  );
+
+  assert.equal(f.observed.linked, 0);
+
+  assert.equal(f.observed.credits, 0);
+
+  assert.equal(f.observed.duplicate[0].filter.providerReference, payment.providerReference);
+
+  assert.equal(f.observed.duplicate[0].filter._id.$ne, event._id);
+});
+
+test("conflicting captured DVA evidence stops processing before any disposition", async () => {
+  const f = fixture({
+    conflicts: [{ _id: "dva-b" }],
+  });
+
+  await assert.rejects(
+    f.service.processEmployerWalletFundingEvent(event, "claim"),
+
+    {
+      code: "DVA_FUNDING_ASSIGNMENT_REVIEW_REQUIRED",
+
+      retryable: false,
+    }
+  );
+
+  assert.equal(f.observed.linked, 0);
+
+  assert.equal(f.observed.obligations, 0);
+
+  assert.equal(f.observed.credits, 0);
+});
+
+test("recheck inside financial transaction stops newly detected conflict", async () => {
+  const f = fixture({
+    conflicts: [null, { _id: "dva-b" }],
+  });
+
+  await assert.rejects(
+    f.service.processEmployerWalletFundingEvent(event, "claim"),
+
+    {
+      code: "DVA_FUNDING_ASSIGNMENT_REVIEW_REQUIRED",
+    }
+  );
+
+  assert.equal(f.observed.linked, 1);
+
+  assert.equal(f.observed.credits, 0);
+
+  assert.equal(f.observed.obligations, 0);
+
+  assert.equal(f.observed.conflicts[1].session, f.session);
+
+  assert.equal(f.observed.duplicate[1].session, f.session);
+});
+
+test("unambiguous retired payment retains existing obligation path without credit", async () => {
+  const f = fixture();
+
+  const result = await f.service.processEmployerWalletFundingEvent(event, "claim");
+
+  assert.equal(result.historicalFinancialObligation, true);
+
+  assert.equal(f.observed.obligations, 1);
+
+  assert.equal(f.observed.credits, 0);
+});
+
+test("retired account check includes captured account and unresolved shared customer", async () => {
+  const f = fixture();
+
+  await f.service.assertDVAReviewIsolation(event, payment, f.dva, f.session);
+
+  const filter = f.observed.conflicts[0].filter;
+
+  assert.equal(filter._id.$ne, f.dva._id);
+
+  assert.equal(filter["metadata.assignmentMode"], "test");
+
+  assert.ok(
+    filter.$or.some((condition) => condition["metadata.customerReuseEvidence.accountId"] === 12)
+  );
+
+  assert.ok(
+    filter.$or.some(
+      (condition) =>
+        condition["metadata.customerReuseEvidence.accountNumber"] === f.dva.accountNumber
+    )
+  );
+
+  const unresolved = filter.$or.find((condition) => condition.status);
+
+  assert.equal(unresolved["metadata.assignmentDispatchState"], "dispatch_started");
+
+  assert.ok(
+    unresolved.$or.some(
+      (condition) => condition["metadata.customerReuse.customerCode"] === "CUS_shared"
+    )
+  );
+});
+
+test("an active account is not blocked by customer identity alone", async () => {
+  const f = fixture({
+    active: true,
+  });
+
+  const result = await f.service.processEmployerWalletFundingEvent(event, "claim");
+
+  assert.equal(result.processed, true);
+
+  assert.ok(f.observed.conflicts[0].filter.$or.every((condition) => !condition.status));
+
+  assert.equal(f.observed.credits, 1);
+
+  assert.equal(f.observed.creditInput.dvaId, f.dva._id);
+
+  assert.equal(f.observed.creditInput.employerProfileId, f.dva.employer);
+
+  assert.equal(f.observed.obligations, 0);
+});
+
+test("immutable missing destination and reuse conflicts require manual review, not ordinary outages", () => {
+  const { service } = fixture();
+
+  assert.equal(
+    service.isManualDVAReviewFailure(
+      {
+        eventCategory: "employer_wallet_funding",
+      },
 
       {
-        code:
-          "DVA_FUNDING_DUPLICATE_CHARGE_REVIEW_REQUIRED",
-
-        retryable: false,
+        code: "DVA_FUNDING_DESTINATION_REQUIRED",
       }
-    );
+    ),
 
-    assert.equal(
-      f.observed.linked,
-      0
-    );
+    true
+  );
 
-    assert.equal(
-      f.observed.credits,
-      0
-    );
-
-    assert.equal(
-      f.observed.duplicate[0].filter.providerReference,
-      payment.providerReference
-    );
-
-    assert.equal(
-      f.observed.duplicate[0].filter._id.$ne,
-      event._id
-    );
-  }
-);
-
-test(
-  "conflicting captured DVA evidence stops processing before any disposition",
-
-  async () => {
-    const f = fixture({
-      conflicts: [
-        { _id: "dva-b" },
-      ],
-    });
-
-    await assert.rejects(
-      f.service.processEmployerWalletFundingEvent(
-        event,
-        "claim"
-      ),
+  assert.equal(
+    service.isManualDVAReviewFailure(
+      {
+        eventCategory: "dva_assignment",
+      },
 
       {
-        code:
-          "DVA_FUNDING_ASSIGNMENT_REVIEW_REQUIRED",
-
-        retryable: false,
+        code: "DVA_CUSTOMER_REUSE_REVIEW_REQUIRED",
       }
-    );
+    ),
 
-    assert.equal(f.observed.linked, 0);
+    true
+  );
 
-    assert.equal(f.observed.obligations, 0);
-
-    assert.equal(f.observed.credits, 0);
-  }
-);
-
-test(
-  "recheck inside financial transaction stops newly detected conflict",
-
-  async () => {
-    const f = fixture({
-      conflicts: [
-        null,
-        { _id: "dva-b" },
-      ],
-    });
-
-    await assert.rejects(
-      f.service.processEmployerWalletFundingEvent(
-        event,
-        "claim"
-      ),
+  assert.equal(
+    service.isManualDVAReviewFailure(
+      {
+        eventCategory: "employer_wallet_funding",
+      },
 
       {
-        code:
-          "DVA_FUNDING_ASSIGNMENT_REVIEW_REQUIRED",
+        code: "DVA_FUNDING_PROVIDER_SUCCESS_UNCONFIRMED",
       }
-    );
+    ),
 
-    assert.equal(f.observed.linked, 1);
-
-    assert.equal(f.observed.credits, 0);
-
-    assert.equal(f.observed.obligations, 0);
-
-    assert.equal(
-      f.observed.conflicts[1].session,
-      f.session
-    );
-
-    assert.equal(
-      f.observed.duplicate[1].session,
-      f.session
-    );
-  }
-);
-
-test(
-  "unambiguous retired payment retains existing obligation path without credit",
-
-  async () => {
-    const f = fixture();
-
-    const result =
-      await f.service.processEmployerWalletFundingEvent(
-        event,
-        "claim"
-      );
-
-    assert.equal(
-      result.historicalFinancialObligation,
-      true
-    );
-
-    assert.equal(
-      f.observed.obligations,
-      1
-    );
-
-    assert.equal(
-      f.observed.credits,
-      0
-    );
-  }
-);
-
-test(
-  "retired account check includes captured account and unresolved shared customer",
-
-  async () => {
-    const f = fixture();
-
-    await f.service.assertDVAReviewIsolation(
-      event,
-      payment,
-      f.dva,
-      f.session
-    );
-
-    const filter =
-      f.observed.conflicts[0].filter;
-
-    assert.equal(
-      filter._id.$ne,
-      f.dva._id
-    );
-
-    assert.equal(
-      filter["metadata.assignmentMode"],
-      "test"
-    );
-
-    assert.ok(
-      filter.$or.some(
-        condition =>
-          condition[
-            "metadata.customerReuseEvidence.accountId"
-          ] === 12
-      )
-    );
-
-    assert.ok(
-      filter.$or.some(
-        condition =>
-          condition[
-            "metadata.customerReuseEvidence.accountNumber"
-          ] === f.dva.accountNumber
-      )
-    );
-
-    const unresolved = filter.$or.find(
-      condition => condition.status
-    );
-
-    assert.equal(
-      unresolved["metadata.assignmentDispatchState"],
-      "dispatch_started"
-    );
-
-    assert.ok(
-      unresolved.$or.some(
-        condition =>
-          condition[
-            "metadata.customerReuse.customerCode"
-          ] === "CUS_shared"
-      )
-    );
-  }
-);
-
-test(
-  "an active account is not blocked by customer identity alone",
-
-  async () => {
-    const f = fixture({
-      active: true,
-    });
-
-    const result =
-      await f.service.processEmployerWalletFundingEvent(
-        event,
-        "claim"
-      );
-
-    assert.equal(
-      result.processed,
-      true
-    );
-
-    assert.ok(
-      f.observed.conflicts[0].filter.$or.every(
-        condition => !condition.status
-      )
-    );
-
-    assert.equal(
-      f.observed.credits,
-      1
-    );
-
-    assert.equal(
-      f.observed.creditInput.dvaId,
-      f.dva._id
-    );
-
-    assert.equal(
-      f.observed.creditInput.employerProfileId,
-      f.dva.employer
-    );
-
-    assert.equal(
-      f.observed.obligations,
-      0
-    );
-  }
-);
-
-test(
-  "immutable missing destination and reuse conflicts require manual review, not ordinary outages",
-
-  () => {
-    const { service } = fixture();
-
-    assert.equal(
-      service.isManualDVAReviewFailure(
-        {
-          eventCategory:
-            "employer_wallet_funding",
-        },
-
-        {
-          code:
-            "DVA_FUNDING_DESTINATION_REQUIRED",
-        }
-      ),
-
-      true
-    );
-
-    assert.equal(
-      service.isManualDVAReviewFailure(
-        {
-          eventCategory: "dva_assignment",
-        },
-
-        {
-          code:
-            "DVA_CUSTOMER_REUSE_REVIEW_REQUIRED",
-        }
-      ),
-
-      true
-    );
-
-    assert.equal(
-      service.isManualDVAReviewFailure(
-        {
-          eventCategory:
-            "employer_wallet_funding",
-        },
-
-        {
-          code:
-            "DVA_FUNDING_PROVIDER_SUCCESS_UNCONFIRMED",
-        }
-      ),
-
-      false
-    );
-  }
-);
+    false
+  );
+});

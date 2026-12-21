@@ -207,7 +207,7 @@ class ShiftApplicationService {
         isVerified: true,
       },
       { $inc: { __v: 1 } },
-      { new: true, session, timestamps: false }
+      { returnDocument: "after", session, timestamps: false }
     ).select("_id");
 
     let allowed = Boolean(
@@ -235,7 +235,7 @@ class ShiftApplicationService {
           ],
         },
         { $inc: { __v: 1 } },
-        { new: true, session, timestamps: false }
+        { returnDocument: "after", session, timestamps: false }
       ).select("_id");
 
       allowed = Boolean(member);
@@ -274,7 +274,7 @@ class ShiftApplicationService {
         ...(await SandboxEligibility.cacFilter(businessId, session)),
       },
       { $inc: { __v: 1 } },
-      { new: true, session, timestamps: false }
+      { returnDocument: "after", session, timestamps: false }
     );
 
     if (!branch || !business) {

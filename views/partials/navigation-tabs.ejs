@@ -1,7 +1,5 @@
 <%# views/partials/navigation-tabs.ejs %>
 
-<% const isPanel = mode === "panel"; %>
-
 <% if (!isPanel) { %>
   <nav aria-label="<%= label %>">
 <% } %>
@@ -47,28 +45,22 @@
 
       <% } %>
 
-        <% if (
-          typeof tab.icon === "string" &&
-          /^ki-[a-z0-9-]+$/.test(tab.icon) &&
-          Number.isInteger(tab.iconPaths) &&
-          tab.iconPaths >= 1 &&
-          tab.iconPaths <= 12
-        ) { %>
+        <% if (tab.icon) { %>
 
           <i
             class="ki-duotone <%= tab.icon %> fs-3"
             aria-hidden="true"
           >
-            <% for (let i = 1; i <= tab.iconPaths; i++) { %>
-              <span class="path<%= i %>"></span>
-            <% } %>
+            <% tab.paths.forEach(function (pathNumber) { %>
+              <span class="path<%= pathNumber %>"></span>
+            <% }); %>
           </i>
 
         <% } %>
 
         <span><%= tab.label %></span>
 
-        <% if (tab.count !== undefined && tab.count !== null) { %>
+        <% if (tab.showCount) { %>
           <span class="badge loqum-navigation-tabs__count">
             <%= tab.count %>
           </span>

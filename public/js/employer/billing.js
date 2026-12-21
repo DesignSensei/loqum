@@ -1332,6 +1332,51 @@ var EmployerBilling = (function () {
     });
   }
 
+  /* ---------- Transaction details modal ---------- */
+
+  function handleTransactionDetailsModal() {
+    var table = document.querySelector("#recent-transactions");
+    var modal = document.querySelector("#kt_transaction_details_modal");
+    var content = modal?.querySelector("[data-transaction-details-content]");
+
+    if (!table || !modal || !content) return;
+
+    // Allow users to click anywhere on a transaction row.
+    // The actual button also supports keyboard activation.
+
+    table.addEventListener("click", function (event) {
+      var row = event.target.closest(".js-transaction-row");
+
+      if (!row || !table.contains(row)) return;
+
+      if (
+        event.target.closest("button, a, input, select, textarea, [role='button']")
+      ) return;
+
+      if (window.getSelection()?.toString()) return;
+
+      row.querySelector(".js-transaction-details-trigger")?.click();
+    });
+
+    modal.addEventListener("show.bs.modal", function (event) {
+      var row = event.relatedTarget?.closest(".js-transaction-row");
+      var template = row?.querySelector(".js-transaction-details-template");
+
+      if (!template || !table.contains(row)) {
+        event.preventDefault();
+        return;
+      }
+
+      content.replaceChildren(
+        template.content.cloneNode(true)
+      );
+    });
+
+    modal.addEventListener("hidden.bs.modal", function () {
+      content.replaceChildren();
+    });
+  }
+
   function handleCopyTextButtons() {
     document.addEventListener("click", function (event) {
       var copyButton = event.target.closest(".js-copy-text");
@@ -1382,14 +1427,15 @@ var EmployerBilling = (function () {
       textarea.style.left = "0";
       textarea.style.opacity = "0";
 
-      document.body.appendChild(textarea);
+      var container = document.querySelector(".modal.show") || document.body;
+      container.appendChild(textarea);
       textarea.focus();
       textarea.select();
 
       try {
         var copied = document.execCommand("copy");
 
-        document.body.removeChild(textarea);
+        textarea.remove();
 
         if (copied) {
           resolve();
@@ -1397,7 +1443,7 @@ var EmployerBilling = (function () {
           reject(new Error("Copy command failed."));
         }
       } catch (error) {
-        document.body.removeChild(textarea);
+        textarea.remove();
         reject(error);
       }
     });
@@ -1417,6 +1463,7 @@ var EmployerBilling = (function () {
       handleSubscriptionCancellation();
       handleSubscriptionPlanChange();
       handleSubscriptionPaymentRecovery();
+      handleTransactionDetailsModal();
       handleCopyTextButtons();
     },
   };

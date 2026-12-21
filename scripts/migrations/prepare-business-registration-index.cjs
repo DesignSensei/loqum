@@ -1,4 +1,4 @@
-// scripts/prepare-business-registration-index.cjs
+// scripts/migrations/prepare-business-registration-index.cjs
 
 require("dotenv").config({ quiet: true });
 

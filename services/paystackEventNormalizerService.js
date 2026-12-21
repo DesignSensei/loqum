@@ -24,6 +24,14 @@ class PaystackEventNormalizerService {
     return String(value).trim() || null;
   }
 
+  static normalizeReceivingBankName(value) {
+    if (value != null && typeof value !== "string") {
+      throw new Error("Receiving bank name must be a string.");
+    }
+    const name = PaystackEventNormalizerService.cleanString(value);
+    return name ? name.replace(/\s+/g, " ").toLowerCase() : null;
+  }
+
   static cleanLowerString(value) {
     const cleaned = PaystackEventNormalizerService.cleanString(value);
     return cleaned ? cleaned.toLowerCase() : null;
@@ -270,6 +278,18 @@ class PaystackEventNormalizerService {
       return value.trim();
     };
 
+    const bankNames = [
+      authorization.receiver_bank,
+      dedicatedAccount.bank?.name,
+      dedicatedAccountCamel.bank?.name,
+    ];
+
+    const normalizedBankName = resolveIdentity(
+      bankNames,
+      "receiving bank names",
+      PaystackEventNormalizerService.normalizeReceivingBankName
+    );
+
     return {
       paystackTransactionId: resolveIdentity([data.id], "payment transaction ID", normalizeId),
 
@@ -326,10 +346,8 @@ class PaystackEventNormalizerService {
         normalizeAccountNumber
       ),
 
-      bankName:
-        cleanString(authorization.receiver_bank) ||
-        cleanString(dedicatedAccount.bank?.name) ||
-        cleanString(dedicatedAccountCamel.bank?.name),
+      // Retain the provider's display name; conflicts are checked case-insensitively.
+      bankName: normalizedBankName ? bankNames.map(cleanString).find(Boolean) : null,
 
       bankId: resolveIdentity(
         [

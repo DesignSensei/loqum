@@ -2040,7 +2040,7 @@ class WalletService {
           },
         },
         {
-          new: true,
+          returnDocument: "after",
           session,
         }
       );

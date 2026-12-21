@@ -1,11 +1,18 @@
+// jobs/jobPublicationExpiryScheduler.js
+
 const JobPublicationService = require("../services/jobPublicationService");
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 class JobPublicationExpiryScheduler {
   static intervalHandle = null;
   static isRunning = false;
 
   static async runOnce({ limit = 100 } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (this.isRunning) {
       return { skipped: true };
     }

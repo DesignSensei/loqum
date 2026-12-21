@@ -948,6 +948,113 @@ class EmployerBillingService {
     };
   }
 
+  /* ---------- Build employer-facing transaction details ---------- */
+
+  static buildTransactionDetailsSections(transaction, currency) {
+    const sections = [];
+    const field = (label, value, copy = false) => ({ label, value, copy });
+
+    const formatMinor = (value) =>
+      Number.isSafeInteger(value) && value >= 0
+        ? EmployerBillingService.formatAmount(value, currency)
+        : null;
+
+    const formatDate = (value) =>
+      value ? EmployerBillingService.formatDateTime(value) : null;
+
+    const addSection = (title, items) => {
+      const fields = items.filter(
+        ({ value }) => typeof value === "string" && value.trim() && value !== "-"
+      );
+
+      if (fields.length) {
+        sections.push({ title, fields });
+      }
+    };
+
+    const createdAt = formatDate(transaction.createdAt);
+    const provider = transaction.provider === "paystack" ? "Paystack" : null;
+    const availableDelta = transaction.balanceDelta?.availableBalance;
+
+    const isFunding = transaction.type === "wallet_funding";
+
+    const creditedAmount =
+      isFunding && transaction.status === "completed" && availableDelta > 0
+        ? formatMinor(availableDelta)
+        : null;
+
+    addSection("Transaction information", [
+      field("Payment method", EmployerBillingService.getPaymentRailLabel(transaction.paymentRail)),
+      field("Date and time", createdAt),
+      field("Payment provider", provider),
+      field("Amount credited", creditedAmount)
+    ]);
+
+    // DVA funding credits the gross amount. Provider processing costs
+    // are not shown as deductions from the employer's wallet.
+
+    if (!isFunding) {
+      const isWithdrawal = transaction.type === "withdrawal";
+
+      const hasFee =
+        Number.isSafeInteger(transaction.providerFee) &&
+        transaction.providerFee > 0;
+
+      const hasDifferentNet =
+        Number.isSafeInteger(transaction.netAmount) &&
+        transaction.netAmount >= 0 &&
+        transaction.netAmount !== transaction.amount;
+
+      if (isWithdrawal || hasFee || hasDifferentNet) {
+        addSection("Payment breakdown", [
+          field(
+            isWithdrawal ? "Bank payout amount" : "Net transaction amount",
+            isWithdrawal || hasDifferentNet
+              ? formatMinor(transaction.netAmount)
+              : null
+          ),
+          field("Provider fee", hasFee ? formatMinor(transaction.providerFee) : null)
+        ]);
+      }
+    }
+
+    addSection("References", [
+      field("Transaction reference", transaction.reference, true),
+      field("Payment reference", provider ? transaction.paystackReference : null, true),
+      field("Transfer reference", provider ? transaction.paystackTransferReference : null, true)
+    ]);
+
+    const purposeLabel = transaction.purpose
+      ? EmployerBillingService.getTransactionPurposeLabel(transaction.purpose)
+      : null;
+
+    const typeLabel =
+      EmployerBillingService.getTransactionTypeLabel(transaction.type);
+
+    addSection("Related information", [
+      field("Purpose", !isFunding && purposeLabel !== typeLabel ? purposeLabel : null),
+      field("Shift reference", transaction.shift?.referenceCode, true),
+      field("Shift role", transaction.shift?.roleTitle),
+      field("Occurrence reference", transaction.shiftOccurrence?.referenceCode, true),
+      field("Shift start", formatDate(transaction.shiftOccurrence?.startTime)),
+      field("Settlement batch reference", transaction.settlementBatch?.referenceCode, true)
+    ]);
+
+    // Show meaningful lifecycle times without repeating the displayed date.
+
+    const timeline = [
+      field("Processing started", formatDate(transaction.processingStartedAt)),
+      field("Completed at", formatDate(transaction.completedAt)),
+      field("Failed at", formatDate(transaction.failedAt)),
+      field("Reversed at", formatDate(transaction.reversedAt)),
+      field("Cancelled at", formatDate(transaction.cancelledAt))
+    ].filter(({ value }) => value !== createdAt);
+
+    addSection("Timeline", timeline);
+
+    return sections;
+  }
+
   /* ---------- Build one transaction row ---------- */
 
   static buildTransactionView(transaction) {
@@ -1069,6 +1176,7 @@ class EmployerBillingService {
       completedAt: transaction.completedAt || null,
 
       completedAtDisplay: EmployerBillingService.formatDateTime(transaction.completedAt),
+      detailsSections: EmployerBillingService.buildTransactionDetailsSections(transaction, currency),
     };
   }
 

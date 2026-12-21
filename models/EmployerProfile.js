@@ -407,7 +407,7 @@ const employerProfileSchema = new mongoose.Schema(
 // ───────── Indexes ─────────
 
 // Keep the legacy ownership constraint until the repeat-registration cutover.
-employerProfileSchema.index({ user: 1 }, { unique: true });
+// Historical closed profiles are retained. Open ownership is unique.
 
 // Prepared replacement: historical closed profiles are excluded.
 employerProfileSchema.index(

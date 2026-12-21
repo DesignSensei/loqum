@@ -289,7 +289,7 @@ class InviteService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -358,7 +358,7 @@ class InviteService {
       },
       {
         session,
-        new: true,
+        returnDocument: "after",
         timestamps: false,
       }
     ).select("_id");
@@ -665,7 +665,7 @@ class InviteService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -953,7 +953,7 @@ class InviteService {
         const activeBusiness = await EmployerProfile.findOneAndUpdate(
           { _id: businessId, accountStatus: "active" },
           { $inc: { __v: 1 } },
-          { session, new: true }
+          { session, returnDocument: "after" }
         ).select("_id");
 
         if (!activeBusiness) {
@@ -974,7 +974,7 @@ class InviteService {
             },
           },
           {
-            new: true,
+            returnDocument: "after",
             session,
           }
         );

@@ -1,0 +1,78 @@
+<!-- views/employer/billing/partials/transaction-details.ejs -->
+
+<template class="js-transaction-details-template">
+
+  <div class="text-center mb-7">
+
+    <div class="fs-2hx fw-bold <%= transaction.amountClass %>">
+      <%= transaction.signedAmountDisplay %>
+    </div>
+
+    <div class="text-gray-800 fw-semibold fs-5 mt-1">
+      <%= transaction.typeLabel %>
+    </div>
+
+    <span class="badge <%= transaction.statusBadgeClass %> mt-3">
+      <%= transaction.statusLabel %>
+    </span>
+
+  </div>
+
+  <% transaction.detailsSections.forEach((section) => { %>
+
+  <section class="border-top pt-5 mb-6">
+
+    <h3 class="fs-5 fw-bold text-gray-900 mb-4">
+      <%= section.title %>
+    </h3>
+
+    <dl class="row g-4 mb-0">
+
+      <% section.fields.forEach((field) => { %>
+
+      <div class="<%= field.copy ? 'col-12' : 'col-12 col-sm-6' %>">
+
+        <dt class="text-muted fs-7 fw-semibold mb-1">
+          <%= field.label %>
+        </dt>
+
+        <dd class="text-gray-900 fw-semibold mb-0">
+
+          <% if (field.copy) { %>
+
+          <div class="d-flex align-items-center gap-3">
+
+            <span class="text-break flex-grow-1 overflow-hidden">
+              <%= field.value %>
+            </span>
+
+            <button
+              type="button"
+              class="btn btn-sm btn-light js-copy-text flex-shrink-0"
+              data-copy-text="<%= field.value %>"
+              aria-label="Copy <%= field.label %>"
+            >
+              Copy
+            </button>
+
+          </div>
+
+          <% } else { %>
+
+          <span class="text-break">
+            <%= field.value %>
+          </span>
+
+          <% } %>
+
+        </dd>
+      </div>
+
+      <% }); %>
+
+    </dl>
+  </section>
+
+  <% }); %>
+
+</template>

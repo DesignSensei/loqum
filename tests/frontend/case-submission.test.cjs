@@ -309,7 +309,9 @@ test("background registry starts and cleans up schedulers without executing real
   for (const failStartup of [false, true]) {
     const started = [];
     const stopped = [];
-    const dependencies = {};
+    const dependencies = {
+      "./databaseAvailability": { startMonitoring() {}, stopMonitoring() {} },
+    };
 
     for (const name of schedulerNames) {
       dependencies[`./${name}`] = {

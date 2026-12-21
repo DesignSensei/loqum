@@ -884,7 +884,7 @@ class PreOnboardingNINVerificationService {
             },
           },
           {
-            new: true,
+            returnDocument: "after",
             runValidators: true,
           }
         )
@@ -966,7 +966,7 @@ class PreOnboardingNINVerificationService {
           },
         },
         {
-          new: true,
+          returnDocument: "after",
           runValidators: true,
         }
       )
@@ -1194,7 +1194,7 @@ class PreOnboardingNINVerificationService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         session,
       }
@@ -1227,7 +1227,7 @@ class PreOnboardingNINVerificationService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         session,
       }
@@ -1574,7 +1574,7 @@ class PreOnboardingNINVerificationService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     ).select(EVIDENCE_SELECTION);
@@ -1724,7 +1724,7 @@ class PreOnboardingNINVerificationService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     ).select(EVIDENCE_SELECTION);
@@ -1980,7 +1980,7 @@ class PreOnboardingNINVerificationService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         session,
       }

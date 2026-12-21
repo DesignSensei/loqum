@@ -55,7 +55,7 @@ class FinancialObligationRefundService {
     const o = await FinancialObligation.findOneAndUpdate(
       { _id: FinancialObligationService.normalizeObjectId(id, "Obligation ID") },
       { $inc: { __v: 1 } },
-      { session, new: true, timestamps: false }
+      { session, returnDocument: "after", timestamps: false }
     );
     if (!o) this.fail("Financial obligation not found.", 404);
     return o;
@@ -101,7 +101,7 @@ class FinancialObligationRefundService {
         accountStatus: { $in: ["active", "restricted", "suspended", "closing", "closed"] },
       },
       { $inc: { __v: 1 } },
-      { session, new: true, timestamps: false }
+      { session, returnDocument: "after", timestamps: false }
     );
 
     const receipt = await Transaction.findById(o.commercialTransaction).session(session);

@@ -641,7 +641,7 @@ class BusinessClosureService {
         isVerified: true,
       },
       { $inc: { __v: 1 } },
-      { session, new: true }
+      { session, returnDocument: "after" }
     ).select("_id");
 
     if (!actor)
@@ -659,7 +659,7 @@ class BusinessClosureService {
         accountStatus: { $in: ["active", "closing"] },
       },
       { $inc: { __v: 1 } },
-      { session, new: true }
+      { session, returnDocument: "after" }
     );
 
     if (business) return business;

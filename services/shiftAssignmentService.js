@@ -1062,7 +1062,7 @@ class ShiftAssignmentService {
     const business = await EmployerProfile.findOneAndUpdate(
       { _id: businessId, accountStatus: "active", ...(await SandboxEligibility.cacFilter(businessId, session)) },
       { $inc: { __v: 1 } },
-      { session, new: true, timestamps: false }
+      { session, returnDocument: "after", timestamps: false }
     );
     if (
       !branch ||
@@ -1123,7 +1123,7 @@ class ShiftAssignmentService {
         isVerified: true,
       },
       { $inc: { __v: 1 } },
-      { session, new: true, timestamps: false }
+      { session, returnDocument: "after", timestamps: false }
     );
 
     const employer = await EmployerProfile.findById(businessId).session(session);
@@ -1141,7 +1141,7 @@ class ShiftAssignmentService {
           isCurrent: true,
         },
         { $inc: { __v: 1 } },
-        { session, new: true, timestamps: false }
+        { session, returnDocument: "after", timestamps: false }
       );
 
       if (
@@ -1723,14 +1723,14 @@ class ShiftAssignmentService {
     const shift = await Shift.findOneAndUpdate(
       { _id: this.objectId(shiftId, "shift ID") },
       { $inc: { __v: 1 } },
-      { new: true, session }
+      { returnDocument: "after", session }
     );
     if (!shift) throw this.error("Shift was not found.", "SHIFT_NOT_FOUND", 404);
     if (professionalId) {
       const professional = await ProfessionalProfile.findOneAndUpdate(
         { _id: professionalId, accountStatus: "active" },
         { $inc: { __v: 1 } },
-        { new: true, session, timestamps: false }
+        { returnDocument: "after", session, timestamps: false }
       );
       if (!professional) {
         throw this.error(

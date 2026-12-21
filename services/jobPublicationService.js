@@ -542,7 +542,7 @@ class JobPublicationService {
     const lockedJob = await Job.findOneAndUpdate(
       { _id: job._id, business: job.business, branch: job.branch },
       { $inc: { __v: 1 } },
-      { new: true, session, timestamps: false }
+      { returnDocument: "after", session, timestamps: false }
     );
     if (!lockedJob) {
       throw this.createError({
@@ -556,7 +556,7 @@ class JobPublicationService {
     const branch = await Branch.findOneAndUpdate(
       { _id: job.branch, business: job.business, isActive: true },
       { $inc: { __v: 1 } },
-      { new: true, session, timestamps: false }
+      { returnDocument: "after", session, timestamps: false }
     );
     if (!branch) {
       throw this.createError({

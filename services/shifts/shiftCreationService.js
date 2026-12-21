@@ -330,7 +330,7 @@ class ShiftCreationService {
       ? User.findOneAndUpdate(
           actorFilter,
           { $inc: { __v: 1 } },
-          { session, new: true, timestamps: false }
+          { session, returnDocument: "after", timestamps: false }
         )
       : User.findOne(actorFilter).session(session);
 
@@ -349,7 +349,7 @@ class ShiftCreationService {
         ? EmployerMember.findOneAndUpdate(
             memberFilter,
             { $inc: { __v: 1 } },
-            { session, new: true, timestamps: false }
+            { session, returnDocument: "after", timestamps: false }
           )
         : EmployerMember.findOne(memberFilter).session(session);
 
@@ -1278,7 +1278,7 @@ class ShiftCreationService {
           },
           {
             session: transactionSession,
-            new: true,
+            returnDocument: "after",
             timestamps: false,
           }
         );
@@ -1295,7 +1295,7 @@ class ShiftCreationService {
         const currentProfile = await EmployerProfile.findOneAndUpdate(
           { _id: profile._id },
           { $inc: { __v: 1 } },
-          { session: transactionSession, new: true, timestamps: false }
+          { session: transactionSession, returnDocument: "after", timestamps: false }
         );
 
         ShiftCreationService.assertBusinessCanPostShifts(

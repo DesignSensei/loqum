@@ -2,6 +2,7 @@
 
 const DVAService = require("../services/dvaService");
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 /**
  * Periodic recovery of already-dispatched, pending DVA assignments.
@@ -13,6 +14,10 @@ class DVAReconciliationScheduler {
   static isRunning = false;
 
   static async runOnce({ limit = 20 } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (this.isRunning) {
       return { skipped: true };
     }

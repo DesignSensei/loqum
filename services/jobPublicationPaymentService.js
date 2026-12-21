@@ -1735,7 +1735,7 @@ class JobPublicationPaymentService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
 
         sort: {
           paidAt: 1,

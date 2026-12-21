@@ -386,7 +386,7 @@ class AuthService {
         $set: { otp: challenge, otpExpiry, otpAttempts: 0, otpLastSentAt: now },
         $inc: { __v: 1 },
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!claimed) {
@@ -475,7 +475,7 @@ class AuthService {
         {
           $inc: { otpAttempts: 1, __v: 1 },
         },
-        { new: true, runValidators: true }
+        { returnDocument: "after", runValidators: true }
       );
       if (!failed) throw new Error("OTP is no longer available. Please request a new one.");
       throw new Error(`Invalid OTP. ${5 - failed.otpAttempts} attempts remaining`);
@@ -498,7 +498,7 @@ class AuthService {
         $unset: { otp: 1, otpExpiry: 1 },
         $inc: { __v: 1 },
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!verified) throw new Error("OTP is no longer available. Please request a new one.");
 

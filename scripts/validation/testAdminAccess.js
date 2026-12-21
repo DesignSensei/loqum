@@ -1,4 +1,4 @@
-// scripts/testAdminAccess.js
+// scripts/validation/testAdminAccess.js
 
 require("dotenv").config();
 
@@ -24,16 +24,16 @@ async function main() {
     throw new Error("Isolated database check failed.");
   }
 
-  const User = require("../models/User");
-  const Event = require("../models/AdminAccessEvent");
+  const User = require("../../models/User");
+  const Event = require("../../models/AdminAccessEvent");
 
-  const Service = require("../services/adminAccessService");
-  const Auth = require("../services/authService");
-  const Email = require("../services/emailService");
+  const Service = require("../../services/adminAccessService");
+  const Auth = require("../../services/authService");
+  const Email = require("../../services/emailService");
 
-  const { requireActiveAdmin, requireSuperAdmin } = require("../middleware/adminMiddleware");
+  const { requireActiveAdmin, requireSuperAdmin } = require("../../middleware/adminMiddleware");
 
-  const { sessionMatches } = require("../utils/adminAccess");
+  const { sessionMatches } = require("../../utils/adminAccess");
 
   // ───────── Email delivery mock ─────────
 

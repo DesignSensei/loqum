@@ -1,11 +1,11 @@
-// scripts/bootstrapSuperAdmin.js
+// scripts/bootstrap/bootstrapSuperAdmin.js
 
 require("dotenv").config();
 
 const mongoose = require("mongoose");
 
-const AdminAccessService = require("../services/adminAccessService");
-const AdminAccessEvent = require("../models/AdminAccessEvent");
+const AdminAccessService = require("../../services/adminAccessService");
+const AdminAccessEvent = require("../../models/AdminAccessEvent");
 
 async function main() {
   const args = process.argv.slice(2);
@@ -15,7 +15,7 @@ async function main() {
   const values = args.filter((arg) => arg !== "--apply");
 
   if (values.length !== 1 || values[0].startsWith("-")) {
-    throw new Error("Usage: node scripts/bootstrapSuperAdmin.js <existing-admin-email> [--apply]");
+    throw new Error("Usage: node scripts/bootstrap/bootstrapSuperAdmin.js <existing-admin-email> [--apply]");
   }
 
   if (!process.env.MONGO_URI) {

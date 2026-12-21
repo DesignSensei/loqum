@@ -6,22 +6,7 @@
 
   <!-- Role navigation -->
   <div class="mb-5">
-    <%- include("../../partials/navigation-tabs", {
-      mode: "page",
-      label: "User directory sections",
-      tabs: usersView.navigation.map(function (tab) {
-        return {
-          label: tab.label,
-          ...({
-            "employers": { icon: "ki-briefcase", iconPaths: 3 },
-            "professionals": { icon: "ki-people", iconPaths: 5 },
-            "administrators": { icon: "ki-shield-tick", iconPaths: 4 }
-          }[String(tab.label).trim().toLowerCase()] || {}),
-          url: tab.url,
-          active: Boolean(tab.active)
-        };
-      })
-    }) %>
+    <%- include("../../partials/navigation-tabs", navigation) %>
   </div>
 
   <!-- Summary cards -->

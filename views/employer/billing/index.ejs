@@ -632,6 +632,43 @@
     </div>
   </div>
 
+  <!-- Transaction Details Modal -->
+  <% if (billingView.hasTransactions) { %>
+  <div
+    class="modal fade"
+    id="kt_transaction_details_modal"
+    tabindex="-1"
+    aria-labelledby="kt_transaction_details_title"
+    aria-hidden="true"
+  >
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable mw-650px">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 id="kt_transaction_details_title" class="fw-bold mb-0">Transaction Details</h2>
+
+          <button
+            type="button"
+            class="btn btn-icon btn-sm btn-active-light-primary"
+            data-bs-dismiss="modal"
+            aria-label="Close"
+          >
+            <i class="ki-duotone ki-cross fs-1" aria-hidden="true">
+              <span class="path1"></span>
+              <span class="path2"></span>
+            </i>
+          </button>
+        </div>
+
+        <div class="modal-body px-6 px-sm-10 py-7" data-transaction-details-content></div>
+
+        <div class="modal-footer justify-content-center">
+          <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <% } %>
+
   <!-- Recent Transactions -->
   <div class="card" id="recent-transactions">
     <div class="card-header border-0 pt-6">
@@ -688,13 +725,24 @@
 
           <tbody class="text-gray-700 fw-semibold">
             <% billingView.transactions.forEach((transaction) => { %>
-            <tr>
+            <tr class="js-transaction-row cursor-pointer">
               <td>
-                <div class="d-flex flex-column">
-                  <span class="text-gray-900 fw-bold"> <%= transaction.typeLabel %> </span>
+                <div class="d-flex flex-column align-items-start">
+                  <button
+                    type="button"
+                    class="btn btn-link p-0 fw-bold text-gray-900 text-hover-primary text-start js-transaction-details-trigger"
+                    data-bs-toggle="modal"
+                    data-bs-target="#kt_transaction_details_modal"
+                    aria-haspopup="dialog"
+                    aria-label="View details for <%= transaction.typeLabel %>, reference <%= transaction.reference %>"
+                  >
+                    <%= transaction.typeLabel %>
+                  </button>
 
                   <span class="text-muted fs-7"> Ref: <%= transaction.reference %> </span>
                 </div>
+
+                <%- include("partials/transaction-details", { transaction }) %>
               </td>
 
               <td>

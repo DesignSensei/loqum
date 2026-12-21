@@ -1,5 +1,6 @@
 // controllers/adminUserController.js
 
+const NavigationTabsHelper = require("../services/helpers/navigationTabsHelper");
 const AdminUserQueryService = require("../services/adminUserQueryService");
 const AdminUserViewService = require("../services/adminUserViewService");
 
@@ -55,6 +56,8 @@ exports.getUsersPage = async (req, res, next) => {
     setNoStoreHeaders(res);
 
     return res.render("admin/users/index", {
+      navigation: NavigationTabsHelper.directory(usersView.navigation),
+
       layout: "layouts/app-layout",
       title: roleMetadata.plural,
 
@@ -106,6 +109,8 @@ exports.getUserDetailsPage = async (req, res, next) => {
     setNoStoreHeaders(res);
 
     return res.render("admin/users/show", {
+      navigation: NavigationTabsHelper.userDetails(userView.tabs),
+
       layout: "layouts/app-layout",
       title: userView.heading,
 

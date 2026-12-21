@@ -6,7 +6,7 @@ const EmployerMember = require("../models/EmployerMember");
 const { createServiceError } = require("./helpers/serviceErrorHelper");
 
 function isRepeatRegistrationEnabled() {
-  return false;
+  return process.env.LOQUM_REPEAT_BUSINESS_REGISTRATION_ENABLED === "true";
 }
 
 async function canStartRepeat(userId) {

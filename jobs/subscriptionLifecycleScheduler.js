@@ -7,6 +7,7 @@ const SubscriptionService = require("../services/subscriptionService");
 const SubscriptionPaymentService = require("../services/subscriptionPaymentService");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 const DEFAULT_INTERVAL_MINUTES = 5;
 const DEFAULT_RENEWAL_LEAD_MINUTES = 24 * 60;
@@ -604,6 +605,10 @@ class SubscriptionLifecycleScheduler {
     renewalLimit = DEFAULT_RENEWAL_LIMIT,
     boundaryLimit = DEFAULT_BOUNDARY_LIMIT,
   } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (SubscriptionLifecycleScheduler.isRunning) {
       logger.info(
         "Subscription lifecycle scheduler skipped because the previous run is still active."

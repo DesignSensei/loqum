@@ -1,5 +1,8 @@
 // server.js
 
+const { performance } = require("node:perf_hooks");
+const startupStartedAt = performance.now();
+
 const path = require("path");
 require("dotenv").config();
 
@@ -13,6 +16,9 @@ const cookieParser = require("cookie-parser");
 const passport = require("passport");
 const mongoose = require("mongoose");
 
+// Configure Mongoose before importing jobs, routes and models.
+const connectDB = require("./config/db");
+
 const { startBackgroundJobs, stopBackgroundJobs } = require("./jobs");
 
 const attachViewLocals = require("./middleware/viewLocalsMiddleware");
@@ -20,7 +26,6 @@ const { attachNotificationLocals } = require("./middleware/notificationMiddlewar
 
 const { notFoundHandler, errorHandler } = require("./middleware/errorHandler");
 
-const connectDB = require("./config/db");
 const logger = require("./utils/logger");
 
 const authRoutes = require("./routes/authRoutes");
@@ -33,6 +38,12 @@ const notificationRoutes = require("./routes/notificationRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const jobRoutes = require("./routes/jobRoutes");
 const webhookRoutes = require("./routes/webhookRoutes");
+
+function logStartupTiming(label, startedAt) {
+  logger.info(label + " (" + Math.round(performance.now() - startedAt) + "ms)");
+}
+
+logStartupTiming("Application dependencies loaded", startupStartedAt);
 
 // ───────────────────── APPLICATION ─────────────────────
 
@@ -83,92 +94,107 @@ app.set("views", path.join(__dirname, "views"));
 
 app.use(expressLayouts);
 
-// ───────────────────── SESSION ─────────────────────
+async function configureSessionAndRoutes() {
+  const startedAt = performance.now();
 
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET,
-    name: "connect.sid",
-
-    resave: false,
-    saveUninitialized: false,
-
-    store: MongoStore.create({
-      mongoUrl: process.env.MONGO_URI,
-      collectionName: "sessions",
-    }),
-
-    cookie: {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.SESSION_COOKIE_SECURE !== "false" && IS_PRODUCTION,
-      maxAge: 1000 * 60 * 60 * 24 * 7,
-    },
-  })
-);
-
-// ───────────────────── PASSPORT ─────────────────────
-
-require("./config/passport")(passport);
-
-app.use(passport.initialize());
-app.use(passport.session());
-
-// ───────────────────── REQUEST LOGGING ─────────────────────
-
-app.use((req, res, next) => {
-  res.on("finish", () => {
-    // Log the path without query-string parameters.
-    const message = `${req.method} ${req.path} ${res.statusCode}`;
-
-    const meta = {
-      user: req.user?.email || "Guest",
-      timestamp: new Date().toISOString(),
-    };
-
-    logger.info(message, meta);
+  const sessionStore = MongoStore.create({
+    client: mongoose.connection.getClient(),
+    dbName: mongoose.connection.name,
+    collectionName: "sessions",
+    autoRemove: "disabled",
   });
 
-  next();
-});
+  // Session TTL index is managed by scripts/infrastructure/prepare-session-store.cjs.
+  // Verify it before deployment; await collection initialization here.
 
-// ───────────────────── CSRF PROTECTION ─────────────────────
+  await sessionStore.collectionP;
 
-// CSRF protection accepts tokens supplied through request headers.
-// Multipart checkout uploads remain subject to CSRF validation.
+  logStartupTiming("Session store initialized", startedAt);
 
-const csrfProtection = csrf({
-  cookie: true,
-});
+  // ───────────────────── SESSION ─────────────────────
 
-app.use(csrfProtection);
+  app.use(
+    session({
+      secret: process.env.SESSION_SECRET,
+      name: "connect.sid",
 
-// ───────────────────── VIEW LOCALS ─────────────────────
+      resave: false,
+      saveUninitialized: false,
 
-app.use(attachNotificationLocals);
-app.use(attachViewLocals);
+      store: sessionStore,
 
-// ───────────────────── ROUTES ─────────────────────
+      cookie: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.SESSION_COOKIE_SECURE !== "false" && IS_PRODUCTION,
+        maxAge: 1000 * 60 * 60 * 24 * 7,
+      },
+    })
+  );
 
-app.use(authRoutes);
-app.use(accountRoutes);
+  // ───────────────────── PASSPORT ─────────────────────
 
-app.use("/jobs", jobRoutes);
-app.use("/payments", paymentRoutes);
-app.use("/notifications", notificationRoutes);
+  require("./config/passport")(passport);
 
-app.use("/onboarding", onboardingRoutes);
-app.use("/admin", adminRoutes);
-app.use("/professional", professionalRoutes);
-app.use("/employer", employerRoutes);
+  app.use(passport.initialize());
+  app.use(passport.session());
 
-// ───────────────────── NOT FOUND ─────────────────────
+  // ───────────────────── REQUEST LOGGING ─────────────────────
 
-app.use(notFoundHandler);
+  app.use((req, res, next) => {
+    res.on("finish", () => {
+      // Log the path without query-string parameters.
+      const message = `${req.method} ${req.path} ${res.statusCode}`;
 
-// ───────────────────── GLOBAL ERROR HANDLING ─────────────────────
+      const meta = {
+        user: req.user?.email || "Guest",
+        timestamp: new Date().toISOString(),
+      };
 
-app.use(errorHandler);
+      logger.info(message, meta);
+    });
+
+    next();
+  });
+
+  // ───────────────────── CSRF PROTECTION ─────────────────────
+
+  // CSRF protection accepts tokens supplied through request headers.
+  // Multipart checkout uploads remain subject to CSRF validation.
+
+  const csrfProtection = csrf({
+    cookie: true,
+  });
+
+  app.use(csrfProtection);
+
+  // ───────────────────── VIEW LOCALS ─────────────────────
+
+  app.use(attachNotificationLocals);
+  app.use(attachViewLocals);
+
+  // ───────────────────── ROUTES ─────────────────────
+
+  app.use(authRoutes);
+  app.use(accountRoutes);
+
+  app.use("/jobs", jobRoutes);
+  app.use("/payments", paymentRoutes);
+  app.use("/notifications", notificationRoutes);
+
+  app.use("/onboarding", onboardingRoutes);
+  app.use("/admin", adminRoutes);
+  app.use("/professional", professionalRoutes);
+  app.use("/employer", employerRoutes);
+
+  // ───────────────────── NOT FOUND ─────────────────────
+
+  app.use(notFoundHandler);
+
+  // ───────────────────── GLOBAL ERROR HANDLING ─────────────────────
+
+  app.use(errorHandler);
+}
 
 // ───────────────────── GRACEFUL SHUTDOWN ─────────────────────
 
@@ -234,22 +260,46 @@ process.on("SIGTERM", () => {
 
 (async () => {
   try {
+    const databaseStartedAt = performance.now();
+
     await connectDB();
 
+    logStartupTiming("MongoDB connection established", databaseStartedAt);
+
+    if (isShuttingDown) return;
+
+    await configureSessionAndRoutes();
+
+    if (isShuttingDown) return;
+
+    const httpStartedAt = performance.now();
+
     server = app.listen(PORT, HOST, async () => {
+      if (isShuttingDown) return;
+
+      logStartupTiming("HTTP server started", httpStartedAt);
       logger.info(`Server running on http://${HOST || "localhost"}:${PORT}`);
 
       if (!BACKGROUND_JOBS_ENABLED) {
         logger.info("Background jobs disabled.");
+
+        logStartupTiming("Application ready", startupStartedAt);
+
         return;
       }
 
       try {
+        const jobsStartedAt = performance.now();
+
         await startBackgroundJobs();
 
         backgroundJobsStarted = true;
 
         logger.info("Background jobs enabled.");
+
+        logStartupTiming("Background jobs initialized", jobsStartedAt);
+
+        logStartupTiming("Application ready", startupStartedAt);
       } catch (error) {
         logger.error("Background job startup failed:", error);
 

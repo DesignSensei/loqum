@@ -1,17 +1,17 @@
-// scripts/devCreditEmployerWallet.js
+// scripts/development/devCreditEmployerWallet.js
 
 require("dotenv").config();
 
 const mongoose = require("mongoose");
 
-const connectDB = require("../config/db");
-const EmployerProfile = require("../models/EmployerProfile");
-const User = require("../models/User");
+const connectDB = require("../../config/db");
+const EmployerProfile = require("../../models/EmployerProfile");
+const User = require("../../models/User");
 
-const WalletService = require("../services/walletService");
+const WalletService = require("../../services/walletService");
 
-const money = require("../utils/money");
-const logger = require("../utils/logger");
+const money = require("../../utils/money");
+const logger = require("../../utils/logger");
 
 function getArg(name) {
   const prefix = `--${name}=`;

@@ -393,7 +393,7 @@ class FacilityPermitVerificationService {
       const business = await EmployerProfile.findOneAndUpdate(
         { _id: businessId, accountStatus: { $in: ["active", "restricted", "suspended"] } },
         { $inc: { __v: 1 } },
-        { session, new: true }
+        { session, returnDocument: "after" }
       ).select("_id");
 
       if (!business) {
@@ -420,7 +420,7 @@ class FacilityPermitVerificationService {
       },
       {
         session,
-        new: true,
+        returnDocument: "after",
         timestamps: false,
       }
     );

@@ -1,8 +1,13 @@
 // services/adminPlatformSettingsViewService.js
 
+const NavigationTabsHelper = require("./helpers/navigationTabsHelper");
 const { getAllCountries, getCountryByCode, isOperationalCountry } = require("../config/countries");
 
-const { MAX_SHIFT_OCCURRENCES, DEFAULT_ADVANCE_BOOKING_DAYS, MAX_GENERATION_LOOKAHEAD_DAYS } = require("../constants/shiftPosting");
+const {
+  MAX_SHIFT_OCCURRENCES,
+  DEFAULT_ADVANCE_BOOKING_DAYS,
+  MAX_GENERATION_LOOKAHEAD_DAYS,
+} = require("../constants/shiftPosting");
 
 const BASE = "/admin/platform-settings";
 const PAGE = BASE + "/manage";
@@ -61,6 +66,31 @@ function boolean(name, label, value) {
   });
 }
 
+function prepareFormField(formId, item) {
+  const preparedOptions = item.options.map((option) => ({
+    ...option,
+    selected: String(option.value) === String(item.value),
+  }));
+
+  const selectedOption = preparedOptions.find(
+    (option) => option.selected
+  );
+
+  const displayValue =
+    item.value === "" || item.value === null || item.value === undefined
+      ? "Unavailable"
+      : selectedOption
+        ? selectedOption.label
+        : item.value;
+
+  return {
+    ...item,
+    id: formId + "-" + item.name,
+    displayValue,
+    options: preparedOptions,
+  };
+}
+
 function form(id, title, description, url, fields, options = {}) {
   return {
     id,
@@ -68,10 +98,16 @@ function form(id, title, description, url, fields, options = {}) {
     description,
     url,
     method: options.method || "PATCH",
-    fields,
+    fields: fields.map((item) => prepareFormField(id, item)),
     submitLabel: options.submitLabel || "Save Changes",
     addCountry: options.addCountry === true,
-    groups: options.groups || [],
+    groups: (options.groups || []).map((group) => ({
+      ...group,
+
+      fields: group.fields.map(
+        (item) => prepareFormField(id, item)
+      ),
+    })),
     countryName: options.countryName || null,
     currency: options.currency || null,
   };
@@ -107,8 +143,7 @@ function displayMoney(value) {
 
   const [whole, decimal] = major.split(".");
 
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") +
-    "." + decimal;
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + decimal;
 }
 
 function countryAction(label, url) {
@@ -150,17 +185,11 @@ function buildCountryView(country, settings) {
         ? "Unavailable"
         : ratePercentage(country.platformFeeRate) + "%",
 
-    walletLimit: displayMoney(
-      country.maximumEmployerWalletExternalTopupBalance
-    ),
+    walletLimit: displayMoney(country.maximumEmployerWalletExternalTopupBalance),
 
-    employerWithdrawal: displayMoney(
-      country.minimumEmployerWithdrawalAmount
-    ),
+    employerWithdrawal: displayMoney(country.minimumEmployerWithdrawalAmount),
 
-    professionalWithdrawal: displayMoney(
-      country.minimumProfessionalWithdrawalAmount
-    ),
+    professionalWithdrawal: displayMoney(country.minimumProfessionalWithdrawalAmount),
 
     editForm: form(
       "edit-country-" + code,
@@ -168,11 +197,7 @@ function buildCountryView(country, settings) {
       "Configure financial settings for this country.",
       BASE + "/countries/" + code + "/financial-limits",
       [
-        rate(
-          "platformFeeRate",
-          "Employer platform fee",
-          country.platformFeeRate
-        ),
+        rate("platformFeeRate", "Employer platform fee", country.platformFeeRate),
         ...financialFields(country, country.currency),
       ],
       {
@@ -208,15 +233,38 @@ function buildPage(document, query = {}) {
     { id: "system", label: "System Configuration" },
   ];
 
-  const activeTab = tabs.some(
-    (tab) => tab.id === query.tab
-  ) ? query.tab : "countries";
+  const activeTab = tabs.some((tab) => tab.id === query.tab) ? query.tab : "countries";
 
-  const revision =
-    Number.isSafeInteger(settings.__v) &&
-    settings.__v >= 0
-      ? settings.__v
-      : null;
+  const tabIcons = {
+    countries: {
+      icon: "ki-geolocation",
+      iconPaths: 2,
+    },
+
+    policies: {
+      icon: "ki-shield-tick",
+      iconPaths: 2,
+    },
+
+    system: {
+      icon: "ki-setting-2",
+      iconPaths: 2,
+    },
+  };
+
+  const navigation = {
+    mode: "page",
+    label: "Platform settings sections",
+
+    tabs: tabs.map((tab) => ({
+      label: tab.label,
+      ...tabIcons[tab.id],
+      url: PAGE + "?tab=" + encodeURIComponent(tab.id),
+      active: activeTab === tab.id,
+    })),
+  };
+
+  const revision = Number.isSafeInteger(settings.__v) && settings.__v >= 0 ? settings.__v : null;
 
   const cancellation = settings.shiftCancellationPolicy || {};
   const jobs = settings.jobBoardPolicy || {};
@@ -227,9 +275,15 @@ function buildPage(document, query = {}) {
       "Shift Booking Policy",
       "Maximum advance booking window for new Shifts.",
       BASE + "/shift-booking",
-      [integer("maxAdvanceBookingDays", "Advance booking days",
-        settings.maxAdvanceBookingDays ?? DEFAULT_ADVANCE_BOOKING_DAYS,
-        1, MAX_GENERATION_LOOKAHEAD_DAYS)]
+      [
+        integer(
+          "maxAdvanceBookingDays",
+          "Advance booking days",
+          settings.maxAdvanceBookingDays ?? DEFAULT_ADVANCE_BOOKING_DAYS,
+          1,
+          MAX_GENERATION_LOOKAHEAD_DAYS
+        ),
+      ]
     ),
     form(
       "attendance",
@@ -476,22 +530,23 @@ function buildPage(document, query = {}) {
         "Add Country",
         "The country will initially remain inactive.",
         BASE + "/countries",
-        [
-          field("countryCode", "Country", "", "select", { options: availableCountries }),
-        ],
+        [field("countryCode", "Country", "", "select", { options: availableCountries })],
         {
           method: "POST",
           submitLabel: "Add Country",
           addCountry: true,
-          groups: [{
-            title: "Financial Settings",
-            fields: [
-              rate("platformFeeRate", "Employer platform fee", null),
-              ...financialFields(null, "selected currency").map((item) => ({
-                ...item, label: item.label.replace(" (selected currency)", ""),
-              })),
-            ],
-          }],
+          groups: [
+            {
+              title: "Financial Settings",
+              fields: [
+                rate("platformFeeRate", "Employer platform fee", null),
+                ...financialFields(null, "selected currency").map((item) => ({
+                  ...item,
+                  label: item.label.replace(" (selected currency)", ""),
+                })),
+              ],
+            },
+          ],
         }
       )
     : null;
@@ -504,6 +559,7 @@ function buildPage(document, query = {}) {
     defaultCurrency: settings.defaultCurrency,
     countries: countries.map((country) => buildCountryView(country, settings)),
     tabs,
+    navigation: NavigationTabsHelper.prepare(navigation),
     activeTab,
     addCountryForm,
     policies,

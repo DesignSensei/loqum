@@ -1,9 +1,7 @@
 <!-- views/admin/financial-obligations/show.ejs -->
 
 <div id="adminFinancialObligationDetails" data-csrf-token="<%= csrfToken %>">
-  <%- include("./partials/obligation-header") %>
-
-  <% if (!environmentMatches) { %>
+  <%- include("./partials/obligation-header") %> <% if (!environmentMatches) { %>
   <div class="alert alert-warning">
     This obligation belongs to another Paystack environment. Financial actions are disabled.
   </div>
@@ -12,58 +10,12 @@
   <div id="financialActionFeedback" class="alert d-none mb-6" role="alert" aria-live="polite"></div>
 
   <div class="mb-5">
-    <%- include("../../partials/navigation-tabs", {
-      mode: "panel",
-      label: "Financial obligation sections",
-      tabs: [
-        {
-          target: "overview",
-          label: "Overview",
-          icon: "ki-chart-simple",
-          iconPaths: 4,
-          active: true
-        },
-        {
-          target: "executions",
-          label: "Execution History",
-          icon: "ki-arrows-circle",
-          iconPaths: 2,
-          active: false
-        },
-        {
-          target: "evidence",
-          label: "Provider Evidence",
-          icon: "ki-file-down",
-          iconPaths: 2,
-          active: false
-        },
-        {
-          target: "timeline",
-          label: "Recorded Timeline",
-          icon: "ki-time",
-          iconPaths: 2,
-          active: false
-        },
-        {
-          target: "actions",
-          label: "Administrative Actions",
-          icon: "ki-user-tick",
-          iconPaths: 3,
-          active: false
-        }
-      ]
-    }) %>
+    <%- include("../../partials/navigation-tabs", navigation) %>
   </div>
 
   <div class="tab-content">
-    <%- include("./partials/overview") %>
-
-    <%- include("./partials/execution-history") %>
-
-    <%- include("./partials/provider-evidence") %>
-
-    <%- include("./partials/timeline") %>
-
-    <%- include("./partials/administrative-actions") %>
+    <%- include("./partials/overview") %> <%- include("./partials/execution-history") %> <%-
+    include("./partials/provider-evidence") %> <%- include("./partials/timeline") %> <%-
+    include("./partials/administrative-actions") %>
   </div>
 </div>

@@ -1,73 +1,6 @@
 <!-- views/admin/platform-settings/partials/settings-form.ejs -->
 
-<%
-  const renderField = function (field) {
-    const fieldId = form.id + "-" + field.name;
-%>
 
-  <div class="col-12 col-md-6">
-
-    <label
-      for="<%= fieldId %>"
-      class="form-label required"
-    >
-      <%= field.label %>
-    </label>
-
-    <% if (field.options.length) { %>
-
-      <select
-        id="<%= fieldId %>"
-        name="<%= field.name %>"
-        class="form-select"
-        data-kind="<%= field.kind %>"
-        required
-      >
-        <option value="">Select an option</option>
-
-        <% field.options.forEach(function (option) { %>
-          <option
-            value="<%= option.value %>"
-            <% if (option.currency) { %>
-              data-currency="<%= option.currency %>"
-            <% } %>
-            <% if (String(option.value) === String(field.value)) { %>
-              selected
-            <% } %>
-          >
-            <%= option.label %>
-          </option>
-        <% }); %>
-      </select>
-
-    <% } else { %>
-
-      <input
-        id="<%= fieldId %>"
-        name="<%= field.name %>"
-        type="<%= field.type %>"
-        value="<%= field.value %>"
-        data-kind="<%= field.kind %>"
-        min="<%= field.min %>"
-        step="<%= field.step %>"
-        <% if (field.max !== null) { %>
-          max="<%= field.max %>"
-        <% } %>
-        class="form-control"
-        required
-      />
-
-    <% } %>
-
-    <% if (field.help) { %>
-      <div class="form-text">
-        <%= field.help %>
-      </div>
-    <% } %>
-
-  </div>
-
-<% }; %>
 
 <div
   class="modal fade"
@@ -135,7 +68,9 @@
 
           <div class="row g-4">
 
-            <% form.fields.forEach(renderField); %>
+            <% form.fields.forEach(function (field) { %>
+              <%- include("./settings-field", { field }) %>
+            <% }); %>
 
             <div class="col-12 col-md-6">
 
@@ -195,7 +130,9 @@
           <% } %>
 
           <div class="row g-4">
-            <% form.fields.forEach(renderField); %>
+            <% form.fields.forEach(function (field) { %>
+              <%- include("./settings-field", { field }) %>
+            <% }); %>
           </div>
 
         <% } %>
@@ -209,7 +146,9 @@
           </h3>
 
           <div class="row g-4">
-            <% group.fields.forEach(renderField); %>
+            <% group.fields.forEach(function (field) { %>
+              <%- include("./settings-field", { field }) %>
+            <% }); %>
           </div>
 
         <% }); %>

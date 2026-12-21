@@ -192,7 +192,7 @@ class ShiftFundingService {
       ? await User.findOneAndUpdate(
           actorFilter,
           { $inc: { __v: 1 } },
-          { new: true, session, timestamps: false }
+          { returnDocument: "after", session, timestamps: false }
         ).select("_id")
       : await User.findOne(actorFilter).select("_id");
 
@@ -237,7 +237,7 @@ class ShiftFundingService {
       ? await EmployerMember.findOneAndUpdate(
           memberFilter,
           { $inc: { __v: 1 } },
-          { new: true, session, timestamps: false }
+          { returnDocument: "after", session, timestamps: false }
         ).select("_id")
       : await EmployerMember.findOne(memberFilter).select("_id");
 
@@ -272,7 +272,7 @@ class ShiftFundingService {
         accountStatus: { $in: ["active", "restricted", "suspended"] },
       },
       { $inc: { __v: 1 } },
-      { session, new: true, timestamps: false }
+      { session, returnDocument: "after", timestamps: false }
     ).select("_id user");
 
     if (!business) {
@@ -310,7 +310,7 @@ class ShiftFundingService {
       ? await Branch.findOneAndUpdate(
           filter,
           { $inc: { __v: 1 } },
-          { new: true, session, timestamps: false }
+          { returnDocument: "after", session, timestamps: false }
         )
       : await Branch.findOne(filter);
     if (!branch) {
@@ -330,7 +330,7 @@ class ShiftFundingService {
       ? await EmployerProfile.findOneAndUpdate(
           businessFilter,
           { $inc: { __v: 1 } },
-          { new: true, session, timestamps: false }
+          { returnDocument: "after", session, timestamps: false }
         )
       : await EmployerProfile.findOne(businessFilter);
 
@@ -540,7 +540,7 @@ class ShiftFundingService {
     });
 
     const query = session
-      ? Shift.findOneAndUpdate(filter, { $inc: { __v: 1 } }, { new: true, session })
+      ? Shift.findOneAndUpdate(filter, { $inc: { __v: 1 } }, { returnDocument: "after", session })
       : Shift.findOne(filter);
 
     if (session) {
@@ -567,7 +567,7 @@ class ShiftFundingService {
       ? Shift.findOneAndUpdate(
           { _id: normalizedShiftId },
           { $inc: { __v: 1 } },
-          { new: true, session }
+          { returnDocument: "after", session }
         )
       : Shift.findById(normalizedShiftId);
 

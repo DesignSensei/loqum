@@ -247,7 +247,7 @@ async function assertCanManageTeam({ actorUserId, businessId, session }) {
   const lockedBusiness = await EmployerProfile.findOneAndUpdate(
     { _id: business._id, accountStatus: { $in: ["active", "restricted", "suspended"] } },
     { $inc: { __v: 1 } },
-    { session, new: true }
+    { session, returnDocument: "after" }
   ).select("_id");
 
   if (!lockedBusiness) {
@@ -362,7 +362,7 @@ async function demoteExistingBranchManagers({
       },
       {
         session,
-        new: true,
+        returnDocument: "after",
         timestamps: false,
       }
     ).select("_id");
@@ -677,7 +677,7 @@ class TeamMemberService {
             },
           },
           {
-            new: true,
+            returnDocument: "after",
             runValidators: true,
             session,
           }

@@ -365,7 +365,7 @@ class BranchService {
       const branch = await Branch.findOneAndUpdate(
         { _id: branchId, business: businessId },
         { $currentDate: { updatedAt: true } },
-        { session: tx, new: true, timestamps: false }
+        { session: tx, returnDocument: "after", timestamps: false }
       ).select("_id");
 
       if (!branch) throw createBranchError("Branch not found for this business.", 404);

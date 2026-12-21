@@ -1,5 +1,6 @@
 // controllers/adminEmployerVerificationController.js
 
+const NavigationTabsHelper = require("../services/helpers/navigationTabsHelper");
 const path = require("path");
 const { pipeline } = require("stream/promises");
 
@@ -176,6 +177,45 @@ exports.getDashboardPage = async (req, res, next) => {
 
     return res.render("admin/employer-verifications/index", {
       ...pageOptions,
+
+      verificationNavigation: NavigationTabsHelper.prepare({
+        mode: "panel",
+        label: "Employer verification sections",
+
+        tabs: [
+          {
+            id: "employerCACVerificationTab",
+            target: "employerCACVerificationPane",
+            label: "CAC Verification",
+            icon: "ki-verify",
+            iconPaths: 2,
+            active: true,
+          },
+          {
+            id: "facilityPermitVerificationTab",
+            target: "facilityPermitVerificationPane",
+            label: "Facility Permits",
+            icon: "ki-shield-tick",
+            iconPaths: 2,
+            active: false,
+          },
+        ],
+      }),
+
+      cacSummaryCards: [
+        { key: "requiresReview", label: "CAC Requires Review" },
+        { key: "verified", label: "CAC Verified" },
+        { key: "rejected", label: "CAC Rejected" },
+        { key: "restricted", label: "Restricted Accounts" },
+      ],
+
+      permitSummaryCards: [
+        { key: "requiresReview", label: "Requires Review" },
+        { key: "verified", label: "Verified Submissions" },
+        { key: "rejected", label: "Rejected Submissions" },
+        { key: "revoked", label: "Revoked Permits" },
+      ],
+
       csrfToken: req.csrfToken(),
     });
   } catch (error) {
@@ -486,11 +526,7 @@ exports.viewFacilityPermitDocument = async (req, res) => {
       return;
     }
 
-    for (const header of [
-      "Content-Type",
-      "Content-Length",
-      "Content-Disposition",
-    ]) {
+    for (const header of ["Content-Type", "Content-Length", "Content-Disposition"]) {
       res.removeHeader(header);
     }
 

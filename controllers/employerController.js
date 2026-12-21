@@ -301,10 +301,12 @@ exports.getBusinessProfile = async (req, res, next) => {
 
       googleMapsApiKey: process.env.GOOGLE_MAPS_BROWSER_KEY,
 
-      scripts: '<script src="/js/shared/closure.js"></script>\n' + EmployerViewService.getBusinessProfileScripts(
-        activeTab,
-        process.env.GOOGLE_MAPS_BROWSER_KEY
-      ),
+      scripts:
+        '<script src="/js/shared/closure.js"></script>\n' +
+        EmployerViewService.getBusinessProfileScripts(
+          activeTab,
+          process.env.GOOGLE_MAPS_BROWSER_KEY
+        ),
 
       ...businessProfileData,
     });
@@ -414,17 +416,13 @@ exports.postSendBusinessClosureOTP = async (req, res, next) => {
       req.employerContext?.isPrimaryEmployer !== true ||
       String(business.user) !== String(user._id)
     ) {
-      return sendForbidden(
-        res,
-        "Only the business owner may close this business."
-      );
+      return sendForbidden(res, "Only the business owner may close this business.");
     }
 
-    const eligibility =
-      await BusinessClosureService.getBusinessClosureEligibility({
-        businessId: business._id,
-        requestingUserId: user._id,
-      });
+    const eligibility = await BusinessClosureService.getBusinessClosureEligibility({
+      businessId: business._id,
+      requestingUserId: user._id,
+    });
 
     if (!eligibility.canClose) {
       return res.status(409).json({

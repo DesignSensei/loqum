@@ -2666,7 +2666,7 @@ class ShiftSettlementBatchService {
       },
 
       {
-        new: true,
+        returnDocument: "after",
         session,
         runValidators: true,
       }
@@ -2826,7 +2826,7 @@ class ShiftSettlementBatchService {
         },
         $inc: { attemptCount: 1, __v: 1 },
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
   }
 

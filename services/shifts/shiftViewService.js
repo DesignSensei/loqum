@@ -6726,7 +6726,13 @@ class ShiftViewService {
   }
 
   // Reuse the shared pagination partial and retain only supported scalar filters.
-  static buildAdminPageControls(input, pagination, baseUrl, filterNames = []) {
+  static buildAdminPageControls(
+    input,
+    pagination,
+    baseUrl,
+    filterNames = [],
+    { separatePageSize = false } = {}
+  ) {
     const values = {};
     const parameters = new URLSearchParams();
     const definitions = {
@@ -6774,6 +6780,29 @@ class ShiftViewService {
       };
     });
 
+    const pageSizeField = fields.find(
+      (field) => field.name === "pageSize"
+    );
+
+    const nonPageSizeFields = fields.filter(
+      (field) => field.name !== "pageSize"
+    );
+
+    const pageSizeControl = separatePageSize && pageSizeField
+      ? {
+          value: pageSizeField.value,
+          options: pageSizeField.options,
+
+          hiddenFields: nonPageSizeFields
+            .filter((field) => field.value)
+            .map(({ name, value }) => ({ name, value })),
+        }
+      : null;
+
+    const filterFields = pageSizeControl
+      ? nonPageSizeFields
+      : fields;
+
     const page = this.buildAdminPaginationView(pagination);
     const pageUrl = (number) => {
       const query = new URLSearchParams(parameters);
@@ -6784,6 +6813,8 @@ class ShiftViewService {
     return {
       baseUrl,
       fields,
+      filterFields,
+      pageSizeControl,
       values,
       pagination: {
         resultsText: `${page.totalItems} result${page.totalItems === 1 ? "" : "s"}`,

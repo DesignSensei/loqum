@@ -1,17 +1,11 @@
 <!-- views/onboarding/employer.ejs -->
 
-<%
-  const repeatRegistration =
-    typeof businessRegistrationMode !== "undefined" &&
-    businessRegistrationMode === "repeat";
-%>
-
 <form id="onboarding_logout_form" action="/logout" method="POST" class="d-none">
   <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
 </form>
 
 <form
-  action="<%= repeatRegistration ? "/onboarding/employer/register" : "/onboarding/employer" %>"
+  action="<%= registrationFormAction %>"
   method="POST"
   class="form w-100"
   id="kt_onboarding_employer_form"
@@ -53,7 +47,7 @@
   <!-- ───────────────────── PAGE HEADING ───────────────────── -->
 
   <div class="text-center mb-11">
-    <h1 class="text-gray-900 fw-bolder mb-3"><%= repeatRegistration ? "Register a Business" : "Business Profile" %></h1>
+    <h1 class="text-gray-900 fw-bolder mb-3"><%= registrationHeading %></h1>
 
     <div class="text-gray-500 fw-semibold fs-6">
       Verify your business and set up your first location.
@@ -173,7 +167,7 @@
           type="button"
           id="kt_onboarding_cac_verify"
           class="btn btn-light-primary w-100"
-          data-verify-url="<%= repeatRegistration ? "/onboarding/employer/register/verify-cac" : "/onboarding/employer/verify-cac" %>"
+          data-verify-url="<%= cacVerificationUrl %>"
           aria-controls="cacVerificationResult"
         >
           <span class="indicator-label"> Verify CAC </span>

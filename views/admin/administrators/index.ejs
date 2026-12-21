@@ -2,24 +2,7 @@
 
 <div class="container-fluid py-5">
   <div class="mb-5">
-    <%- include("../../partials/navigation-tabs", {
-      mode: "page",
-      label: "User directory sections",
-      tabs: tabs.map(function (tab) {
-        const icons = {
-          employer: { icon: "ki-briefcase", iconPaths: 3 },
-          professional: { icon: "ki-people", iconPaths: 5 },
-          admin: { icon: "ki-shield-tick", iconPaths: 4 }
-        };
-
-        return {
-          label: tab.label,
-          url: tab.url,
-          active: tab.active,
-          ...icons[tab.role]
-        };
-      })
-    }) %>
+    <%- include("../../partials/navigation-tabs", navigation) %>
   </div>
 
   <% if (notice) { %>

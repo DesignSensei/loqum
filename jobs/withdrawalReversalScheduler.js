@@ -3,6 +3,7 @@
 const WithdrawalReversalCronService = require("../services/withdrawalReversalCronService");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 const DEFAULT_INTERVAL_MINUTES = 10;
 const DEFAULT_OLDER_THAN_MINUTES = 30;
@@ -78,6 +79,10 @@ class WithdrawalReversalScheduler {
     limit = DEFAULT_LIMIT,
     completeSuccessfulTransfers = true,
   } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (WithdrawalReversalScheduler.isRunning) {
       logger.info(
         "Withdrawal reversal scheduler skipped because the previous run is still active."

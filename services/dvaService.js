@@ -258,7 +258,7 @@ class DVAService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -1045,7 +1045,7 @@ class DVAService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -1650,7 +1650,7 @@ class DVAService {
         $set: retirementUpdate,
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         session,
       }
@@ -1903,7 +1903,7 @@ class DVAService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -2047,7 +2047,7 @@ class DVAService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -3519,7 +3519,7 @@ class DVAService {
         },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
       }
     );
@@ -3671,7 +3671,7 @@ class DVAService {
       const lockedEmployer = await EmployerProfile.findOneAndUpdate(
         { _id: employerProfile._id, user: user._id, accountStatus: "active" },
         { $inc: { __v: 1 } },
-        { session, new: true }
+        { session, returnDocument: "after" }
       );
 
       if (!lockedEmployer) {
@@ -3895,7 +3895,7 @@ class DVAService {
               },
             },
             {
-              new: true,
+              returnDocument: "after",
               runValidators: true,
               session,
             }
@@ -3982,7 +3982,7 @@ class DVAService {
           },
         },
         {
-          new: true,
+          returnDocument: "after",
           runValidators: true,
           session,
         }

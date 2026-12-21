@@ -474,7 +474,7 @@ class JobApplicationService {
 
     const actorId = this.normalizeObjectId(actorUserId, "employer actor user ID");
     const fence = { $inc: { __v: 1 } };
-    const options = { session, new: true, timestamps: false };
+    const options = { session, returnDocument: "after", timestamps: false };
 
     const business = await EmployerProfile.findOneAndUpdate(
       { _id: job.business, accountStatus: "active" },
@@ -839,7 +839,7 @@ class JobApplicationService {
     const branch = await Branch.findOneAndUpdate(
       { _id: job.branch, business: job.business, isActive: true },
       { $inc: { __v: 1 } },
-      { session, new: true, timestamps: false }
+      { session, returnDocument: "after", timestamps: false }
     );
     if (!branch) {
       throw this.createError({
@@ -851,7 +851,7 @@ class JobApplicationService {
     const business = await EmployerProfile.findOneAndUpdate(
       { _id: job.business, accountStatus: "active", ...(await SandboxEligibility.cacFilter(job.business, session)) },
       { $inc: { __v: 1 } },
-      { session, new: true, timestamps: false }
+      { session, returnDocument: "after", timestamps: false }
     );
     if (
       !business ||
@@ -1905,7 +1905,7 @@ class JobApplicationService {
           currentPublication: publication._id,
         },
         { $inc: { __v: 1 } },
-        { session, new: true, timestamps: false }
+        { session, returnDocument: "after", timestamps: false }
       );
       const lockedPublication = await JobPublication.findOneAndUpdate(
         {
@@ -1916,7 +1916,7 @@ class JobApplicationService {
           status: "live",
         },
         { $inc: { __v: 1 } },
-        { session, new: true, timestamps: false }
+        { session, returnDocument: "after", timestamps: false }
       );
       if (!lockedJob || !lockedPublication) {
         throw this.createError({

@@ -1,5 +1,3 @@
-const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
-
 // services/onboardingService.js
 
 const mongoose = require("mongoose");
@@ -27,6 +25,8 @@ const CACVerificationService = require("./cacVerificationService");
 
 const PreOnboardingCACVerificationService = require("./preOnboardingCACVerificationService");
 const PreOnboardingNINVerificationService = require("./preOnboardingNINVerificationService");
+
+const { isSandboxOnboardingAllowed } = require("../config/sandboxOnboarding");
 
 const { createServiceError } = require("./helpers/serviceErrorHelper");
 
@@ -531,47 +531,47 @@ class OnboardingService {
 
     const legalName = this.getAuthoritativeProfessionalName(evidence);
 
-    if (
-      isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin", evidence.provider)
-    ) {
+    if (isSandboxOnboardingAllowed(evidence.providerEnvironment, "nin", evidence.provider)) {
       const records = await KYCVerification.create(
-        [{
-          user: userId,
-          professional: profile._id,
-          ownerType: "professional",
-          type: "nin",
-          provider: evidence.provider,
-          providerEnvironment: "staging",
-          requestReference: evidence.requestReference,
-          providerReference: evidence.providerReference || null,
-          maskedValue: "*******" + evidence.ninLast4,
-          valueLast4: evidence.ninLast4,
-          valueHash: evidence.ninHash,
-          status: "needs_review",
-          nameOnRecord: legalName.displayName,
-          registryLegalName: {
-            firstName: legalName.firstName,
-            middleName: legalName.middleName,
-            lastName: legalName.lastName,
+        [
+          {
+            user: userId,
+            professional: profile._id,
+            ownerType: "professional",
+            type: "nin",
+            provider: evidence.provider,
+            providerEnvironment: "staging",
+            requestReference: evidence.requestReference,
+            providerReference: evidence.providerReference || null,
+            maskedValue: "*******" + evidence.ninLast4,
+            valueLast4: evidence.ninLast4,
+            valueHash: evidence.ninHash,
+            status: "needs_review",
+            nameOnRecord: legalName.displayName,
+            registryLegalName: {
+              firstName: legalName.firstName,
+              middleName: legalName.middleName,
+              lastName: legalName.lastName,
+            },
+            submittedAt: lookupStartedAt,
+            lastCheckedAt: checkedAt,
+            isActive: false,
+            metadata: {
+              verificationSource: "sandbox_onboarding",
+              preOnboardingVerificationId: String(evidence._id),
+              registryFound: true,
+              registryMatched: true,
+              nameAcknowledged: true,
+              nameAcknowledgedAt: acknowledgedAt,
+              nameAcknowledgedRequestReference: evidence.requestReference,
+              holderAuthenticated: false,
+              requiresHolderAuthentication: true,
+              stagingOnly: true,
+              developmentOnly: true,
+              consentAcceptedAt,
+            },
           },
-          submittedAt: lookupStartedAt,
-          lastCheckedAt: checkedAt,
-          isActive: false,
-          metadata: {
-            verificationSource: "sandbox_onboarding",
-            preOnboardingVerificationId: String(evidence._id),
-            registryFound: true,
-            registryMatched: true,
-            nameAcknowledged: true,
-            nameAcknowledgedAt: acknowledgedAt,
-            nameAcknowledgedRequestReference: evidence.requestReference,
-            holderAuthenticated: false,
-            requiresHolderAuthentication: true,
-            stagingOnly: true,
-            developmentOnly: true,
-            consentAcceptedAt,
-          },
-        }],
+        ],
         { session }
       );
 
@@ -769,7 +769,12 @@ class OnboardingService {
    * No provider request is made here.
    */
 
-  static async preparePreOnboardingCACVerification({ userId, profileData, session, registrationMode = "initial" }) {
+  static async preparePreOnboardingCACVerification({
+    userId,
+    profileData,
+    session,
+    registrationMode = "initial",
+  }) {
     if (!session || typeof session.inTransaction !== "function" || !session.inTransaction()) {
       throw new Error("An active onboarding transaction is required to prepare CAC evidence.");
     }
@@ -958,22 +963,12 @@ class OnboardingService {
 
     if (
       evidence.providerEnvironment !== "production" &&
-      !isSandboxOnboardingAllowed(
-        evidence.providerEnvironment,
-        "cac",
-        evidence.provider
-      )
+      !isSandboxOnboardingAllowed(evidence.providerEnvironment, "cac", evidence.provider)
     ) {
       throw new Error("Sandbox CAC evidence is not authorised.");
     }
 
-    if (
-      isSandboxOnboardingAllowed(
-        evidence.providerEnvironment,
-        "cac",
-        evidence.provider
-      )
-    ) {
+    if (isSandboxOnboardingAllowed(evidence.providerEnvironment, "cac", evidence.provider)) {
       if (profile.cacVerificationStatus === "verified") {
         throw new Error("Sandbox onboarding cannot replace verified CAC evidence.");
       }
@@ -1382,11 +1377,7 @@ class OnboardingService {
 
   // ───────────────────── EMPLOYER ONBOARDING ─────────────────────
 
-  static async completeEmployerOnboarding(
-    userId,
-    data,
-    { registrationMode = "initial" } = {}
-  ) {
+  static async completeEmployerOnboarding(userId, data, { registrationMode = "initial" } = {}) {
     if (!["initial", "repeat"].includes(registrationMode)) {
       throw new Error("Invalid registration mode.");
     }
@@ -1518,10 +1509,10 @@ class OnboardingService {
 
         if (
           !repeat &&
-          await EmployerProfile.exists({
+          (await EmployerProfile.exists({
             user: userId,
             accountStatus: "closed",
-          }).session(session)
+          }).session(session))
         ) {
           throw this.createError({
             message: "Your prior business history requires reconciliation.",
@@ -1659,10 +1650,7 @@ class OnboardingService {
         `${preOnboardingCACResult.provider}/${preOnboardingCACResult.environment}.`
     );
 
-    if (
-      preOnboardingCACResult.stagingOnly === true &&
-      !PaystackService.isTestMode()
-    ) {
+    if (preOnboardingCACResult.stagingOnly === true && !PaystackService.isTestMode()) {
       logger.info("Sandbox employer onboarding completed. Non-test DVA provisioning blocked.");
 
       return profile;

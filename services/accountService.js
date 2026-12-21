@@ -593,7 +593,7 @@ class AccountService {
           role: { $in: ["professional", "employer"] },
         },
         { $inc: { __v: 1 } },
-        { session, new: true }
+        { session, returnDocument: "after" }
       ).select("_id role");
 
       if (!user)
@@ -610,7 +610,7 @@ class AccountService {
           ? await ProfessionalProfile.findOneAndUpdate(
               { user: user._id },
               { $inc: { __v: 1 } },
-              { session, new: true, timestamps: false }
+              { session, returnDocument: "after", timestamps: false }
             ).select("+licenceDocumentUrl +upcomingLicence.documentUrl")
           : null;
 
@@ -670,7 +670,7 @@ class AccountService {
           const business = await EmployerProfile.findOneAndUpdate(
             { _id: member.business },
             { $inc: { __v: 1 } },
-            { session, new: true }
+            { session, returnDocument: "after" }
           ).select("_id user");
 
           if (!business || String(business.user) === String(user._id)) {
@@ -947,7 +947,7 @@ class AccountService {
             },
             {
               session,
-              new: true,
+              returnDocument: "after",
               runValidators: true,
             }
           );

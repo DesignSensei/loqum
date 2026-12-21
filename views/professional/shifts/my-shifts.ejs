@@ -17,23 +17,7 @@
 
   <div class="card-body pt-0 pb-5">
 
-    <%- include("../../partials/navigation-tabs", {
-      mode: "page",
-      label: "My Shifts categories",
-      tabs: shiftsView.tabs.map(function (tab) {
-        return {
-          label: tab.label,
-          ...({
-            "pending": { icon: "ki-time", iconPaths: 2 },
-            "confirmed": { icon: "ki-calendar-8", iconPaths: 2 },
-            "completed": { icon: "ki-check-circle", iconPaths: 2 }
-          }[tab.value] || {}),
-          url: tab.url,
-          active: Boolean(tab.isActive),
-          count: tab.count
-        };
-      })
-    }) %>
+    <%- include("../../partials/navigation-tabs", navigation) %>
 
   </div>
 

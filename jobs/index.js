@@ -13,6 +13,7 @@ const FacilityPermitActivationScheduler = require("./facilityPermitActivationSch
 const JobPublicationExpiryScheduler = require("./jobPublicationExpiryScheduler");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 /**
  * BACKGROUND JOB REGISTRY
@@ -58,6 +59,8 @@ exports.startBackgroundJobs = function startBackgroundJobs() {
   logger.info("Background jobs starting.");
 
   try {
+    databaseAvailability.startMonitoring();
+
     ShiftCaseDeadlineScheduler.start({
       intervalMinutes: 5,
       claimEmployerReviewLimit: 100,
@@ -175,6 +178,8 @@ exports.startBackgroundJobs = function startBackgroundJobs() {
       }
     }
 
+    databaseAvailability.stopMonitoring();
+
     throw error;
   }
 };
@@ -182,6 +187,8 @@ exports.startBackgroundJobs = function startBackgroundJobs() {
 /* ─────────────────────────────── STOP BACKGROUND JOBS ─────────────────────────────── */
 
 exports.stopBackgroundJobs = function stopBackgroundJobs() {
+  databaseAvailability.stopMonitoring();
+
   for (const scheduler of backgroundSchedulers) {
     try {
       scheduler.stop();

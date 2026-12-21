@@ -347,7 +347,7 @@ class EmployerService {
           actorFilter,
           { $inc: { __v: 1 } },
           {
-            new: true,
+            returnDocument: "after",
             session,
             timestamps: false,
           }
@@ -379,7 +379,7 @@ class EmployerService {
           memberFilter,
           { $inc: { __v: 1 } },
           {
-            new: true,
+            returnDocument: "after",
             session,
             timestamps: false,
           }

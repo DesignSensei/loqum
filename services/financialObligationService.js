@@ -374,6 +374,19 @@ class FinancialObligationService {
 
     const identity = payment.identity || {};
 
+    if (payment.bankNameFallback === true) {
+      const normalize = (value) => typeof value === "string"
+        ? value.trim().replace(/\s+/g, " ").toLowerCase()
+        : null;
+      if (!identity.paystackDedicatedAccountId || !normalize(identity.bankName) ||
+          normalize(identity.bankName) !== normalize(dva.bankName)) {
+        FinancialObligationService.fail(
+          "Historical DVA receiving bank identity is unconfirmed.",
+          "FINANCIAL_OBLIGATION_DVA_IDENTITY_MISMATCH"
+        );
+      }
+    }
+
     for (const field of [
       "paystackDedicatedAccountId",
       "paystackCustomerId",
@@ -1035,7 +1048,7 @@ class FinancialObligationService {
         accountStatus: { $in: ["active", "restricted", "suspended", "closing", "closed"] },
       },
       { $inc: { __v: 1 } },
-      { session, new: true, timestamps: false }
+      { session, returnDocument: "after", timestamps: false }
     ).select("_id accountStatus");
 
     const transaction = await Transaction.findById(payment.paymentTransaction).session(session);

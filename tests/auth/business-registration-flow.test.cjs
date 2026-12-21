@@ -13,23 +13,16 @@ function load(relative, dependencies, enable = false) {
     relative
   );
 
-  let source = fs.readFileSync(filename, "utf8");
-
-  // Only the in-memory test fixture is enabled.
-  // Never modify the live gate.
-
-  if (enable) {
-    source = source.replace(
-      "function isRepeatRegistrationEnabled() {\n  return false;",
-      "function isRepeatRegistrationEnabled() {\n  return true;"
-    );
-  }
+  const source = fs.readFileSync(filename, "utf8");
 
   const module = { exports: {} };
 
-  vm.runInNewContext(
-    source,
-    {
+  vm.runInNewContext(source, {
+      process: {
+        env: enable == null ? {} : {
+          LOQUM_REPEAT_BUSINESS_REGISTRATION_ENABLED: String(enable)
+        },
+      },
       module,
       Date,
 
@@ -114,7 +107,7 @@ function policy({
 }
 
 test(
-  "live gate hides registration and refuses direct service calls",
+  "disabled gate hides registration and refuses direct service calls",
   async () => {
     const service = policy();
 
@@ -231,5 +224,28 @@ test(
         false
       );
     }
+  }
+);
+
+test(
+  "registration activation requires explicit opt-in",
+  () => {
+    for (const enabled of [
+      null,
+      false,
+      "",
+      "1",
+      "TRUE",
+    ]) {
+      assert.equal(
+        policy({ enabled }).isRepeatRegistrationEnabled(),
+        false
+      );
+    }
+
+    assert.equal(
+      policy({ enabled: true }).isRepeatRegistrationEnabled(),
+      true
+    );
   }
 );

@@ -1,5 +1,6 @@
 // controllers/professionalShiftController.js
 
+const NavigationTabsHelper = require("../services/helpers/navigationTabsHelper");
 const ShiftQueryService = require("../services/shifts/shiftQueryService");
 const ShiftViewService = require("../services/shifts/shiftViewService");
 
@@ -193,6 +194,8 @@ exports.getMyShifts = async (req, res, next) => {
     const shiftsView = ShiftViewService.buildProfessionalMyShiftsPageView(pageData);
 
     return res.render(MY_SHIFTS_VIEW, {
+      navigation: NavigationTabsHelper.myShifts(shiftsView.tabs),
+
       layout: "layouts/app-layout",
       title: shiftsView.pageTitle || "My Shifts",
       breadcrumbs: [

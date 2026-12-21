@@ -1,13 +1,13 @@
-// scripts/seedPlatformSettings.js
+// scripts/seeds/seedPlatformSettings.js
 
 require("dotenv").config();
 
 const mongoose = require("mongoose");
 
-const PlatformSettings = require("../models/PlatformSettings");
-const logger = require("../utils/logger");
+const PlatformSettings = require("../../models/PlatformSettings");
+const logger = require("../../utils/logger");
 
-const { DEFAULT_ADVANCE_BOOKING_DAYS } = require("../constants/shiftPosting");
+const { DEFAULT_ADVANCE_BOOKING_DAYS } = require("../../constants/shiftPosting");
 
 /* ---------- Nigeria country defaults ---------- */
 

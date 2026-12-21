@@ -1,5 +1,6 @@
 // controllers/adminAccessController.js
 
+const NavigationTabsHelper = require("../services/helpers/navigationTabsHelper");
 const AdminAccessService = require("../services/adminAccessService");
 const AdminUserViewService = require("../services/adminUserViewService");
 
@@ -31,7 +32,10 @@ async function renderPage(req, res, { error = null, status = 200, notice = null 
 
     administratorsView,
 
-    tabs: AdminUserViewService.buildRoleTabs("admin"),
+    navigation: NavigationTabsHelper.directory(
+      AdminUserViewService.buildRoleTabs("admin"),
+      true
+    ),
 
     error,
     notice,

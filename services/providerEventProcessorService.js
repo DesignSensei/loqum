@@ -410,17 +410,10 @@ class ProviderEventProcessorService {
 
   static isManualDVAReviewFailure(event, error) {
     return (
-      (
-        event.eventCategory ===
-          "employer_wallet_funding" &&
-        error.code ===
-          "DVA_FUNDING_DESTINATION_REQUIRED"
-      ) ||
-      (
-        event.eventCategory === "dva_assignment" &&
-        error.code ===
-          "DVA_CUSTOMER_REUSE_REVIEW_REQUIRED"
-      )
+      (event.eventCategory === "employer_wallet_funding" &&
+        error.code === "DVA_FUNDING_DESTINATION_REQUIRED") ||
+      (event.eventCategory === "dva_assignment" &&
+        error.code === "DVA_CUSTOMER_REUSE_REVIEW_REQUIRED")
     );
   }
 
@@ -1736,10 +1729,11 @@ class ProviderEventProcessorService {
       // Historical obligation payouts never use ordinary withdrawal execution.
       if (
         providerEvent.provider === "paystack" &&
-        ["transfer.success", "transfer.failed", "transfer.reversed"].includes(providerEvent.eventName)
+        ["transfer.success", "transfer.failed", "transfer.reversed"].includes(
+          providerEvent.eventName
+        )
       ) {
-        const reference =
-          ProviderEventProcessorService.getPaystackTransferReference(providerEvent);
+        const reference = ProviderEventProcessorService.getPaystackTransferReference(providerEvent);
 
         if (reference && /^lq_obligation_[a-f0-9]{24}(?:_[2-9]|_[1-9][0-9])?$/.test(reference)) {
           ProviderEventProcessorService.assertIndependentFinalization(options);
@@ -1854,13 +1848,8 @@ class ProviderEventProcessorService {
         ) && ProviderEventProcessorService.isShiftFundingRecoveryError(error);
 
       const retryable =
-        !ProviderEventProcessorService.isManualDVAReviewFailure(
-          providerEvent,
-          error
-        ) &&
-        ProviderEventProcessorService.isRetryableProcessingError(
-          error
-        );
+        !ProviderEventProcessorService.isManualDVAReviewFailure(providerEvent, error) &&
+        ProviderEventProcessorService.isRetryableProcessingError(error);
 
       const failedAt = new Date(normalizedCurrentTime.getTime());
 
@@ -1890,20 +1879,17 @@ class ProviderEventProcessorService {
                     dvaAssignmentReviewRequired: !retryable,
 
                     dvaAssignmentReviewReason: !retryable
-                      ? error.code ||
-                        "DVA_ASSIGNMENT_REVIEW_REQUIRED"
+                      ? error.code || "DVA_ASSIGNMENT_REVIEW_REQUIRED"
                       : null,
                   }
                 : {}),
 
-              ...(providerEvent.eventCategory ===
-                "employer_wallet_funding"
+              ...(providerEvent.eventCategory === "employer_wallet_funding"
                 ? {
                     dvaFundingReviewRequired: !retryable,
 
                     dvaFundingReviewReason: !retryable
-                      ? error.code ||
-                        "DVA_FUNDING_RECONCILIATION_REQUIRED"
+                      ? error.code || "DVA_FUNDING_RECONCILIATION_REQUIRED"
                       : null,
                   }
                 : {}),
@@ -2493,7 +2479,7 @@ class ProviderEventProcessorService {
 
     if (payload.originalTransactionProviderId) {
       candidates.push({
-        providerTransactionId: String(payload.originalTransactionProviderId)
+        providerTransactionId: String(payload.originalTransactionProviderId),
       });
     }
 
@@ -2502,7 +2488,7 @@ class ProviderEventProcessorService {
         provider: "paystack",
         providerMode: PaystackService.getMode(),
         type: {
-          $in: ["retired_dva_funding", "historical_commercial_payment"]
+          $in: ["retired_dva_funding", "historical_commercial_payment"],
         },
         refundExecution: { $ne: null },
         $or: candidates,
@@ -3002,28 +2988,39 @@ class ProviderEventProcessorService {
 
   /* ─────────────────────────────── PAYG JOB PUBLICATION PAYMENT ─────────────────────────────── */
 
-  static async completeHistoricalCommercialEvent(providerEvent, processingClaimId, paymentResult, currentTime) {
+  static async completeHistoricalCommercialEvent(
+    providerEvent,
+    processingClaimId,
+    paymentResult,
+    currentTime
+  ) {
     const obligation = paymentResult.financialObligation;
 
-    if (!obligation?._id || paymentResult.paid !== false ||
-        obligation.type !== "historical_commercial_payment") {
+    if (
+      !obligation?._id ||
+      paymentResult.paid !== false ||
+      obligation.type !== "historical_commercial_payment"
+    ) {
       throw new Error("Invalid historical commercial payment disposition.");
     }
 
     const result = await ProviderEventService.runWithOptionalTransaction({}, async (session) =>
-      ProviderEventService.markProcessed({
-        providerEventRecordId: providerEvent._id,
-        processingClaimId,
-        financialObligation: obligation._id,
-        transaction: obligation.commercialTransaction,
-        employer: obligation.employer,
-        wallet: obligation.wallet,
-        metadata: {
-          processor: "ProviderEventProcessorService",
-          idempotentFinancialObligation: paymentResult.idempotent === true,
+      ProviderEventService.markProcessed(
+        {
+          providerEventRecordId: providerEvent._id,
+          processingClaimId,
+          financialObligation: obligation._id,
+          transaction: obligation.commercialTransaction,
+          employer: obligation.employer,
+          wallet: obligation.wallet,
+          metadata: {
+            processor: "ProviderEventProcessorService",
+            idempotentFinancialObligation: paymentResult.idempotent === true,
+          },
+          currentTime,
         },
-        currentTime,
-      }, { session })
+        { session }
+      )
     );
 
     return {
@@ -3068,7 +3065,10 @@ class ProviderEventProcessorService {
 
     if (paymentResult?.financialObligation) {
       return ProviderEventProcessorService.completeHistoricalCommercialEvent(
-        providerEvent, processingClaimId, paymentResult, currentTime
+        providerEvent,
+        processingClaimId,
+        paymentResult,
+        currentTime
       );
     }
 
@@ -3234,7 +3234,10 @@ class ProviderEventProcessorService {
 
     if (paymentResult?.financialObligation) {
       return ProviderEventProcessorService.completeHistoricalCommercialEvent(
-        providerEvent, processingClaimId, paymentResult, currentTime
+        providerEvent,
+        processingClaimId,
+        paymentResult,
+        currentTime
       );
     }
 
@@ -3562,12 +3565,15 @@ class ProviderEventProcessorService {
       });
     }
 
-    const signedPayload = providerEvent.rawPayload;
+    // Original evidence is normally an authenticated webhook. The test recovery
+    // CLI may instead retain an independently fetched Paystack API snapshot.
+    // In both cases the reference is verified again below before any disposition.
+    const originalPayload = providerEvent.rawPayload;
 
     if (
-      !signedPayload ||
-      signedPayload.event !== "charge.success" ||
-      signedPayload.data?.reference !== reference
+      !originalPayload ||
+      originalPayload.event !== "charge.success" ||
+      originalPayload.data?.reference !== reference
     ) {
       throw ProviderEventProcessorService.createProcessingError({
         message: "Original DVA funding evidence does not match the event.",
@@ -3577,7 +3583,7 @@ class ProviderEventProcessorService {
       });
     }
 
-    const original = PaystackEventNormalizerService.getDVAFundingDetails(signedPayload);
+    const original = PaystackEventNormalizerService.getDVAFundingDetails(originalPayload);
 
     if (!original || original.identityConflicts.length) {
       throw ProviderEventProcessorService.createProcessingError({
@@ -3673,6 +3679,7 @@ class ProviderEventProcessorService {
       "paystackDedicatedAccountId",
       "accountNumber",
       "bankId",
+      "bankName",
       "bankCode",
       "bankSlug",
       "providerSlug",
@@ -3686,7 +3693,9 @@ class ProviderEventProcessorService {
 
       const values = [recorded, received, verifiedValue]
         .filter((value) => value != null)
-        .map(String);
+        .map((value) => field === "bankName"
+          ? PaystackEventNormalizerService.normalizeReceivingBankName(value)
+          : String(value));
 
       if (new Set(values).size > 1) {
         throw ProviderEventProcessorService.createProcessingError({
@@ -3726,6 +3735,25 @@ class ProviderEventProcessorService {
       });
     }
 
+    // Paystack's dedicated_nuban payment can omit the dedicated-account ID
+    // and every numeric bank identifier. The receiving account and bank name
+    // must then be present in BOTH the original evidence and the verification.
+    // No metadata, email or customer-only inference can establish this fallback.
+    const hasStrongAccountIdentity = Boolean(
+      identity.paystackDedicatedAccountId ||
+      (identity.accountNumber &&
+        (identity.bankId || identity.bankCode || identity.bankSlug || identity.providerSlug))
+    );
+
+    const bankNameFallback = !hasStrongAccountIdentity && Boolean(
+      original.accountNumber &&
+      confirmed.accountNumber === original.accountNumber &&
+      original.bankName &&
+      confirmed.bankName &&
+      PaystackEventNormalizerService.normalizeReceivingBankName(original.bankName) ===
+        PaystackEventNormalizerService.normalizeReceivingBankName(confirmed.bankName)
+    );
+
     const providerFee = ProviderEventProcessorService.normalizeOptionalMinorUnitAmount(
       verified.fees,
       "verified DVA funding fee"
@@ -3764,15 +3792,11 @@ class ProviderEventProcessorService {
       netAmount,
       mode,
       identity,
+      bankNameFallback,
     };
   }
 
-  static async assertDVAReviewIsolation(
-    event,
-    payment,
-    dva,
-    session = null
-  ) {
+  static async assertDVAReviewIsolation(event, payment, dva, session = null) {
     if (
       await ProviderEventService.hasOtherVerifiedCharge({
         eventId: event._id,
@@ -3786,8 +3810,7 @@ class ProviderEventProcessorService {
         message:
           "Another verified charge record has this payment reference. Review the original financial disposition.",
 
-        code:
-          "DVA_FUNDING_DUPLICATE_CHARGE_REVIEW_REQUIRED",
+        code: "DVA_FUNDING_DUPLICATE_CHARGE_REVIEW_REQUIRED",
 
         statusCode: 409,
 
@@ -3799,8 +3822,7 @@ class ProviderEventProcessorService {
 
     if (dva.paystackDedicatedAccountId != null) {
       conflicts.push({
-        "metadata.customerReuseEvidence.accountId":
-          dva.paystackDedicatedAccountId,
+        "metadata.customerReuseEvidence.accountId": dva.paystackDedicatedAccountId,
       });
     }
 
@@ -3811,28 +3833,24 @@ class ProviderEventProcessorService {
       // another payment destination.
 
       conflicts.push({
-        "metadata.customerReuseEvidence.accountNumber":
-          dva.accountNumber,
+        "metadata.customerReuseEvidence.accountNumber": dva.accountNumber,
       });
     }
 
     const retired =
-      ["retiring", "deactivated"].includes(dva.status) ||
-      Boolean(dva.retirementStartedAt);
+      ["retiring", "deactivated"].includes(dva.status) || Boolean(dva.retirementStartedAt);
 
     const customerKeys = [];
 
     if (dva.paystackCustomerId != null) {
       customerKeys.push({
-        "metadata.customerReuse.customerId":
-          dva.paystackCustomerId,
+        "metadata.customerReuse.customerId": dva.paystackCustomerId,
       });
     }
 
     if (dva.paystackCustomerCode) {
       customerKeys.push({
-        "metadata.customerReuse.customerCode":
-          dva.paystackCustomerCode,
+        "metadata.customerReuse.customerCode": dva.paystackCustomerCode,
       });
     }
 
@@ -3849,8 +3867,7 @@ class ProviderEventProcessorService {
           $in: ["pending", "retiring", "failed"],
         },
 
-        "metadata.assignmentDispatchState":
-          "dispatch_started",
+        "metadata.assignmentDispatchState": "dispatch_started",
 
         $or: customerKeys,
       });
@@ -3889,8 +3906,7 @@ class ProviderEventProcessorService {
         message:
           "Another DVA assignment has conflicting or unresolved receiving-account evidence. Manual reconciliation is required.",
 
-        code:
-          "DVA_FUNDING_ASSIGNMENT_REVIEW_REQUIRED",
+        code: "DVA_FUNDING_ASSIGNMENT_REVIEW_REQUIRED",
 
         statusCode: 409,
 
@@ -3909,7 +3925,8 @@ class ProviderEventProcessorService {
     const hasReceivingAccountIdentity = Boolean(
       identity.paystackDedicatedAccountId ||
       (identity.accountNumber &&
-        (identity.bankId || identity.bankCode || identity.bankSlug || identity.providerSlug))
+        (identity.bankId || identity.bankCode || identity.bankSlug || identity.providerSlug ||
+          (payment.bankNameFallback === true && identity.bankName)))
     );
 
     if (!hasCustomerIdentity || !hasReceivingAccountIdentity) {
@@ -3948,18 +3965,12 @@ class ProviderEventProcessorService {
     // Customer ID and code are verified against the selected
     // DVA below and must never independently select a wallet.
 
-    addNumericIdentity(
-      "paystackDedicatedAccountId",
-      identity.paystackDedicatedAccountId
-    );
+    addNumericIdentity("paystackDedicatedAccountId", identity.paystackDedicatedAccountId);
 
     if (identity.paystackCustomerId != null) {
       const customerId = Number(identity.paystackCustomerId);
 
-      if (
-        !Number.isSafeInteger(customerId) ||
-        customerId <= 0
-      ) {
+      if (!Number.isSafeInteger(customerId) || customerId <= 0) {
         throw ProviderEventProcessorService.createProcessingError({
           message: "Invalid DVA funding customer identity.",
           code: "INVALID_DVA_FUNDING_PROVIDER_IDENTITY",
@@ -3967,6 +3978,13 @@ class ProviderEventProcessorService {
           retryable: false,
         });
       }
+    }
+
+    if (payment.bankNameFallback === true) {
+      // Keep the number-only uniqueness check even after the provider lookup
+      // enriches identity with a dedicated account ID. Never use bank name as
+      // a broad regex, fuzzy match or customer-based selection.
+      conditions.push({ accountNumber: identity.accountNumber });
     }
 
     if (identity.accountNumber) {
@@ -4047,6 +4065,20 @@ class ProviderEventProcessorService {
     }
 
     // All available provider identifiers must match the same DVA.
+    if (
+      (payment.bankNameFallback === true || (identity.bankName && dva.bankName)) &&
+      (!identity.bankName || !dva.bankName ||
+        PaystackEventNormalizerService.normalizeReceivingBankName(identity.bankName) !==
+          PaystackEventNormalizerService.normalizeReceivingBankName(dva.bankName))
+    ) {
+      throw ProviderEventProcessorService.createProcessingError({
+        message: "Historical DVA receiving bank does not match the payment.",
+        code: "DVA_FUNDING_HISTORICAL_IDENTITY_MISMATCH",
+        statusCode: 409,
+        retryable: false,
+      });
+    }
+
     for (const field of [
       "paystackDedicatedAccountId",
       "paystackCustomerId",
@@ -4138,6 +4170,88 @@ class ProviderEventProcessorService {
     };
   }
 
+  static async confirmDVAFundingReceivingAccount(payment, dva) {
+    if (payment.bankNameFallback !== true) return payment;
+
+    const fail = (message, code = "DVA_FUNDING_PROVIDER_ACCOUNT_MISMATCH", retryable = false) => {
+      throw ProviderEventProcessorService.createProcessingError({
+        message, code, statusCode: retryable ? 503 : 409, retryable,
+      });
+    };
+
+    const id = Number(dva.paystackDedicatedAccountId);
+    if (!Number.isSafeInteger(id) || id <= 0 || !dva.paystackCustomerId ||
+        !dva.paystackCustomerCode || !dva.bankName) {
+      fail("The original DVA lacks an independently fetchable account identity.",
+        "DVA_FUNDING_PROVIDER_ACCOUNT_UNCONFIRMED", true);
+    }
+
+    if (PaystackService.getMode() !== payment.mode) {
+      fail("Paystack account lookup belongs to another environment.");
+    }
+
+    // This is a read-only provider request, deliberately OUTSIDE transactions.
+    const account = await PaystackService.fetchDedicatedVirtualAccount(id);
+    const name = PaystackEventNormalizerService.normalizeReceivingBankName;
+
+    if (
+      !account || String(account.id) !== String(id) ||
+      account.account_number !== payment.identity.accountNumber ||
+      account.account_number !== dva.accountNumber ||
+      account.currency !== payment.currency ||
+      (account.domain != null && account.domain !== payment.mode) ||
+      (account.bank == null || !account.bank.name ||
+        name(account.bank.name) !== name(payment.identity.bankName) ||
+        name(account.bank.name) !== name(dva.bankName)) ||
+      typeof account.assigned !== "boolean" || typeof account.active !== "boolean"
+    ) {
+      fail("Paystack's dedicated account does not match the verified receiving account.");
+    }
+
+    for (const [stored, returned] of [
+      [dva.bankId, account.bank.id],
+      [dva.bankCode, account.bank.code],
+      [dva.bankSlug, account.bank.slug],
+    ]) {
+      if (stored != null && returned != null && String(stored) !== String(returned)) {
+        fail("The independently fetched bank identity differs from the original DVA.");
+      }
+    }
+
+    const retired = ["retiring", "deactivated"].includes(dva.status) ||
+      Boolean(dva.retirementStartedAt);
+
+    const customer = account.customer || {};
+    if (
+      (customer.id != null && String(customer.id) !== String(dva.paystackCustomerId)) ||
+      (customer.customer_code != null && customer.customer_code !== dva.paystackCustomerCode) ||
+      (account.assigned && (customer.id == null || !customer.customer_code))
+    ) {
+      fail("The dedicated account's customer differs from the original DVA.");
+    }
+
+    if (!retired && (dva.status !== "active" || !account.assigned || !account.active)) {
+      fail("The original receiving account is not confirmed active and assigned.",
+        "DVA_FUNDING_PROVIDER_ACCOUNT_UNCONFIRMED", true);
+    }
+
+    if (dva.status === "deactivated" && account.assigned) {
+      fail("A retired account is assigned again; review its financial disposition.");
+    }
+
+    // Only a provider-confirmed ID is added, never a fabricated bank ID.
+    // Retaining bankNameFallback forces transactional re-check of uniqueness.
+    return {
+      ...payment,
+      identity: {
+        ...payment.identity,
+        paystackDedicatedAccountId: String(account.id),
+        ...(customer.id != null ? { paystackCustomerId: String(customer.id) } : {}),
+        ...(customer.customer_code ? { paystackCustomerCode: customer.customer_code } : {}),
+      },
+    };
+  }
+
   /* ─────────────────────────────── EMPLOYER WALLET FUNDING ─────────────────────────────── */
 
   static async processEmployerWalletFundingEvent(providerEvent, processingClaimId, options = {}) {
@@ -4154,14 +4268,13 @@ class ProviderEventProcessorService {
 
     // Verify externally before opening the financial transaction.
 
-    const payment = await ProviderEventProcessorService.verifyDVAFundingPayment(providerEvent);
+    let payment = await ProviderEventProcessorService.verifyDVAFundingPayment(providerEvent);
 
-    const {
-      routing,
-      dva: resolvedDVA,
-    } = await ProviderEventProcessorService.resolveDVAFundingRouting(
-      providerEvent,
-      payment
+    const { routing, dva: resolvedDVA } =
+      await ProviderEventProcessorService.resolveDVAFundingRouting(providerEvent, payment);
+
+    payment = await ProviderEventProcessorService.confirmDVAFundingReceivingAccount(
+      payment, resolvedDVA
     );
 
     await ProviderEventProcessorService.assertDVAReviewIsolation(

@@ -20,28 +20,7 @@
 
   <!--begin::Verification tabs-->
   <div class="mb-5">
-    <%- include("../../partials/navigation-tabs", {
-      mode: "panel",
-      label: "Employer verification sections",
-      tabs: [
-        {
-          id: "employerCACVerificationTab",
-          target: "employerCACVerificationPane",
-          label: "CAC Verification",
-          icon: "ki-verify",
-          iconPaths: 2,
-          active: true
-        },
-        {
-          id: "facilityPermitVerificationTab",
-          target: "facilityPermitVerificationPane",
-          label: "Facility Permits",
-          icon: "ki-shield-tick",
-          iconPaths: 2,
-          active: false
-        }
-      ]
-    }) %>
+    <%- include("../../partials/navigation-tabs", verificationNavigation) %>
   </div>
   <!--end::Verification tabs-->
 
@@ -54,38 +33,23 @@
       aria-labelledby="employerCACVerificationTab"
       tabindex="0"
     >
-
-      <div
-        class="row g-5 mb-6"
-        data-verification-summary="cac"
-      >
-      <%
-        const cacSummaryCards = [
-        { key: "requiresReview", label: "CAC Requires Review" },
-        { key: "verified", label: "CAC Verified" },
-        { key: "rejected", label: "CAC Rejected" },
-        { key: "restricted", label: "Restricted Accounts" }
-        ];
-      %>
-
+      <div class="row g-5 mb-6" data-verification-summary="cac">
         <% cacSummaryCards.forEach(function (card) { %>
-          <div class="col-6 col-lg-3">
-            <div class="card card-flush h-100">
-              <div class="card-body">
-                <div class="text-muted fw-semibold mb-2">
-                  <%= card.label %>
-                </div>
-                <div
-                  class="fw-bold fs-2 text-gray-900"
-                  data-summary-key="<%= card.key %>"
-                  aria-live="polite"
-                  title="Summary unavailable"
-                >
-                  &mdash;
-                </div>
+        <div class="col-6 col-lg-3">
+          <div class="card card-flush h-100">
+            <div class="card-body">
+              <div class="text-muted fw-semibold mb-2"><%= card.label %></div>
+              <div
+                class="fw-bold fs-2 text-gray-900"
+                data-summary-key="<%= card.key %>"
+                aria-live="polite"
+                title="Summary unavailable"
+              >
+                &mdash;
               </div>
             </div>
           </div>
+        </div>
         <% }); %>
       </div>
 
@@ -118,7 +82,10 @@
                 <select
                   id="verificationStatusFilter"
                   class="form-select form-select-solid"
-                  aria-label="Filter employer verification status" data-control="select2" data-hide-search="true" data-width="100%"
+                  aria-label="Filter employer verification status"
+                  data-control="select2"
+                  data-hide-search="true"
+                  data-width="100%"
                 >
                   <option value="review" selected>Requires review</option>
                   <option value="all">All employers</option>
@@ -346,38 +313,23 @@
       aria-labelledby="facilityPermitVerificationTab"
       tabindex="0"
     >
-
-      <div
-        class="row g-5 mb-6"
-        data-verification-summary="permit"
-      >
-      <%
-        const permitSummaryCards = [
-        { key: "requiresReview", label: "Requires Review" },
-        { key: "verified", label: "Verified Submissions" },
-        { key: "rejected", label: "Rejected Submissions" },
-        { key: "revoked", label: "Revoked Permits" }
-        ];
-      %>
-
+      <div class="row g-5 mb-6" data-verification-summary="permit">
         <% permitSummaryCards.forEach(function (card) { %>
-          <div class="col-6 col-lg-3">
-            <div class="card card-flush h-100">
-              <div class="card-body">
-                <div class="text-muted fw-semibold mb-2">
-                  <%= card.label %>
-                </div>
-                <div
-                  class="fw-bold fs-2 text-gray-900"
-                  data-summary-key="<%= card.key %>"
-                  aria-live="polite"
-                  title="Summary unavailable"
-                >
-                  &mdash;
-                </div>
+        <div class="col-6 col-lg-3">
+          <div class="card card-flush h-100">
+            <div class="card-body">
+              <div class="text-muted fw-semibold mb-2"><%= card.label %></div>
+              <div
+                class="fw-bold fs-2 text-gray-900"
+                data-summary-key="<%= card.key %>"
+                aria-live="polite"
+                title="Summary unavailable"
+              >
+                &mdash;
               </div>
             </div>
           </div>
+        </div>
         <% }); %>
       </div>
 
@@ -407,7 +359,13 @@
                   Filter permits
                 </label>
 
-                <select id="facilityPermitStatusFilter" class="form-select form-select-solid" data-control="select2" data-hide-search="true" data-width="100%">
+                <select
+                  id="facilityPermitStatusFilter"
+                  class="form-select form-select-solid"
+                  data-control="select2"
+                  data-hide-search="true"
+                  data-width="100%"
+                >
                   <option value="review" selected>Requires review</option>
                   <option value="all">All submissions</option>
                   <option value="pending">Pending</option>

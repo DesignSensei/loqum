@@ -1,0 +1,63 @@
+<!-- views/admin/platform-settings/partials/settings-field.ejs -->
+
+<div class="col-12 col-md-6">
+
+  <label
+    for="<%= field.id %>"
+    class="form-label required"
+  >
+    <%= field.label %>
+  </label>
+
+  <% if (field.options.length) { %>
+
+    <select
+      id="<%= field.id %>"
+      name="<%= field.name %>"
+      class="form-select"
+      data-kind="<%= field.kind %>"
+      required
+    >
+      <option value="">Select an option</option>
+
+      <% field.options.forEach(function (option) { %>
+        <option
+          value="<%= option.value %>"
+          <% if (option.currency) { %>
+            data-currency="<%= option.currency %>"
+          <% } %>
+          <% if (option.selected) { %>
+            selected
+          <% } %>
+        >
+          <%= option.label %>
+        </option>
+      <% }); %>
+    </select>
+
+  <% } else { %>
+
+    <input
+      id="<%= field.id %>"
+      name="<%= field.name %>"
+      type="<%= field.type %>"
+      value="<%= field.value %>"
+      data-kind="<%= field.kind %>"
+      min="<%= field.min %>"
+      step="<%= field.step %>"
+      <% if (field.max !== null) { %>
+        max="<%= field.max %>"
+      <% } %>
+      class="form-control"
+      required
+    />
+
+  <% } %>
+
+  <% if (field.help) { %>
+    <div class="form-text">
+      <%= field.help %>
+    </div>
+  <% } %>
+
+</div>

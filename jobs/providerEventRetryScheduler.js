@@ -4,6 +4,7 @@ const ProviderEventService = require("../services/providerEventService");
 const ProviderEventProcessorService = require("../services/providerEventProcessorService");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 const DEFAULT_INTERVAL_MINUTES = 5;
 
@@ -466,6 +467,10 @@ class ProviderEventRetryScheduler {
 
     staleProcessingLimit = DEFAULT_STALE_PROCESSING_LIMIT,
   } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (ProviderEventRetryScheduler.isRunning) {
       logger.info(
         "Provider event retry scheduler skipped because the previous run is still active."

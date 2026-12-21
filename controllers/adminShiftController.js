@@ -218,7 +218,14 @@ function readHandler(queryMethod, viewMethod, template, localName, json) {
             { ...queryInput, category: view.category || queryInput.category },
             view.occurrencePagination || view.pagination,
             pageUrls[localName],
-            filtersByView[localName]
+            filtersByView[localName],
+            {
+              separatePageSize: [
+                "shiftsView",
+                "attentionView",
+                "cancellationsView",
+              ].includes(localName),
+            }
           )
         : null;
 

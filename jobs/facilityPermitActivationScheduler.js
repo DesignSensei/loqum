@@ -6,6 +6,7 @@ const mongoose = require("mongoose");
 const FacilityPermitVerificationService = require("../services/facilityPermitVerificationService");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 const DEFAULT_INTERVAL_MINUTES = 5;
 const DEFAULT_PROCESSING_LIMIT = 100;
@@ -191,6 +192,10 @@ class FacilityPermitActivationScheduler {
     limit = DEFAULT_PROCESSING_LIMIT,
     leaseTtlMs = DEFAULT_LEASE_TTL_MS,
   } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (this.isRunning) {
       return {
         skipped: true,

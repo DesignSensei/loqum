@@ -324,6 +324,8 @@ exports.getProfessionalOnboarding = (req, res) => {
 exports.getEmployerOnboarding = (req, res) => {
   setNoStoreHeaders(res);
 
+  const repeatRegistration = req.businessRegistrationMode === "repeat";
+
   const defaultEmployerType = employerTypes.find((item) => item.enabled === true);
 
   const employerTypeCards = employerTypes.map((item) => ({
@@ -334,15 +336,22 @@ exports.getEmployerOnboarding = (req, res) => {
   return res.render("onboarding/employer", {
     employerTypeCards,
     layout: "layouts/onboarding-layout",
-    title:
-      req.businessRegistrationMode === "repeat"
-        ? "Register a Business"
-        : "Employer Profile",
+    title: repeatRegistration ? "Register a Business" : "Employer Profile",
 
-    businessRegistrationMode:
-      req.businessRegistrationMode === "repeat"
-        ? "repeat"
-        : "initial",
+    businessRegistrationMode: repeatRegistration ? "repeat" : "initial",
+    repeatRegistration,
+
+    registrationHeading: repeatRegistration
+      ? "Register a Business"
+      : "Business Profile",
+
+    registrationFormAction: repeatRegistration
+      ? "/onboarding/employer/register"
+      : "/onboarding/employer",
+
+    cacVerificationUrl: repeatRegistration
+      ? "/onboarding/employer/register/verify-cac"
+      : "/onboarding/employer/verify-cac",
 
     locations: JSON.stringify(locations),
 
@@ -404,10 +413,7 @@ exports.verifyEmployerCAC = async (req, res) => {
     const result = await PreOnboardingCACVerificationService.verifyCAC({
       userId,
       registrationNumber: cacRegistrationNumber,
-      registrationMode:
-        req.businessRegistrationMode === "repeat"
-          ? "repeat"
-          : "initial",
+      registrationMode: req.businessRegistrationMode === "repeat" ? "repeat" : "initial",
     });
 
     /*
@@ -701,16 +707,9 @@ exports.postEmployerOnboarding = async (req, res, next) => {
       });
     }
 
-    const profile = await OnboardingService.completeEmployerOnboarding(
-      userId,
-      req.body,
-      {
-        registrationMode:
-          req.businessRegistrationMode === "repeat"
-            ? "repeat"
-            : "initial",
-      }
-    );
+    const profile = await OnboardingService.completeEmployerOnboarding(userId, req.body, {
+      registrationMode: req.businessRegistrationMode === "repeat" ? "repeat" : "initial",
+    });
 
     if (req.session?.user) {
       req.session.user.employerProfile = profile._id;

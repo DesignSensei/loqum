@@ -28,10 +28,9 @@ function createError(message, statusCode = 400) {
 
 function formatPendingEarnings(groups, walletCurrency) {
   if (!groups.length) {
-    return typeof walletCurrency === "string" &&
-      /^[A-Z]{3}$/.test(walletCurrency)
-        ? formatMoney(0, walletCurrency)
-        : "No pending earnings";
+    return typeof walletCurrency === "string" && /^[A-Z]{3}$/.test(walletCurrency)
+      ? formatMoney(0, walletCurrency)
+      : "No pending earnings";
   }
 
   const amounts = [];
@@ -68,10 +67,7 @@ class ProfessionalFinanceService {
       !professionalProfile.user ||
       String(professionalProfile.user) !== String(actorUser._id)
     ) {
-      throw createError(
-        "This professional account does not belong to you.",
-        403
-      );
+      throw createError("This professional account does not belong to you.", 403);
     }
   }
 
@@ -154,16 +150,10 @@ class ProfessionalFinanceService {
                       $eq: [{ $type: "$countryCode" }, "string"],
                     },
                     {
-                      $eq: [
-                        "$currency",
-                        "$financialParentShift.currency",
-                      ],
+                      $eq: ["$currency", "$financialParentShift.currency"],
                     },
                     {
-                      $eq: [
-                        "$countryCode",
-                        "$financialParentShift.countryCode",
-                      ],
+                      $eq: ["$countryCode", "$financialParentShift.countryCode"],
                     },
                   ],
                 },
@@ -177,19 +167,13 @@ class ProfessionalFinanceService {
                 {
                   $and: [
                     {
-                      $eq: [
-                        "$components.amount",
-                        { $trunc: "$components.amount" },
-                      ],
+                      $eq: ["$components.amount", { $trunc: "$components.amount" }],
                     },
                     {
                       $gt: ["$components.amount", 0],
                     },
                     {
-                      $lte: [
-                        "$components.amount",
-                        Number.MAX_SAFE_INTEGER,
-                      ],
+                      $lte: ["$components.amount", Number.MAX_SAFE_INTEGER],
                     },
                   ],
                 },
@@ -203,11 +187,7 @@ class ProfessionalFinanceService {
             _id: "$financialCurrency",
             total: {
               $sum: {
-                $cond: [
-                  "$validAmount",
-                  "$components.amount",
-                  0,
-                ],
+                $cond: ["$validAmount", "$components.amount", 0],
               },
             },
             invalidCount: {
@@ -237,10 +217,7 @@ class ProfessionalFinanceService {
       currency,
       available: formatMoney(wallet?.availableBalance || 0, currency),
       held: formatMoney(wallet?.pendingBalance || 0, currency),
-      pendingEarnings: formatPendingEarnings(
-        pending,
-        wallet?.currency
-      ),
+      pendingEarnings: formatPendingEarnings(pending, wallet?.currency),
       earned: formatMoney(earnings[0]?.total || 0, currency),
       status: formatStatusLabel(wallet?.status || "not created"),
       minimum: formatMoney(wallet?.minimumWithdrawalAmount || 0, currency),

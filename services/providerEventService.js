@@ -255,6 +255,18 @@ class ProviderEventService {
       return [...new Set(value)].sort();
     };
 
+    // Bank labels are compared conservatively without treating case or whitespace as a conflict.
+    const normalizeBankName = (value) =>
+      typeof value === "string" ? value.trim().replace(/\s+/g, " ").toLowerCase() : null;
+
+    if (previous.bankName != null && incoming.bankName != null) {
+      const previousBank = normalizeBankName(previous.bankName);
+      const incomingBank = normalizeBankName(incoming.bankName);
+      if (!previousBank || !incomingBank || previousBank !== incomingBank) {
+        throw new Error("Duplicate DVA funding has conflicting bankName.");
+      }
+    }
+
     const previousConflicts = normalizeConflicts(previous.dvaFundingIdentityConflicts);
 
     const incomingConflicts = normalizeConflicts(incoming.dvaFundingIdentityConflicts);
@@ -690,7 +702,7 @@ class ProviderEventService {
         $inc: { retryCount: 1 },
       },
       {
-        new: true,
+        returnDocument: "after",
         runValidators: true,
         session: options.session || null,
       }
@@ -1253,7 +1265,7 @@ class ProviderEventService {
     };
 
     const claimOptions = {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
       context: "query",
       session: options.session || null,

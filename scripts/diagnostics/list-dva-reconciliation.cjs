@@ -1,4 +1,4 @@
-// scripts/list-dva-reconciliation.cjs
+// scripts/diagnostics/list-dva-reconciliation.cjs
 
 require("dotenv").config();
 

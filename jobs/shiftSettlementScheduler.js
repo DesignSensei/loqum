@@ -6,6 +6,7 @@ const ShiftSettlementService = require("../services/shiftSettlementService");
 const ShiftSettlementBatchService = require("../services/shiftSettlementBatchService");
 
 const logger = require("../utils/logger");
+const databaseAvailability = require("./databaseAvailability");
 
 const DEFAULT_INTERVAL_MINUTES = 5;
 const DEFAULT_RELEASE_READINESS_LIMIT = 100;
@@ -301,6 +302,10 @@ class ShiftSettlementScheduler {
 
     payoutPolicy = {},
   } = {}) {
+    if (!databaseAvailability.canRun()) {
+      return { skipped: true, reason: "database_unavailable" };
+    }
+
     if (ShiftSettlementScheduler.isRunning) {
       logger.info("Shift settlement scheduler skipped because the previous run is still active.");
 

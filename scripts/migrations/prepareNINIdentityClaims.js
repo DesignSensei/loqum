@@ -1,14 +1,14 @@
-// scripts/prepareNINIdentityClaims.js
+// scripts/migrations/prepareNINIdentityClaims.js
 
 require("dotenv").config();
 
 const mongoose = require("mongoose");
-const KYCVerification = require("../models/KYCVerification");
+const KYCVerification = require("../../models/KYCVerification");
 
 const {
   COLLECTION,
   productionEvidenceFilter,
-} = require("../services/ninIdentityClaimService");
+} = require("../../services/ninIdentityClaimService");
 
 async function prepare() {
   try {

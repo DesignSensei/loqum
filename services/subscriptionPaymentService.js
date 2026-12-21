@@ -3105,7 +3105,7 @@ class SubscriptionPaymentService {
           },
         },
         { $inc: { __v: 1 } },
-        { new: true, session, timestamps: false }
+        { returnDocument: "after", session, timestamps: false }
       ).select("accountStatus");
 
       if (

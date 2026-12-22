@@ -1,0 +1,17 @@
+# .gitattributes
+
+# Automatically detect text files.
+* text=auto
+
+# Enforce Linux-compatible line endings for shell scripts.
+*.sh text eol=lf
+
+# Elastic Beanstalk configuration files.
+.ebextensions/**/*.config text eol=lf
+
+# NGINX configuration files.
+.platform/**/*.conf text eol=lf
+
+# GitHub Actions workflows.
+.github/workflows/*.yml text eol=lf
+.github/workflows/*.yaml text eol=lf

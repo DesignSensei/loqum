@@ -1,0 +1,8 @@
+server {
+    listen 80;
+    server_name demo.findloqum.com;
+    include conf.d/elasticbeanstalk/01-acme-challenge.conf;
+    location / {
+        return 307 https://demo.findloqum.com$request_uri;
+    }
+}

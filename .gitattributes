@@ -15,3 +15,6 @@
 # GitHub Actions workflows.
 .github/workflows/*.yml text eol=lf
 .github/workflows/*.yaml text eol=lf
+
+# NGINX configuration templates.
+.platform/**/*.template text eol=lf

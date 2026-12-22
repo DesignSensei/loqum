@@ -1,3 +1,5 @@
+// middleware/adminMiddleware.js
+
 const mongoose = require("mongoose");
 
 const User = require("../models/User");
@@ -78,7 +80,9 @@ exports.requireActiveAdmin = async (req, res, next) => {
       accountStatus: "active",
       isVerified: true,
       adminInvitationPending: { $ne: true },
-    }).select("role accountStatus isVerified adminLevel adminInvitationPending adminSessionVersion").lean();
+    })
+      .select("role accountStatus isVerified adminLevel adminInvitationPending adminSessionVersion")
+      .lean();
 
     if (!activeAdmin(currentAdmin) || sessionVersion(currentAdmin) !== sessionVersion(req.user)) {
       throw createAdminMiddlewareError({
@@ -97,13 +101,17 @@ exports.requireActiveAdmin = async (req, res, next) => {
 
 // Used only after requireActiveAdmin. Privileged services independently recheck the actor.
 exports.requireSuperAdmin = (req, res, next) => {
-  if (req.adminAccess?.level !== "super_admin" ||
-      req.adminAccess.userId !== String(req.user?._id || "")) {
-    return next(createAdminMiddlewareError({
-      message: "Super Admin access is required.",
-      code: "SUPER_ADMIN_REQUIRED",
-      statusCode: 403,
-    }));
+  if (
+    req.adminAccess?.level !== "super_admin" ||
+    req.adminAccess.userId !== String(req.user?._id || "")
+  ) {
+    return next(
+      createAdminMiddlewareError({
+        message: "Super Admin access is required.",
+        code: "SUPER_ADMIN_REQUIRED",
+        statusCode: 403,
+      })
+    );
   }
   return next();
 };

@@ -1,3 +1,5 @@
+# .github/workflows/deploy-demo.yml
+
 name: Deploy Loqum Demo
 
 on:

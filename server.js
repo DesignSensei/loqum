@@ -163,7 +163,13 @@ async function configureSessionAndRoutes() {
   // Multipart checkout uploads remain subject to CSRF validation.
 
   const csrfProtection = csrf({
-    cookie: true,
+    cookie: {
+      key: "_csrf",
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      secure: IS_PRODUCTION,
+    },
   });
 
   app.use(csrfProtection);

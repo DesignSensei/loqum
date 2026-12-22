@@ -5,10 +5,7 @@ const BusinessRegistration = require("../services/businessRegistrationService");
 const AccountService = require("../services/accountService");
 const SensitiveActionOTPService = require("../services/sensitiveActionOTPService");
 const logger = require("../utils/logger");
-const {
-  resolveWorkspace,
-  buildAccountOverview,
-} = require("../services/workspaceAccessService");
+const { resolveWorkspace, buildAccountOverview } = require("../services/workspaceAccessService");
 const { getCurrentUser, refreshSessionUser, saveSession } = require("../utils/sessionHelper");
 
 function sendBadRequest(res, message) {
@@ -210,7 +207,9 @@ exports.postSendChangeEmailOTP = async (req, res) => {
   } catch (error) {
     logger.error("Send change email OTP error:", error);
 
-    return res.status([400, 403, 429, 502, 503].includes(error.statusCode) ? error.statusCode : 400).json({ success: false, code: error.code, message: error.message || "Unable to send OTP." });
+    return res
+      .status([400, 403, 429, 502, 503].includes(error.statusCode) ? error.statusCode : 400)
+      .json({ success: false, code: error.code, message: error.message || "Unable to send OTP." });
   }
 };
 

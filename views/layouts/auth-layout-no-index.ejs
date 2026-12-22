@@ -4,7 +4,7 @@
 <html lang="en">
   <!--begin::Head-->
   <head>
-    <%- include("../partials/header") %>
+    <%- include("../partials/header", { isAuthLayout: true }) %>
 
     <!-- No page indexing -->
     <%- include("../partials/meta-noindex") %>
@@ -67,8 +67,10 @@
         >
           <!--begin::Background Image-->
           <img
-            src="/assets/images/auth-bg.png"
+            src="/assets/images/auth-bg.webp"
             alt=""
+            fetchpriority="high"
+            loading="eager"
             style="
               position: absolute;
               inset: 0;
@@ -121,9 +123,12 @@
               <!--begin::Person-->
               <div class="d-flex align-items-center gap-4">
                 <img
-                  src="https://placehold.co/48x48"
-                  alt="Loqum healthcare staffing profile"
-                  style="width: 48px; height: 48px; border-radius: 50%; object-fit: cover"
+                  src="/assets/images/auth-profile.webp"
+                  alt="Loqum healthcare staffing"
+                  width="48"
+                  height="48"
+                  class="flex-shrink-0"
+                  style="border-radius: 50%; object-fit: cover"
                 />
                 <div>
                   <p class="mb-0 fw-bold" style="color: #ffffff">Loqum for Healthcare Staffing</p>
@@ -145,7 +150,7 @@
 
     <!--begin::Javascript-->
     <!--begin::Global Javascript Bundle(mandatory for all pages)-->
-    <%- include("../partials/footer") %>
+    <%- include("../partials/footer", { isAuthLayout: true }) %>
     <!--end::Global Javascript Bundle-->
 
     <!--begin::Custom Javascript(used for this page only)-->

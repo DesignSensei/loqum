@@ -1,17 +1,27 @@
 <!-- views/partials/footer.ejs -->
 
+<!-- Core JavaScript dependencies -->
 <script src="/assets/plugins/global/plugins.bundle.js"></script>
 <script src="/assets/js/scripts.bundle.js"></script>
+
+<!-- Dashboard and application-specific dependencies -->
+<% if (locals.isAuthLayout !== true) { %>
 
 <script src="/assets/js/widgets.bundle.js"></script>
 <script src="/assets/js/custom/widgets.js"></script>
 
+<!-- Header notifications -->
 <script src="/js/shared/notifications.js"></script>
+
 <script>
   HeaderNotifications.init();
 </script>
 
+<% } %>
+
+<!-- Shared application notices -->
 <script src="/js/shared/app-notices.js"></script>
+
 <script>
   AppNotices.init();
 </script>

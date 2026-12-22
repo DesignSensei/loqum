@@ -1,18 +1,14 @@
-<!-- views/partials/auth/auth-header.ejs -->
+<!-- views/partials/header.ejs -->
 
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 
 <title><%= title %> | Loqum - Healthcare, on demand</title>
 
+<!-- SEO -->
 <meta
-  content="Loqum is Nigeria's tech-driven marketplace connecting verified healthcare professionals with locum roles. Simplified staffing, automated invoicing, and total rate transparency."
   name="description"
-/>
-
-<meta
-  content="Connecting pharmacies with verified locum pharmacists. Loqum Solutions streamlines your workflow with automated invoicing and real-time booking."
-  property="og:description"
+  content="Loqum connects healthcare employers with verified professionals across Nigeria for locum shifts, temporary placements and permanent jobs."
 />
 
 <meta name="author" content="Loqum" />
@@ -24,26 +20,35 @@
 
 <meta
   property="og:description"
-  content="A faster way for pharmacies to fill shifts and for pharmacists to find flexible work."
+  content="Find healthcare professionals, fill shifts and discover flexible work and permanent opportunities across Nigeria."
 />
+
 <meta property="og:site_name" content="Loqum" />
 
 <!-- Favicon -->
 <link rel="icon" href="/assets/images/favicon-16x16.svg" />
 
-<!-- Fonts -->
+<!-- Font connections -->
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+<!-- Authentication background preload -->
+<% if (locals.isAuthLayout === true) { %>
+<link rel="preload" href="/assets/images/auth-bg.webp" as="image" fetchpriority="high" />
+<% } %>
+
+<!-- Fonts -->
 <link
   href="https://fonts.googleapis.com/css2?family=Fustat:wght@200..800&display=swap"
   rel="stylesheet"
 />
 
-<!-- Styles -->
+<!-- Core styles -->
 <link href="/assets/plugins/global/plugins.bundle.css" rel="stylesheet" />
+
 <link href="/assets/css/style.bundle.css" rel="stylesheet" />
 
-<!-- Meta CSRF token -->
+<!-- CSRF protection -->
 <meta name="csrf-token" content="<%= csrfToken %>" />
 
 <script>

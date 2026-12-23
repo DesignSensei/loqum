@@ -134,7 +134,7 @@ test("professional occurrence DTO retains eligibility evidence after checking ow
 test("case form escapes content, exposes all three issue forms, and hides unavailable controls", () => {
   const filename = path.join(repositoryRoot, "views/partials/cases/occurrence-submission.ejs");
   for (const audience of ["professional", "employer"]) {
-    const html = ejs.render(
+    const html = renderWithSocialMetadata(
       fs.readFileSync(filename, "utf8"),
       {
         csrfToken: "test-csrf",
@@ -147,7 +147,7 @@ test("case form escapes content, exposes all three issue forms, and hides unavai
     assert(html.includes('name="_csrf"'));
     assert(html.includes('name="idempotencyKey"'));
     assert(html.includes("data-evidence-reference"));
-    const unavailable = ejs.render(
+    const unavailable = renderWithSocialMetadata(
       fs.readFileSync(filename, "utf8"),
       { csrfToken: "test-csrf", submissionView: submission(audience, {}, false) },
       { filename }
@@ -426,9 +426,9 @@ test("professional shift details render the selected owned occurrence submission
       '<script src="/js/professional/shift-details.js"></script><script src="/js/shared/cases.js"></script>',
   };
   const filename = path.join(repositoryRoot, "views/professional/shifts/show.ejs");
-  const body = ejs.render(fs.readFileSync(filename, "utf8"), locals, { filename });
+  const body = renderWithSocialMetadata(fs.readFileSync(filename, "utf8"), locals, { filename });
   const layout = path.join(repositoryRoot, "views/layouts/app-layout.ejs");
-  const html = ejs.render(
+  const html = renderWithSocialMetadata(
     fs.readFileSync(layout, "utf8"),
     { ...locals, body },
     { filename: layout }
@@ -436,3 +436,15 @@ test("professional shift details render the selected owned occurrence submission
   assert(html.includes("data-case-submission"));
   assert(html.includes('src="/js/shared/cases.js"'));
 });
+
+
+function renderWithSocialMetadata(template, data, options) {
+  return ejs.render(
+    template,
+    {
+      socialMetadata: require("../../config/socialMetadata"),
+      ...data,
+    },
+    options
+  );
+}

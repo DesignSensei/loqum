@@ -5,25 +5,31 @@
 
 <title><%= title %> | Loqum - Healthcare, on demand</title>
 
-<!-- SEO -->
-<meta
-  name="description"
-  content="Loqum connects healthcare employers with verified professionals across Nigeria for locum shifts, temporary placements and permanent jobs."
-/>
+<!-- General metadata -->
+<meta name="description" content="<%= socialMetadata.description %>" />
+<meta name="author" content="<%= socialMetadata.author %>" />
+<meta name="theme-color" content="<%= socialMetadata.themeColor %>" />
 
-<meta name="author" content="Loqum" />
+<!-- Open Graph / WhatsApp / Facebook / LinkedIn -->
+<meta property="og:type" content="<%= socialMetadata.type %>" />
+<meta property="og:title" content="<%= socialMetadata.title %>" />
+<meta property="og:description" content="<%= socialMetadata.description %>" />
+<meta property="og:url" content="<%= socialMetadata.url %>" />
+<meta property="og:site_name" content="<%= socialMetadata.siteName %>" />
+<meta property="og:locale" content="<%= socialMetadata.locale %>" />
 
-<!-- Open Graph -->
-<meta property="og:type" content="website" />
+<!-- Open Graph image -->
+<meta property="og:image" content="<%= socialMetadata.image %>" />
+<meta property="og:image:secure_url" content="<%= socialMetadata.image %>" />
+<meta property="og:image:type" content="<%= socialMetadata.imageType %>" />
+<meta property="og:image:alt" content="<%= socialMetadata.imageAlt %>" />
 
-<meta property="og:title" content="<%= title || 'Loqum' %>" />
-
-<meta
-  property="og:description"
-  content="Find healthcare professionals, fill shifts and discover flexible work and permanent opportunities across Nigeria."
-/>
-
-<meta property="og:site_name" content="Loqum" />
+<!-- Twitter / X -->
+<meta name="twitter:card" content="<%= socialMetadata.twitterCard %>" />
+<meta name="twitter:title" content="<%= socialMetadata.title %>" />
+<meta name="twitter:description" content="<%= socialMetadata.description %>" />
+<meta name="twitter:image" content="<%= socialMetadata.image %>" />
+<meta name="twitter:image:alt" content="<%= socialMetadata.imageAlt %>" />
 
 <!-- Favicon -->
 <link rel="icon" href="/assets/images/favicon-16x16.svg" />
@@ -45,12 +51,12 @@
 
 <!-- Core styles -->
 <link href="/assets/plugins/global/plugins.bundle.css" rel="stylesheet" />
-
 <link href="/assets/css/style.bundle.css" rel="stylesheet" />
 
 <!-- CSRF protection -->
 <meta name="csrf-token" content="<%= csrfToken %>" />
 
+<!-- Frame protection -->
 <script>
   if (window.top !== window.self) {
     window.top.location.replace(window.self.location.href);

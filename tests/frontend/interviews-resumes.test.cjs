@@ -196,7 +196,7 @@ function renderPage(view, data, audience = "professional") {
 
   const filename = path.join(repositoryRoot, "views", `${view}.ejs`);
 
-  const body = ejs.render(
+  const body = renderWithSocialMetadata(
     fs.readFileSync(filename, "utf8"),
     locals,
 
@@ -207,7 +207,7 @@ function renderPage(view, data, audience = "professional") {
 
   const layout = path.join(repositoryRoot, "views/layouts/app-layout.ejs");
 
-  const html = ejs.render(
+  const html = renderWithSocialMetadata(
     fs.readFileSync(layout, "utf8"),
 
     {
@@ -514,3 +514,15 @@ test("interview, recruitment and resume views enforce rendering and ownership sa
 
   console.log(`Previews: ${previewOutputDirectory || "not requested"}`);
 });
+
+
+function renderWithSocialMetadata(template, data, options) {
+  return ejs.render(
+    template,
+    {
+      socialMetadata: require("../../config/socialMetadata"),
+      ...data,
+    },
+    options
+  );
+}

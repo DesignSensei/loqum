@@ -68,6 +68,7 @@ function fixture({
   };
 
   const app = {
+    locals: {},
     set() {},
     disable() {},
 
@@ -231,6 +232,10 @@ function fixture({
     __dirname: "/fixture",
 
     require(name) {
+      if (name === "./config/socialMetadata") {
+        return require("../../config/socialMetadata");
+      }
+
       if (name.startsWith("./routes/")) {
         return middleware;
       }

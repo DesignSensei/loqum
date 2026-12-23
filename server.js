@@ -19,6 +19,8 @@ const mongoose = require("mongoose");
 // Configure Mongoose before importing jobs, routes and models.
 const connectDB = require("./config/db");
 
+const socialMetadata = require("./config/socialMetadata");
+
 const { startBackgroundJobs, stopBackgroundJobs } = require("./jobs");
 
 const attachViewLocals = require("./middleware/viewLocalsMiddleware");
@@ -91,6 +93,9 @@ app.use(express.static(path.join(__dirname, "public")));
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
+
+// Application-wide view configuration.
+app.locals.socialMetadata = socialMetadata;
 
 app.use(expressLayouts);
 

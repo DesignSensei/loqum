@@ -147,13 +147,13 @@ let renderCount = 0;
 
 function render(view, locals) {
   const filename = path.join(repository, "views", view + ".ejs");
-  const body = ejs.render(
+  const body = renderWithSocialMetadata(
     fs.readFileSync(filename, "utf8"),
     { ...baseLocals, ...locals },
     { filename }
   );
   const layoutFilename = path.join(repository, "views/layouts/app-layout.ejs");
-  const html = ejs.render(
+  const html = renderWithSocialMetadata(
     fs.readFileSync(layoutFilename, "utf8"),
     { ...baseLocals, ...locals, body },
     { filename: layoutFilename }
@@ -598,3 +598,15 @@ async function checkCancellation() {
   console.error(failure);
   process.exitCode = 1;
 });
+
+
+function renderWithSocialMetadata(template, data, options) {
+  return ejs.render(
+    template,
+    {
+      socialMetadata: require("../../config/socialMetadata"),
+      ...data,
+    },
+    options
+  );
+}

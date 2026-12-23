@@ -1,3 +1,5 @@
+// utils/statusHelper.js
+
 const badgeClass = {
   pending: "badge-light-warning",
   not_started: "badge-light-warning",
@@ -186,7 +188,9 @@ exports.getProfessionalKycStatus = (profile, verificationStatus = null) => {
   const ninStatus = !hasReadiness
     ? "unavailable"
     : ninEvidenceConfirmed
-      ? sandboxNIN ? "sandbox" : "recorded"
+      ? sandboxNIN
+        ? "sandbox"
+        : "recorded"
       : accountActive
         ? "needs_review"
         : "unavailable";

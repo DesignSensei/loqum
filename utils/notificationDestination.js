@@ -1,3 +1,5 @@
+// utils/notificationDestination.js
+
 const LEGACY_PATHS = Object.freeze({
   "/professional/wallet": "/professional/billing",
   "/professional/earnings": "/professional/billing",
@@ -32,10 +34,7 @@ function normalizeNotificationDestination(value) {
       return null;
     }
 
-    const pathname = Object.prototype.hasOwnProperty.call(
-      LEGACY_PATHS,
-      url.pathname
-    )
+    const pathname = Object.prototype.hasOwnProperty.call(LEGACY_PATHS, url.pathname)
       ? LEGACY_PATHS[url.pathname]
       : url.pathname;
 

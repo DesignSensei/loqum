@@ -1347,6 +1347,110 @@ var EmployerBilling = (function () {
 
     if (!table || !modal || !content) return;
 
+    var retryButton = modal.querySelector(".js-modal-withdrawal-retry");
+    var recoveryForm = document.querySelector("#kt_withdrawal_recovery_form");
+    var recoveryInput = recoveryForm?.querySelector('[name="retryTransactionId"]');
+    var recoveryBusy = false;
+
+    function resetModalRetry() {
+      if (!retryButton) return;
+
+      retryButton.classList.add("d-none");
+      retryButton.disabled = true;
+      delete retryButton.dataset.retryTransactionId;
+    }
+
+    async function retryWithdrawal(transactionId) {
+      if (
+        recoveryBusy ||
+        !recoveryForm ||
+        !recoveryInput ||
+        !/^[a-fA-F0-9]{24}$/.test(transactionId || "")
+      ) return;
+
+      recoveryBusy = true;
+
+      var submitted = false;
+      var message =
+        "We will verify and, if necessary, retry your existing withdrawal. " +
+        "Your wallet will not be debited again.";
+
+      try {
+        var confirmed;
+
+        if (window.Swal) {
+          var result = await Swal.fire({
+            title: "Retry Withdrawal?",
+            text: message,
+            icon: "question",
+            showCancelButton: true,
+            confirmButtonText: "Retry Withdrawal",
+            cancelButtonText: "Cancel",
+            buttonsStyling: false,
+            customClass: {
+              confirmButton: "btn btn-primary",
+              cancelButton: "btn btn-light",
+            },
+          });
+
+          confirmed = result.isConfirmed;
+        } else {
+          confirmed = window.confirm(message);
+        }
+
+        if (!confirmed) return;
+
+        recoveryInput.value = transactionId;
+
+        document.querySelectorAll(
+          ".js-withdrawal-retry, .js-modal-withdrawal-retry"
+        ).forEach(function (button) {
+          button.disabled = true;
+        });
+
+        if (retryButton && !retryButton.classList.contains("d-none")) {
+          retryButton.textContent = "Processing...";
+        }
+
+        HTMLFormElement.prototype.submit.call(recoveryForm);
+        submitted = true;
+      } catch (error) {
+        document.querySelectorAll(".js-withdrawal-retry").forEach(function (button) {
+          button.disabled = false;
+        });
+
+        if (retryButton && !retryButton.classList.contains("d-none")) {
+          retryButton.disabled = false;
+          retryButton.textContent = "Retry Withdrawal";
+        }
+
+        showAlert({
+          text: "Unable to retry the withdrawal. Refresh your billing page before trying again.",
+          icon: "warning",
+        });
+      } finally {
+        if (!submitted) recoveryBusy = false;
+      }
+    }
+
+    table.querySelectorAll(".js-transaction-action-view").forEach(function (button) {
+      button.addEventListener("click", function () {
+        button.closest(".js-transaction-row")
+          ?.querySelector(".js-transaction-details-trigger")
+          ?.click();
+      });
+    });
+
+    table.querySelectorAll(".js-withdrawal-retry").forEach(function (button) {
+      button.addEventListener("click", function () {
+        retryWithdrawal(button.dataset.retryTransactionId);
+      });
+    });
+
+    retryButton?.addEventListener("click", function () {
+      retryWithdrawal(retryButton.dataset.retryTransactionId);
+    });
+
     // Allow users to click anywhere on a transaction row.
     // The actual button also supports keyboard activation.
 
@@ -1356,7 +1460,7 @@ var EmployerBilling = (function () {
       if (!row || !table.contains(row)) return;
 
       if (
-        event.target.closest("button, a, input, select, textarea, [role='button']")
+        event.target.closest("button, a, input, select, textarea, [role='button'], .js-transaction-actions")
       ) return;
 
       if (window.getSelection()?.toString()) return;
@@ -1376,10 +1480,24 @@ var EmployerBilling = (function () {
       content.replaceChildren(
         template.content.cloneNode(true)
       );
+
+      resetModalRetry();
+
+      var rowRetry = row.querySelector(".js-withdrawal-retry");
+
+      if (retryButton && recoveryForm && rowRetry && !recoveryBusy) {
+        retryButton.dataset.retryTransactionId =
+          rowRetry.dataset.retryTransactionId;
+
+        retryButton.textContent = "Retry Withdrawal";
+        retryButton.disabled = false;
+        retryButton.classList.remove("d-none");
+      }
     });
 
     modal.addEventListener("hidden.bs.modal", function () {
       content.replaceChildren();
+      resetModalRetry();
     });
   }
 

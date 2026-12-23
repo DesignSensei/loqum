@@ -417,6 +417,11 @@ class WithdrawalReversalCronService {
         results.items.push(failedResult);
 
         logger.error("Withdrawal reconciliation cron item failed:", {
+          errorCode: error?.code || null,
+          statusCode: error?.statusCode || null,
+          providerErrorCode: error?.providerErrorCode || null,
+          providerStatusCode: error?.providerStatusCode || null,
+
           transactionId: failedResult.transactionId,
 
           error: error.message,

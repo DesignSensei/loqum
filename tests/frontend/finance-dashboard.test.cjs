@@ -816,6 +816,7 @@ async function renderPreview(name, view, data) {
 
     {
       ...appLocals,
+      socialMetadata: require(path.join(root, "config/socialMetadata.js")),
       body,
     }
   );

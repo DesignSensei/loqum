@@ -889,14 +889,13 @@ class EmployerBillingService {
 
       message: dvaStatus?.message || "Your dedicated virtual account is being set up.",
 
-      supportMessage:
-        dvaStatus?.retryAvailableAt
-          ? "You can check your account status from the time shown below."
-          : dvaStatus?.canReconcile
-            ? "Check your account status to continue."
-            : dvaStatus?.requiresReconciliation
-              ? "Contact support if the issue persists."
-              : "",
+      supportMessage: dvaStatus?.retryAvailableAt
+        ? "You can check your account status from the time shown below."
+        : dvaStatus?.canReconcile
+          ? "Check your account status to continue."
+          : dvaStatus?.requiresReconciliation
+            ? "Contact support if the issue persists."
+            : "",
 
       hasDVA: Boolean(dva),
 
@@ -938,9 +937,7 @@ class EmployerBillingService {
 
       setupButtonLabel,
       setupProgressLabel:
-        dvaStatus?.requiresReconciliation === true
-          ? "Checking..."
-          : "Setting up...",
+        dvaStatus?.requiresReconciliation === true ? "Checking..." : "Setting up...",
 
       canRetrySetup,
 
@@ -959,8 +956,7 @@ class EmployerBillingService {
         ? EmployerBillingService.formatAmount(value, currency)
         : null;
 
-    const formatDate = (value) =>
-      value ? EmployerBillingService.formatDateTime(value) : null;
+    const formatDate = (value) => (value ? EmployerBillingService.formatDateTime(value) : null);
 
     const addSection = (title, items) => {
       const fields = items.filter(
@@ -987,7 +983,7 @@ class EmployerBillingService {
       field("Payment method", EmployerBillingService.getPaymentRailLabel(transaction.paymentRail)),
       field("Date and time", createdAt),
       field("Payment provider", provider),
-      field("Amount credited", creditedAmount)
+      field("Amount credited", creditedAmount),
     ]);
 
     // DVA funding credits the gross amount. Provider processing costs
@@ -996,9 +992,7 @@ class EmployerBillingService {
     if (!isFunding) {
       const isWithdrawal = transaction.type === "withdrawal";
 
-      const hasFee =
-        Number.isSafeInteger(transaction.providerFee) &&
-        transaction.providerFee > 0;
+      const hasFee = Number.isSafeInteger(transaction.providerFee) && transaction.providerFee > 0;
 
       const hasDifferentNet =
         Number.isSafeInteger(transaction.netAmount) &&
@@ -1009,11 +1003,9 @@ class EmployerBillingService {
         addSection("Payment breakdown", [
           field(
             isWithdrawal ? "Bank payout amount" : "Net transaction amount",
-            isWithdrawal || hasDifferentNet
-              ? formatMinor(transaction.netAmount)
-              : null
+            isWithdrawal || hasDifferentNet ? formatMinor(transaction.netAmount) : null
           ),
-          field("Provider fee", hasFee ? formatMinor(transaction.providerFee) : null)
+          field("Provider fee", hasFee ? formatMinor(transaction.providerFee) : null),
         ]);
       }
     }
@@ -1021,15 +1013,14 @@ class EmployerBillingService {
     addSection("References", [
       field("Transaction reference", transaction.reference, true),
       field("Payment reference", provider ? transaction.paystackReference : null, true),
-      field("Transfer reference", provider ? transaction.paystackTransferReference : null, true)
+      field("Transfer reference", provider ? transaction.paystackTransferReference : null, true),
     ]);
 
     const purposeLabel = transaction.purpose
       ? EmployerBillingService.getTransactionPurposeLabel(transaction.purpose)
       : null;
 
-    const typeLabel =
-      EmployerBillingService.getTransactionTypeLabel(transaction.type);
+    const typeLabel = EmployerBillingService.getTransactionTypeLabel(transaction.type);
 
     addSection("Related information", [
       field("Purpose", !isFunding && purposeLabel !== typeLabel ? purposeLabel : null),
@@ -1037,7 +1028,7 @@ class EmployerBillingService {
       field("Shift role", transaction.shift?.roleTitle),
       field("Occurrence reference", transaction.shiftOccurrence?.referenceCode, true),
       field("Shift start", formatDate(transaction.shiftOccurrence?.startTime)),
-      field("Settlement batch reference", transaction.settlementBatch?.referenceCode, true)
+      field("Settlement batch reference", transaction.settlementBatch?.referenceCode, true),
     ]);
 
     // Show meaningful lifecycle times without repeating the displayed date.
@@ -1047,7 +1038,7 @@ class EmployerBillingService {
       field("Completed at", formatDate(transaction.completedAt)),
       field("Failed at", formatDate(transaction.failedAt)),
       field("Reversed at", formatDate(transaction.reversedAt)),
-      field("Cancelled at", formatDate(transaction.cancelledAt))
+      field("Cancelled at", formatDate(transaction.cancelledAt)),
     ].filter(({ value }) => value !== createdAt);
 
     addSection("Timeline", timeline);
@@ -1078,6 +1069,15 @@ class EmployerBillingService {
       groupReference: transaction.groupReference || null,
 
       type: transaction.type,
+
+      withdrawalRecoveryId: String(transaction._id),
+
+      canRecoverWithdrawal:
+        transaction.type === "withdrawal" &&
+        transaction.direction === "debit" &&
+        transaction.paymentRail === "paystack_transfer" &&
+        transaction.provider === "paystack" &&
+        ["pending", "processing"].includes(transaction.status),
 
       typeLabel: EmployerBillingService.getTransactionTypeLabel(transaction.type),
 
@@ -1176,7 +1176,10 @@ class EmployerBillingService {
       completedAt: transaction.completedAt || null,
 
       completedAtDisplay: EmployerBillingService.formatDateTime(transaction.completedAt),
-      detailsSections: EmployerBillingService.buildTransactionDetailsSections(transaction, currency),
+      detailsSections: EmployerBillingService.buildTransactionDetailsSections(
+        transaction,
+        currency
+      ),
     };
   }
 
@@ -2464,15 +2467,8 @@ class EmployerBillingService {
 
   /* ---------- Shared subscription page data ---------- */
 
-  static async buildSubscriptionPageData({
-    profile,
-    currentTime,
-  }) {
-    const [
-      subscription,
-      subscriptionPlans,
-      subscriptionPaymentHistory,
-    ] = await Promise.all([
+  static async buildSubscriptionPageData({ profile, currentTime }) {
+    const [subscription, subscriptionPlans, subscriptionPaymentHistory] = await Promise.all([
       EmployerBillingService.getSubscriptionBillingView({
         employerProfileId: profile._id,
         currentTime,
@@ -2518,11 +2514,10 @@ class EmployerBillingService {
     // Preserve the wallet availability behaviour of the original billing page.
     await WalletService.createEmployerWalletIfMissing(profile);
 
-    const subscriptionData =
-      await EmployerBillingService.buildSubscriptionPageData({
-        profile,
-        currentTime: now,
-      });
+    const subscriptionData = await EmployerBillingService.buildSubscriptionPageData({
+      profile,
+      currentTime: now,
+    });
 
     return {
       pageTitle: "Subscriptions",
@@ -2665,9 +2660,7 @@ class EmployerBillingService {
 
       dvaStatus: dva.status,
 
-      message:
-        dva.failureReason ||
-        "Bank account setup is pending. Check Billing for updates.",
+      message: dva.failureReason || "Bank account setup is pending. Check Billing for updates.",
     };
   }
 

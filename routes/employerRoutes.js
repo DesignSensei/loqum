@@ -568,6 +568,12 @@ router.post(
 
 router.post("/billing/withdraw", canManageWallet, employerBillingController.initiateWithdrawal);
 
+router.post(
+  "/billing/withdraw/recover",
+  canManageWallet,
+  employerBillingController.recoverWithdrawal
+);
+
 // ───────────────────── EMPLOYER REFUND RECOVERY ─────────────────────
 
 router.get(

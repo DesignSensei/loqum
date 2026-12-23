@@ -293,8 +293,65 @@ function normalizeWithdrawalAmountToMinorUnit(value) {
   return money.toMinorUnit(amount);
 }
 
+function getWithdrawalReferenceScope(req) {
+  const employerProfile = getEmployerProfileFromRequest(req);
+
+  return {
+    userId: String(req.user._id),
+    employerId: String(employerProfile._id),
+  };
+}
+
+function ensureWithdrawalRequestReference(req) {
+  const scope = getWithdrawalReferenceScope(req);
+  const current = req.session.employerWithdrawalReference;
+
+  if (
+    !current ||
+    current.userId !== scope.userId ||
+    current.employerId !== scope.employerId ||
+    typeof current.reference !== "string"
+  ) {
+    req.session.employerWithdrawalReference = {
+      ...scope,
+      reference: crypto.randomUUID(),
+    };
+  }
+
+  return req.session.employerWithdrawalReference.reference;
+}
+
 function buildWithdrawalRequestReference(req) {
-  return cleanString(req.body.requestReference) || `employer_withdrawal_${crypto.randomUUID()}`;
+  const scope = getWithdrawalReferenceScope(req);
+  const current = req.session.employerWithdrawalReference;
+  const supplied = req.body?.requestReference;
+
+  if (
+    typeof supplied !== "string" ||
+    !current ||
+    current.userId !== scope.userId ||
+    current.employerId !== scope.employerId ||
+    supplied !== current.reference
+  ) {
+    throw billingError(
+      "This withdrawal form has expired. Reload your wallet and review transaction history before trying again.",
+      "WITHDRAWAL_FORM_EXPIRED",
+      409
+    );
+  }
+
+  return supplied;
+}
+
+function rotateWithdrawalRequestReference(req, originalReference) {
+  const current = req.session.employerWithdrawalReference;
+
+  if (current?.reference === originalReference) {
+    req.session.employerWithdrawalReference = {
+      ...current,
+      reference: crypto.randomUUID(),
+    };
+  }
 }
 
 function sendBadRequest(res, message, extra = {}) {
@@ -380,7 +437,13 @@ exports.getBilling = async (req, res, next) => {
       includeSubscription: false,
     });
 
+    const withdrawalRequestReference =
+      req.employerContext?.canManageWallet === true
+        ? ensureWithdrawalRequestReference(req)
+        : null;
+
     return res.render("employer/billing/index", {
+      withdrawalRequestReference,
       layout: "layouts/app-layout",
 
       title: "Wallet",
@@ -652,6 +715,9 @@ exports.initiateWithdrawal = async (req, res) => {
       },
     });
 
+    // Rotate only after the reservation has been confirmed.
+    rotateWithdrawalRequestReference(req, requestReference);
+
     let transferResult = null;
 
     try {
@@ -663,30 +729,30 @@ exports.initiateWithdrawal = async (req, res) => {
         },
       });
     } catch (transferError) {
-      logger.error("Employer withdrawal Paystack transfer submission failed:", transferError);
+      // Provider submission and reconciliation remain service-owned.
+      // Never reverse a recorded withdrawal from the controller.
 
-      await WalletWithdrawalService.reverseFailedWithdrawal({
-        withdrawalTransactionId: withdrawalResult.transaction._id,
-
-        reversalReason:
-          transferError.message ||
-          "Withdrawal could not be submitted to Paystack. Wallet balance reversed.",
-
-        metadata: {
-          source: "employer_billing_withdrawal_transfer_failure",
-
-          transferSubmissionFailed: true,
-        },
+      logger.error("Employer withdrawal confirmation failed:", {
+        name: transferError?.name || "Error",
+        code: transferError?.code || null,
+        statusCode: transferError?.statusCode || null,
+        providerErrorCode: transferError?.providerErrorCode || null,
+        providerStatusCode: transferError?.providerStatusCode || null,
       });
 
-      return res.status(400).json({
-        success: false,
+      return res.status(202).json({
+        success: true,
+
+        pending: true,
 
         message:
-          transferError.message ||
-          "Withdrawal could not be submitted. Your wallet balance has been reversed.",
+          "Your withdrawal has been recorded, but transfer confirmation is still pending. Check your transaction history before submitting another withdrawal.",
 
-        redirectUrl: `${EMPLOYER_BILLING_URL}` + "?failed=withdrawal#withdrawal-status",
+        transactionId: String(withdrawalResult.transaction._id),
+
+        redirectUrl:
+          EMPLOYER_BILLING_URL +
+          "?pending=withdrawal#recent-transactions",
       });
     }
 
@@ -1456,5 +1522,81 @@ exports.verifySubscriptionPayment = async (req, res) => {
 
       fallbackCode: "SUBSCRIPTION_PAYMENT_VERIFICATION_FAILED",
     });
+  }
+};
+
+
+/* ---------- Recover existing employer withdrawal ---------- */
+
+exports.recoverWithdrawal = async (req, res) => {
+  try {
+    setNoStoreHeaders(res);
+    assertCanManageWallet(req);
+
+    const employerProfile = getEmployerProfileFromRequest(req);
+    const transactionId = req.body?.retryTransactionId;
+
+    if (
+      typeof transactionId !== "string" ||
+      !/^[a-fA-F0-9]{24}$/.test(transactionId)
+    ) {
+      return res.status(400).send("Invalid withdrawal reference.");
+    }
+
+    const Wallet = require("../models/Wallet");
+    const Transaction = require("../models/Transaction");
+
+    const wallets = await Wallet.find({
+      ownerType: "employer",
+      employer: employerProfile._id,
+    }).select("_id").lean();
+
+    const withdrawal = await Transaction.findOne({
+      _id: transactionId,
+      wallet: { $in: wallets.map((wallet) => wallet._id) },
+      type: "withdrawal",
+      direction: "debit",
+      paymentRail: "paystack_transfer",
+      provider: "paystack",
+      status: { $in: ["pending", "processing"] },
+    }).select("_id status").lean();
+
+    if (!withdrawal) {
+      return res.redirect(
+        303,
+        EMPLOYER_BILLING_URL + "#recent-transactions"
+      );
+    }
+
+    try {
+      await PaystackTransferService.initiateWithdrawalTransfer({
+        withdrawalTransactionId: withdrawal._id,
+        metadata: {
+          source: "employer_withdrawal_recovery",
+        },
+      });
+    } catch (error) {
+      logger.error("Employer withdrawal recovery unconfirmed:", {
+        name: error?.name || "Error",
+        code: error?.code || null,
+        statusCode: error?.statusCode || null,
+        providerErrorCode: error?.providerErrorCode || null,
+        providerStatusCode: error?.providerStatusCode || null,
+      });
+    }
+
+    return res.redirect(
+      303,
+      EMPLOYER_BILLING_URL + "#recent-transactions"
+    );
+  } catch (error) {
+    logger.error("Employer withdrawal recovery failed:", {
+      name: error?.name || "Error",
+      code: error?.code || null,
+      statusCode: error?.statusCode || null,
+    });
+
+    return res.status(error.statusCode === 403 ? 403 : 500)
+      .send("Unable to check withdrawal status.");
   }
 };

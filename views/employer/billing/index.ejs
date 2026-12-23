@@ -551,6 +551,11 @@
       <div class="modal-content">
         <form id="kt_wallet_withdrawal_form" method="POST" action="/employer/billing/withdraw">
           <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+          <input
+            type="hidden"
+            name="requestReference"
+            value="<%= typeof withdrawalRequestReference !== 'undefined' ? withdrawalRequestReference || '' : '' %>"
+          />
 
           <div class="modal-header">
             <h2 class="fw-bold">Withdraw to Bank Account</h2>
@@ -753,6 +758,35 @@
                 <span class="badge <%= transaction.statusBadgeClass %>">
                   <%= transaction.statusLabel %>
                 </span>
+
+                <% if (
+                  typeof withdrawalRequestReference !== "undefined" &&
+                  withdrawalRequestReference &&
+                  transaction.canRecoverWithdrawal
+                ) { %>
+                  <form
+                    method="POST"
+                    action="/employer/billing/withdraw/recover"
+                    class="mt-2"
+                  >
+                    <input
+                      type="hidden"
+                      name="_csrf"
+                      value="<%= csrfToken %>"
+                    />
+                    <input
+                      type="hidden"
+                      name="retryTransactionId"
+                      value="<%= transaction.withdrawalRecoveryId %>"
+                    />
+                    <button
+                      type="submit"
+                      class="btn btn-sm btn-light-primary"
+                    >
+                      Check Withdrawal Status
+                    </button>
+                  </form>
+                <% } %>
               </td>
 
               <td>

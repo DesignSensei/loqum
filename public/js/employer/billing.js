@@ -623,8 +623,14 @@ var EmployerBilling = (function () {
             setButtonLoading(walletWithdrawalSubmitButton, false);
 
             showAlert({
-              text: response.data.message || "Withdrawal request submitted successfully.",
-              icon: "success",
+              text:
+                response.data.message ||
+                "Withdrawal request submitted successfully.",
+
+              icon:
+                response.status === 202 || response.data.pending === true
+                  ? "info"
+                  : "success",
             }).then(function () {
               window.location.href =
                 response.data.redirectUrl ||

@@ -1037,12 +1037,31 @@ class PaystackTransferService {
       });
     } catch (error) {
       // Preserve reservations until provider reconciliation.
+      // Retain only safe provider diagnostic information.
 
-      throw new Error(
+      const submissionError = new Error(
         recoverySubmission
           ? "Paystack same-reference recovery submission could not be conclusively confirmed. The wallet reservation remains intact and the deterministic Transfer reference must be reconciled again."
           : "Paystack withdrawal Transfer submission could not be conclusively confirmed. The wallet reservation remains intact, and the next attempt must verify the deterministic Transfer reference before any new submission."
       );
+
+      submissionError.name = "PaystackTransferSubmissionError";
+      submissionError.code = "PAYSTACK_TRANSFER_SUBMISSION_UNCONFIRMED";
+
+      submissionError.providerErrorCode =
+        typeof error?.code === "string" &&
+        /^[A-Z0-9_]{1,80}$/.test(error.code)
+          ? error.code
+          : null;
+
+      submissionError.providerStatusCode =
+        Number.isInteger(error?.providerStatusCode)
+          ? error.providerStatusCode
+          : null;
+
+      submissionError.statusCode = 502;
+
+      throw submissionError;
     }
 
     const outcome = PaystackTransferService.normalizeTransferOutcome(transfer);

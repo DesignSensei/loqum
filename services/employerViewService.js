@@ -916,13 +916,20 @@ class EmployerViewService {
       canManageWallet,
       canPostShifts,
 
-      postShiftLockedMessage: !employerKycStatus.accountActive
-        ? "Your business account must be active."
-        : !employerKycStatus.isEligible
-          ? "Complete business verification to post shifts."
-          : !preliminaryCanPostShifts
-            ? "Your account cannot currently post shifts."
-            : "At least one eligible branch is required.",
+      postShiftLockedMessage:
+        !employerKycStatus.cacVerified && !employerKycStatus.sandbox
+          ? employerKycStatus.items?.[0]?.status === "needs_review"
+            ? "CAC verification needs review."
+            : employerKycStatus.items?.[0]?.status === "rejected"
+              ? "CAC verification failed. Contact Support."
+              : employerKycStatus.items?.[0]?.status === "pending"
+                ? "CAC verification pending."
+                : "CAC verification required."
+          : !employerKycStatus.accountActive
+            ? "Business account inactive."
+            : !preliminaryCanPostShifts
+              ? "You do not have posting access."
+              : "An active branch with valid permits is required.",
     };
   }
 

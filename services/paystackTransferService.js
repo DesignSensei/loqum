@@ -9,6 +9,8 @@ const PaystackService = require("./paystackService");
 const WalletService = require("./walletService");
 const WalletWithdrawalService = require("./walletWithdrawalService");
 
+const logger = require("../utils/logger");
+
 class PaystackTransferService {
   /* ---------- NORMALIZATION ---------- */
 
@@ -1039,6 +1041,33 @@ class PaystackTransferService {
       // Preserve reservations until provider reconciliation.
       // Retain only safe provider diagnostic information.
 
+      if (process.env.APP_ENV === "demo" && originalMode === "test") {
+        const rawMessage = error?.providerResponse?.message;
+
+        const providerErrorMessage =
+          typeof rawMessage === "string"
+            ? rawMessage
+                .replace(/[\r\n\t]/g, " ")
+                .replace(/\b(?:sk|pk)_(?:test|live)_[a-zA-Z0-9]+\b/g, "[REDACTED]")
+                .replace(/\b(?:RCP|TRF)_[a-zA-Z0-9]+\b/g, "[REDACTED]")
+                .replace(/\b\d{10,}\b/g, "[REDACTED]")
+                .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[REDACTED]")
+                .slice(0, 300)
+            : null;
+
+        logger.warn("Paystack demo withdrawal submission diagnostic:", {
+          transactionId: String(withdrawalTransaction._id),
+          transferReference: authoritativeTransferReference,
+          providerMode: originalMode,
+          payoutAmountMinor: PaystackTransferService.getPayoutAmount(withdrawalTransaction),
+          currency: withdrawalTransaction.currency,
+          providerErrorCode: error?.code || null,
+          providerStatusCode: error?.providerStatusCode || null,
+          providerErrorMessage,
+          recoverySubmission: Boolean(recoverySubmission),
+        });
+      }
+
       const submissionError = new Error(
         recoverySubmission
           ? "Paystack same-reference recovery submission could not be conclusively confirmed. The wallet reservation remains intact and the deterministic Transfer reference must be reconciled again."
@@ -1049,15 +1078,11 @@ class PaystackTransferService {
       submissionError.code = "PAYSTACK_TRANSFER_SUBMISSION_UNCONFIRMED";
 
       submissionError.providerErrorCode =
-        typeof error?.code === "string" &&
-        /^[A-Z0-9_]{1,80}$/.test(error.code)
-          ? error.code
-          : null;
+        typeof error?.code === "string" && /^[A-Z0-9_]{1,80}$/.test(error.code) ? error.code : null;
 
-      submissionError.providerStatusCode =
-        Number.isInteger(error?.providerStatusCode)
-          ? error.providerStatusCode
-          : null;
+      submissionError.providerStatusCode = Number.isInteger(error?.providerStatusCode)
+        ? error.providerStatusCode
+        : null;
 
       submissionError.statusCode = 502;
 

@@ -1,13 +1,16 @@
 <!-- views/auth/two-factor.ejs -->
-<div class="d-flex flex-center flex-column flex-lg-row-fluid">
+
+<div class="d-flex flex-center flex-column flex-lg-row-fluid w-100">
   <div class="text-center mb-10">
     <img alt="Logo" src="/assets/images/logo_purple.png" class="h-30px h-lg-40px" />
   </div>
 
   <!--begin::Body-->
-  <div class="d-flex flex-column flex-lg-row-fluid w-75 w-lg-500px p-10 order-1 order-lg-1">
-    <!--begin::Form-->
-    <div class="d-flex flex-center flex-column flex-lg-row-fluid">
+  <div
+    class="d-flex flex-column flex-lg-row-fluid w-100 w-lg-500px p-0 p-lg-10 order-1 order-lg-1"
+    style="max-width: 500px"
+  >
+    <div class="d-flex flex-center flex-column flex-lg-row-fluid w-100">
       <!--begin::Form-->
       <form
         class="form w-100 mb-13"
@@ -21,8 +24,10 @@
         <!--begin::Heading-->
         <div class="text-center mb-10">
           <h1 class="text-gray-900 mb-3">Two-Factor Verification</h1>
+
           <div class="text-muted fw-semibold fs-5 mb-5">Enter the verification code we sent to</div>
-          <div class="fw-bold text-gray-900 fs-3">
+
+          <div class="fw-bold text-gray-900 fs-3 text-break">
             <%= user.email.replace(/(.{3}).+(@.+)/, '$1*****$2') %>
           </div>
         </div>
@@ -30,78 +35,41 @@
 
         <!--begin::Section-->
         <div class="mb-10">
-          <div class="fw-bold text-start text-gray-900 fs-6 mb-1 ms-1">
+          <div class="fw-bold text-start text-gray-900 fs-6 mb-3">
             Type your 6 digit security code
           </div>
-          <div class="d-flex flex-wrap flex-stack">
+
+          <div class="d-flex flex-nowrap justify-content-between gap-2 w-100">
+            <% for (let i = 1; i <= 6; i++) { %>
             <input
               type="text"
-              name="code_1"
+              name="code_<%= i %>"
+              inputmode="numeric"
+              pattern="[0-9]"
               min="0"
               max="9"
               maxlength="1"
-              class="form-control bg-transparent h-60px w-60px fs-2qx text-center mx-1 my-2"
+              aria-label="Security code digit <%= i %>"
+              class="form-control bg-transparent fs-2 text-center px-0"
+              style="flex: 1 1 0; width: 0; min-width: 0; max-width: 60px; height: 56px"
               value=""
             />
-            <input
-              type="text"
-              name="code_2"
-              min="0"
-              max="9"
-              maxlength="1"
-              class="form-control bg-transparent h-60px w-60px fs-2qx text-center mx-1 my-2"
-              value=""
-            />
-            <input
-              type="text"
-              name="code_3"
-              min="0"
-              max="9"
-              maxlength="1"
-              class="form-control bg-transparent h-60px w-60px fs-2qx text-center mx-1 my-2"
-              value=""
-            />
-            <input
-              type="text"
-              name="code_4"
-              min="0"
-              max="9"
-              maxlength="1"
-              class="form-control bg-transparent h-60px w-60px fs-2qx text-center mx-1 my-2"
-              value=""
-            />
-            <input
-              type="text"
-              name="code_5"
-              min="0"
-              max="9"
-              maxlength="1"
-              class="form-control bg-transparent h-60px w-60px fs-2qx text-center mx-1 my-2"
-              value=""
-            />
-            <input
-              type="text"
-              name="code_6"
-              min="0"
-              max="9"
-              maxlength="1"
-              class="form-control bg-transparent h-60px w-60px fs-2qx text-center mx-1 my-2"
-              value=""
-            />
+            <% } %>
           </div>
         </div>
         <!--end::Section-->
 
         <!--begin::Submit-->
-        <div class="d-flex flex-center">
+        <div class="d-grid">
           <button
             type="submit"
             id="kt_sign_in_two_factor_submit"
             class="btn btn-lg btn-primary fw-bold"
           >
             <span class="indicator-label">Submit</span>
-            <span class="indicator-progress"
-              >Please wait...
+
+            <span class="indicator-progress">
+              Please wait...
               <span class="spinner-border spinner-border-sm align-middle ms-2"></span>
             </span>
           </button>
@@ -112,12 +80,11 @@
 
       <!--begin::Notice-->
       <div class="text-center fw-semibold fs-5">
-        <span class="text-muted me-1">Didn't get the code ?</span>
-        <a href="#" id="kt_resend_otp" class="link-primary fs-5 me-1">Resend</a>
+        <span class="text-muted me-1">Didn't get the code?</span>
+
+        <a href="#" id="kt_resend_otp" class="link-primary fs-5 me-1"> Resend </a>
       </div>
       <!--end::Notice-->
     </div>
-    <!--end::Form-->
   </div>
-  <!--end::Body-->
 </div>

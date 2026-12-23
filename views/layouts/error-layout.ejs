@@ -61,7 +61,7 @@
     <!--begin::Root-->
     <div class="d-flex flex-column flex-root" id="kt_app_root">
       <!--begin::Error container-->
-      <div class="d-flex flex-column flex-center flex-column-fluid py-10">
+      <div class="d-flex flex-column flex-center flex-column-fluid w-100 px-5 py-10">
         <!--begin::Loqum branding-->
         <div class="mb-10">
           <a href="/" aria-label="Loqum home">
@@ -75,11 +75,16 @@
         <!--end::Loqum branding-->
 
         <!--begin::Error content-->
-        <div class="d-flex flex-column flex-center text-center px-5 px-md-10"><%- body %></div>
+        <div
+          class="d-flex flex-column flex-center text-center w-100 px-md-5"
+          style="max-width: 650px; min-width: 0; overflow-wrap: anywhere"
+        >
+          <%- body %>
+        </div>
         <!--end::Error content-->
 
         <!--begin::Footer-->
-        <div class="mt-10 text-center px-5">
+        <div class="mt-10 text-center w-100 px-5">
           <span style="color: rgba(255, 255, 255, 0.8); font-size: 0.95rem">
             &copy; <%= new Date().getFullYear() %> Loqum. All rights reserved.
           </span>

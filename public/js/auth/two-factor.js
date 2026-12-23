@@ -22,13 +22,11 @@ var TwoFactor = (function () {
 
       if (submitButton.disabled) return;
 
-      var isValid = inputs.length === 6;
-
-      inputs.forEach(function (input) {
-        if (input.value === "" || input.value.length === 0) {
-          isValid = false;
-        }
-      });
+      var isValid =
+        inputs.length === 6 &&
+        inputs.every(function (input) {
+          return /^[0-9]$/.test(input.value);
+        });
 
       if (!isValid) {
         Swal.fire({
@@ -124,14 +122,24 @@ var TwoFactor = (function () {
         var pastedData = e.clipboardData
           .getData("text")
           .replace(/[^0-9]/g, "")
-          .slice(0, 6);
+          .slice(0, inputs.length);
 
-        pastedData.split("").forEach(function (digit, idx) {
-          if (inputs[idx]) inputs[idx].value = digit;
+        // Ignore clipboard content that contains no digits.
+        if (!pastedData.length) return;
+
+        // Clear all previously entered digits.
+        inputs.forEach(function (otpInput) {
+          otpInput.value = "";
         });
 
-        var nextEmpty = inputs.find(function (input) {
-          return input.value === "";
+        // Populate the OTP fields from the beginning.
+        pastedData.split("").forEach(function (digit, idx) {
+          inputs[idx].value = digit;
+        });
+
+        // Focus the next empty field or the last field.
+        var nextEmpty = inputs.find(function (otpInput) {
+          return otpInput.value === "";
         });
 
         if (nextEmpty) {

@@ -1,3 +1,5 @@
+// utils/adminAccess.js
+
 "use strict";
 
 const LEVELS = Object.freeze(["admin", "super_admin"]);
@@ -11,8 +13,14 @@ function sessionVersion(user) {
   return Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 function activeAdmin(user) {
-  return Boolean(user && user.role === "admin" && user.accountStatus === "active" &&
-    user.isVerified === true && user.adminInvitationPending !== true && sessionVersion(user) !== null);
+  return Boolean(
+    user &&
+    user.role === "admin" &&
+    user.accountStatus === "active" &&
+    user.isVerified === true &&
+    user.adminInvitationPending !== true &&
+    sessionVersion(user) !== null
+  );
 }
 function superAdmin(user) {
   return activeAdmin(user) && levelOf(user) === "super_admin";
@@ -22,8 +30,12 @@ function sessionMatches(user, serialized) {
   if (user.role !== "admin") return typeof serialized === "string";
   if (user.adminInvitationPending === true) return false;
   const version = sessionVersion(user);
-  const stored = serialized && typeof serialized === "object" && Object.prototype.hasOwnProperty.call(serialized, "adminVersion")
-    ? serialized.adminVersion : 0;
+  const stored =
+    serialized &&
+    typeof serialized === "object" &&
+    Object.prototype.hasOwnProperty.call(serialized, "adminVersion")
+      ? serialized.adminVersion
+      : 0;
   return version !== null && Number.isSafeInteger(stored) && stored === version;
 }
 module.exports = { LEVELS, levelOf, sessionVersion, activeAdmin, superAdmin, sessionMatches };

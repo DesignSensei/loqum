@@ -10,13 +10,20 @@ const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "../..");
 
-const names = ["shiftCaseDeadlineScheduler","shiftLifecycleScheduler","shiftSettlementScheduler","withdrawalReversalScheduler","employerRefundBatchScheduler","providerEventRetryScheduler","dvaReconciliationScheduler","subscriptionLifecycleScheduler","facilityPermitActivationScheduler","jobPublicationExpiryScheduler"];
+const names = [
+  "shiftCaseDeadlineScheduler",
+  "shiftLifecycleScheduler",
+  "shiftSettlementScheduler",
+  "withdrawalReversalScheduler",
+  "employerRefundBatchScheduler",
+  "providerEventRetryScheduler",
+  "dvaReconciliationScheduler",
+  "subscriptionLifecycleScheduler",
+  "facilityPermitActivationScheduler",
+  "jobPublicationExpiryScheduler",
+];
 
-function fixture({
-  ready = true,
-  dvaWork,
-  failStartup = false,
-} = {}) {
+function fixture({ ready = true, dvaWork, failStartup = false } = {}) {
   const connection = new EventEmitter();
 
   connection.readyState = ready ? 1 : 0;
@@ -28,10 +35,7 @@ function fixture({
   let calls = 0;
 
   const logger = Object.fromEntries(
-    ["info", "warn", "error"].map(level => [
-      level,
-      message => logs.push({ level, message }),
-    ])
+    ["info", "warn", "error"].map((level) => [level, (message) => logs.push({ level, message })])
   );
 
   const mongoose = { connection };
@@ -40,9 +44,7 @@ function fixture({
     async reconcileDueEmployerDVAs(options) {
       calls++;
 
-      return dvaWork
-        ? dvaWork(options)
-        : { reconciled: 0 };
+      return dvaWork ? dvaWork(options) : { reconciled: 0 };
     },
   };
 
@@ -54,10 +56,7 @@ function fixture({
     const module = { exports: {} };
 
     vm.runInNewContext(
-      fs.readFileSync(
-        path.join(root, file),
-        "utf8"
-      ),
+      fs.readFileSync(path.join(root, file), "utf8"),
 
       {
         module,
@@ -80,9 +79,7 @@ function fixture({
 
           if (name.startsWith("../")) return {};
 
-          throw new Error(
-            "Unexpected dependency: " + name
-          );
+          throw new Error("Unexpected dependency: " + name);
         },
 
         setInterval(fn, ms) {
@@ -110,14 +107,10 @@ function fixture({
     return module.exports;
   }
 
-  guard = load(
-    "jobs/databaseAvailability.js"
-  );
+  guard = load("jobs/databaseAvailability.js");
 
   for (const name of names) {
-    modules[name] = load(
-      "jobs/" + name + ".js"
-    );
+    modules[name] = load("jobs/" + name + ".js");
   }
 
   if (failStartup) {
@@ -129,12 +122,7 @@ function fixture({
   const registry = load(
     "jobs/index.js",
 
-    Object.fromEntries(
-      names.map(name => [
-        "./" + name,
-        modules[name],
-      ])
-    )
+    Object.fromEntries(names.map((name) => ["./" + name, modules[name]]))
   );
 
   return {
@@ -158,9 +146,7 @@ function fixture({
 }
 
 function transitionLogs(f) {
-  return f.logs.filter(
-    entry => entry.message.startsWith("MongoDB")
-  );
+  return f.logs.filter((entry) => entry.message.startsWith("MongoDB"));
 }
 
 function flush() {
@@ -182,15 +168,9 @@ for (const name of names) {
 
       assert.equal(result.skipped, true);
 
-      assert.equal(
-        result.reason,
-        "database_unavailable"
-      );
+      assert.equal(result.reason, "database_unavailable");
 
-      assert.equal(
-        f.modules[name].isRunning,
-        false
-      );
+      assert.equal(f.modules[name].isRunning, false);
 
       assert.equal(f.logs.length, 0);
       assert.equal(f.calls(), 0);
@@ -199,268 +179,181 @@ for (const name of names) {
   );
 }
 
-test(
-  "connection transitions log once; duplicate events do not spam",
+test("connection transitions log once; duplicate events do not spam", () => {
+  const f = fixture();
 
-  () => {
-    const f = fixture();
+  f.guard.startMonitoring();
+  f.guard.startMonitoring();
 
-    f.guard.startMonitoring();
-    f.guard.startMonitoring();
+  assert.equal(f.connection.listenerCount("disconnected"), 1);
 
-    assert.equal(
-      f.connection.listenerCount("disconnected"),
-      1
-    );
+  assert.equal(f.guard.canRun(), true);
 
-    assert.equal(f.guard.canRun(), true);
+  f.change(0, "disconnected");
+  f.change(0, "close");
 
-    f.change(0, "disconnected");
-    f.change(0, "close");
-
-    for (let i = 0; i < 20; i++) {
-      assert.equal(f.guard.canRun(), false);
-    }
-
-    f.change(1, "connected");
-    f.change(1, "reconnected");
-
-    assert.equal(f.guard.canRun(), true);
-
-    assert.deepEqual(
-      transitionLogs(f).map(x => x.level),
-      ["warn", "info"]
-    );
+  for (let i = 0; i < 20; i++) {
+    assert.equal(f.guard.canRun(), false);
   }
-);
 
-test(
-  "connecting, disconnecting and missing database handle all fail closed",
+  f.change(1, "connected");
+  f.change(1, "reconnected");
 
-  () => {
-    const f = fixture();
+  assert.equal(f.guard.canRun(), true);
 
-    for (const state of [0, 2, 3]) {
-      f.change(state);
+  assert.deepEqual(
+    transitionLogs(f).map((x) => x.level),
+    ["warn", "info"]
+  );
+});
 
-      assert.equal(
-        f.guard.canRun(),
-        false
-      );
-    }
+test("connecting, disconnecting and missing database handle all fail closed", () => {
+  const f = fixture();
 
-    f.change(1);
+  for (const state of [0, 2, 3]) {
+    f.change(state);
 
-    f.connection.db = undefined;
-
-    assert.equal(
-      f.guard.canRun(),
-      false
-    );
+    assert.equal(f.guard.canRun(), false);
   }
-);
 
-test(
-  "startup offline logs once and resumes at next existing timer tick",
+  f.change(1);
 
-  async () => {
-    const f = fixture({
-      ready: false,
-    });
+  f.connection.db = undefined;
 
-    f.registry.startBackgroundJobs();
+  assert.equal(f.guard.canRun(), false);
+});
 
-    await flush();
+test("startup offline logs once and resumes at next existing timer tick", async () => {
+  const f = fixture({
+    ready: false,
+  });
 
-    assert.equal(f.calls(), 0);
+  f.registry.startBackgroundJobs();
 
-    assert.equal(
-      f.timers.size,
-      names.length
-    );
+  await flush();
 
-    const timer =
-      f.modules.dvaReconciliationScheduler.intervalHandle;
+  assert.equal(f.calls(), 0);
 
-    timer.fn();
+  assert.equal(f.timers.size, names.length);
 
-    await flush();
+  const timer = f.modules.dvaReconciliationScheduler.intervalHandle;
 
-    assert.equal(f.calls(), 0);
+  timer.fn();
 
-    f.change(1, "connected");
-    f.change(1, "reconnected");
+  await flush();
 
-    assert.equal(f.calls(), 0);
+  assert.equal(f.calls(), 0);
 
-    assert.equal(
-      f.timers.size,
-      names.length
-    );
+  f.change(1, "connected");
+  f.change(1, "reconnected");
 
-    timer.fn();
+  assert.equal(f.calls(), 0);
 
-    await flush();
+  assert.equal(f.timers.size, names.length);
 
-    assert.equal(f.calls(), 1);
+  timer.fn();
 
-    assert.deepEqual(
-      transitionLogs(f).map(x => x.level),
-      ["warn", "info"]
-    );
+  await flush();
 
-    f.registry.stopBackgroundJobs();
+  assert.equal(f.calls(), 1);
 
-    assert.equal(f.timers.size, 0);
+  assert.deepEqual(
+    transitionLogs(f).map((x) => x.level),
+    ["warn", "info"]
+  );
+
+  f.registry.stopBackgroundJobs();
+
+  assert.equal(f.timers.size, 0);
+});
+
+test("in-flight run keeps overlap guard through outage and reconnection", async () => {
+  let finish;
+
+  const f = fixture({
+    dvaWork: () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  });
+
+  const scheduler = f.modules.dvaReconciliationScheduler;
+
+  const running = scheduler.runOnce();
+
+  assert.equal(scheduler.isRunning, true);
+
+  f.change(0, "disconnected");
+
+  assert.equal((await scheduler.runOnce()).reason, "database_unavailable");
+
+  f.change(1, "reconnected");
+
+  assert.equal((await scheduler.runOnce()).skipped, true);
+
+  assert.equal(f.calls(), 1);
+
+  assert.equal(scheduler.isRunning, true);
+
+  finish({
+    reconciled: 0,
+  });
+
+  await running;
+
+  assert.equal(scheduler.isRunning, false);
+});
+
+test("non-connectivity failures retain original error logging", async () => {
+  const f = fixture({
+    dvaWork: () => {
+      throw new Error("Fixture domain error");
+    },
+  });
+
+  assert.equal(
+    (await f.modules.dvaReconciliationScheduler.runOnce()).failed,
+
+    true
+  );
+
+  assert.equal(f.logs.filter((x) => x.level === "error").length, 1);
+});
+
+test("intentional stop removes all timers and listeners; reconnect cannot restart jobs", async () => {
+  const f = fixture();
+
+  f.registry.startBackgroundJobs();
+
+  await flush();
+
+  assert.equal(f.calls(), 1);
+
+  f.registry.stopBackgroundJobs();
+
+  for (const event of ["connected", "reconnected", "disconnected", "close"]) {
+    assert.equal(f.connection.listenerCount(event), 0);
   }
-);
 
-test(
-  "in-flight run keeps overlap guard through outage and reconnection",
+  f.change(0, "disconnected");
+  f.change(1, "reconnected");
 
-  async () => {
-    let finish;
+  assert.equal(f.timers.size, 0);
+  assert.equal(f.calls(), 1);
 
-    const f = fixture({
-      dvaWork: () =>
-        new Promise(resolve => {
-          finish = resolve;
-        }),
-    });
+  assert.equal(transitionLogs(f).length, 0);
+});
 
-    const scheduler =
-      f.modules.dvaReconciliationScheduler;
+test("registry startup failure cleans up timers and listeners", () => {
+  const f = fixture({
+    failStartup: true,
+  });
 
-    const running = scheduler.runOnce();
+  assert.throws(() => f.registry.startBackgroundJobs(), /Fixture startup failure/);
 
-    assert.equal(scheduler.isRunning, true);
+  assert.equal(f.timers.size, 0);
 
-    f.change(0, "disconnected");
-
-    assert.equal(
-      (await scheduler.runOnce()).reason,
-      "database_unavailable"
-    );
-
-    f.change(1, "reconnected");
-
-    assert.equal(
-      (await scheduler.runOnce()).skipped,
-      true
-    );
-
-    assert.equal(f.calls(), 1);
-
-    assert.equal(
-      scheduler.isRunning,
-      true
-    );
-
-    finish({
-      reconciled: 0,
-    });
-
-    await running;
-
-    assert.equal(
-      scheduler.isRunning,
-      false
-    );
+  for (const event of ["connected", "reconnected", "disconnected", "close"]) {
+    assert.equal(f.connection.listenerCount(event), 0);
   }
-);
-
-test(
-  "non-connectivity failures retain original error logging",
-
-  async () => {
-    const f = fixture({
-      dvaWork: () => {
-        throw new Error("Fixture domain error");
-      },
-    });
-
-    assert.equal(
-      (
-        await f.modules.dvaReconciliationScheduler.runOnce()
-      ).failed,
-
-      true
-    );
-
-    assert.equal(
-      f.logs.filter(x => x.level === "error").length,
-      1
-    );
-  }
-);
-
-test(
-  "intentional stop removes all timers and listeners; reconnect cannot restart jobs",
-
-  async () => {
-    const f = fixture();
-
-    f.registry.startBackgroundJobs();
-
-    await flush();
-
-    assert.equal(f.calls(), 1);
-
-    f.registry.stopBackgroundJobs();
-
-    for (const event of [
-      "connected",
-      "reconnected",
-      "disconnected",
-      "close",
-    ]) {
-      assert.equal(
-        f.connection.listenerCount(event),
-        0
-      );
-    }
-
-    f.change(0, "disconnected");
-    f.change(1, "reconnected");
-
-    assert.equal(f.timers.size, 0);
-    assert.equal(f.calls(), 1);
-
-    assert.equal(
-      transitionLogs(f).length,
-      0
-    );
-  }
-);
-
-test(
-  "registry startup failure cleans up timers and listeners",
-
-  () => {
-    const f = fixture({
-      failStartup: true,
-    });
-
-    assert.throws(
-      () => f.registry.startBackgroundJobs(),
-      /Fixture startup failure/
-    );
-
-    assert.equal(
-      f.timers.size,
-      0
-    );
-
-    for (const event of [
-      "connected",
-      "reconnected",
-      "disconnected",
-      "close",
-    ]) {
-      assert.equal(
-        f.connection.listenerCount(event),
-        0
-      );
-    }
-  }
-);
+});

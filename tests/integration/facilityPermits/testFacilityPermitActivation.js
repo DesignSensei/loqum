@@ -1,4 +1,4 @@
-// scripts/testFacilityPermitActivation.js
+// tests/integration/facilityPermits/testFacilityPermitActivation.js
 
 require("dotenv").config();
 
